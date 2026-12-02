@@ -45,10 +45,10 @@ BiocManager::install("edgeR")
 
 ## Data
 
-Use data from [An example RNA-seq count table using nf-core/rnaseq](https://zenodo.org/records/13970886).
+Use data from [An example RNA-seq count table using nf-core/rnaseq](https://zenodo.org/records/24731121).
 
 ```{r gene_counts}
-my_url <- 'https://zenodo.org/records/13970886/files/rsem.merged.gene_counts.tsv?download=1'
+my_url <- 'https://zenodo.org/records/24731121/files/rsem.merged.gene_counts.tsv?download=1'
 my_file <- 'rsem.merged.gene_counts.tsv'
 
 if(file.exists(my_file) == FALSE){
@@ -59,21 +59,24 @@ gene_counts <- read_tsv("rsem.merged.gene_counts.tsv", show_col_types = FALSE)
 head(gene_counts)
 ```
 
-Metadata.
+Metadata. Each patient (C1, C2, C3 and C5) has a normal and a cancer sample, so the samples are paired.
 
 ```{r metadata}
 tibble::tribble(
-  ~sample, ~run_id, ~group,
-  "C2_norm", "ERR160122", "normal",
-  "C3_norm", "ERR160123", "normal",
-  "C5_norm", "ERR160124", "normal",
-  "C1_norm", "ERR164473", "normal",
-  "C1_cancer", "ERR164550", "cancer",
-  "C2_cancer", "ERR164551", "cancer",
-  "C3_cancer", "ERR164552", "cancer",
-  "C5_cancer", "ERR164554", "cancer"
+  ~sample, ~run_id, ~patient, ~group,
+  "C1_norm", "ERR164473", "C1", "normal",
+  "C2_norm", "ERR164474", "C2", "normal",
+  "C3_norm", "ERR164475", "C3", "normal",
+  "C5_norm", "ERR164476", "C5", "normal",
+  "C1_cancer", "ERR164550", "C1", "cancer",
+  "C2_cancer", "ERR164551", "C2", "cancer",
+  "C3_cancer", "ERR164552", "C3", "cancer",
+  "C5_cancer", "ERR164554", "C5", "cancer"
 ) -> my_metadata
 
+stopifnot(my_metadata$run_id %in% colnames(gene_counts))
+
+my_metadata$patient <- factor(my_metadata$patient)
 my_metadata$group <- factor(my_metadata$group, levels = c('normal', 'cancer'))
 ```
 
@@ -105,7 +108,7 @@ y
 Remove genes that are lowly expressed.
 
 ```{r filter_low_counts}
-keep <- rowSums(cpm(y) > 0.5) >= 2
+keep <- filterByExpr(y)
 y <- y[keep, , keep.lib.sizes=FALSE]
 y
 ```
@@ -152,33 +155,78 @@ my_cpms <- cpm(y, prior.count=2, log=TRUE)
 head(my_cpms)
 ```
 
-Down-regulated genes with respect to the cancer group.
+Top 20 down-regulated genes with respect to the cancer group. No down-regulated genes pass FDR < 0.01 in this dataset, so use FDR < 0.05. `pheatmap()` needs at least two genes to cluster, so the heatmap is skipped if fewer pass; `drop = FALSE` keeps a single gene as a one-row matrix instead of a vector.
 
 ```{r down_regulated_genes}
 topTags(res, n = Inf) |>
   as.data.frame() |>
-  dplyr::filter(FDR < 0.01) |>
+  dplyr::filter(FDR < 0.05) |>
   dplyr::filter(logFC < 0) |>
   dplyr::slice_min(order_by = FDR, n = 20, with_ties = FALSE) |>
   row.names() -> down_genes
 
-my_cpms[down_genes, ] |>
-  pheatmap()
+if (length(down_genes) >= 2) {
+  my_cpms[down_genes, , drop = FALSE] |>
+    pheatmap()
+} else {
+  message(length(down_genes), " down-regulated genes at FDR < 0.05; heatmap skipped")
+}
 ```
 
-Up-regulated genes with respect to the cancer group.
+Top 20 up-regulated genes with respect to the cancer group.
 
 ```{r up_regulated_genes}
 topTags(res, n = Inf) |>
   as.data.frame() |>
-  dplyr::filter(FDR < 0.01) |>
+  dplyr::filter(FDR < 0.05) |>
   dplyr::filter(logFC > 0) |>
   dplyr::slice_min(order_by = FDR, n = 20, with_ties = FALSE) |>
   row.names() -> up_genes
 
-my_cpms[up_genes, ] |>
-  pheatmap()
+if (length(up_genes) >= 2) {
+  my_cpms[up_genes, , drop = FALSE] |>
+    pheatmap()
+} else {
+  message(length(up_genes), " up-regulated genes at FDR < 0.05; heatmap skipped")
+}
 ```
+
+## Paired design
+
+The model above (`~group`) treats the eight samples as independent, so differences between patients end up in the dispersion. Adding patient to the design compares cancer with normal within each patient.
+
+Keep the filtering as it is. `filterByExpr(y)` used the group factor stored in `y`, so a gene had to pass the CPM cutoff in at least 4 samples (the smallest group). Passing the paired design instead, `filterByExpr(y, design_paired)`, would only require 2 samples: every sample's leverage is 5/8 in this design, and the minimum sample size becomes 1/(5/8) = 1.6. Adding patient to the model shouldn't make the filter looser.
+
+```{r design_paired}
+patient <- my_metadata$patient[idx]
+group <- y$samples$group
+design_paired <- model.matrix(~patient + group)
+design_paired
+```
+
+The `patient` columns absorb each patient's baseline expression, and the last column, `groupcancer`, is the cancer vs. normal log fold change within patients. Test that coefficient.
+
+```{r edger_paired}
+y_paired <- estimateDisp(y, design_paired, robust=TRUE)
+fit_paired <- glmQLFit(y_paired, design_paired, robust=TRUE)
+res_paired <- glmQLFTest(fit_paired, coef = "groupcancer")
+topTags(res_paired)
+```
+
+Compare the two models: the biological coefficient of variation (BCV, the square root of the common dispersion), the residual degrees of freedom, and the number of differentially expressed genes at FDR < 0.05.
+
+```{r paired_vs_unpaired}
+sqrt(c(unpaired = y$common.dispersion, paired = y_paired$common.dispersion))
+
+c(unpaired = ncol(y) - ncol(design), paired = ncol(y) - ncol(design_paired))
+
+cbind(
+  unpaired = summary(decideTests(res, p.value = 0.05))[, 1],
+  paired = summary(decideTests(res_paired, p.value = 0.05))[, 1]
+)
+```
+
+Accounting for patient lowers the BCV, but the paired model calls fewer genes. The patient terms use 3 of the 6 residual degrees of freedom, and the power of the QL F-test depends on them. Pairing pays off when patients differ a lot relative to the degrees of freedom it costs; with four patients here, it doesn't.
 
 ## Export results
 
@@ -200,5 +248,14 @@ Add adjusted p-values and export.
 res$table |>
   dplyr::mutate(adjusted_pvalue = p.adjust(PValue, method = "BH")) |>
   tibble::rownames_to_column("ensembl_gene_id") |>
-  readr::write_csv(file = "data/13970886_edger_res.csv")
+  readr::write_csv(file = "data/24731121_edger_res.csv")
+```
+
+Export the paired results in the same way.
+
+```{r export_res_paired_table}
+res_paired$table |>
+  dplyr::mutate(adjusted_pvalue = p.adjust(PValue, method = "BH")) |>
+  tibble::rownames_to_column("ensembl_gene_id") |>
+  readr::write_csv(file = "data/24731121_edger_paired_res.csv")
 ```
