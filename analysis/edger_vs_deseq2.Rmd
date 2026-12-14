@@ -7,86 +7,135 @@ output:
 ---
 
 ```{r setup, include=FALSE}
-library(tidyverse)
-library(edgeR)
-library(DESeq2)
-library(ggrepel)
-library(pheatmap)
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
+[edgeR](https://bioconductor.org/packages/release/bioc/html/edgeR.html) and [DESeq2](https://bioconductor.org/packages/release/bioc/html/DESeq2.html) are both used to find differentially expressed genes from count data. Both model counts using the negative binomial distribution and both share information between genes to estimate dispersions, since there are usually too few replicates to estimate the dispersion of each gene on its own. This post runs both tools on the same genes, samples, and design, and compares the results. See the separate posts on [edgeR](edger_de.html) and [DESeq2](deseq2.html) for more on each workflow.
+
+## TL;DR
+
+* Fold changes and the overall ranking of genes are very similar, though there is less agreement on the order of the top genes.
+* The number of significant genes can be very different, and this is mostly due to the **statistical test** and not the package. The edgeR quasi-likelihood F-test is much more conservative than the DESeq2 Wald test when there are few replicates, whereas the edgeR likelihood ratio test gives results that are closer to DESeq2.
+
 ## Installation
 
-Install packages using `BiocManager::install()`.
+Install any packages that are missing; packages that are already installed are left as they are. `BiocManager::install()` can install packages from both Bioconductor and CRAN. The {statmod} package is needed for `robust = TRUE` in edgeR.
 
-```{r install_edger, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "edgeR", "DESeq2", "statmod", "pheatmap")
 
-BiocManager::install("edgeR")
-BiocManager::install("DESeq2")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(edgeR)
+library(DESeq2)
+library(pheatmap)
 ```
 
 ## Count table
 
-https://zenodo.org/records/13970886
+Use data from [An example RNA-seq count table using nf-core/rnaseq](https://zenodo.org/records/24731121), which was generated from lung adenocarcinoma and adjacent normal samples (GSE40419).
 
 ```{r gene_counts}
-my_url <- 'https://zenodo.org/records/13970886/files/rsem.merged.gene_counts.tsv?download=1'
-my_file <- 'rsem.merged.gene_counts.tsv'
+my_url <- 'https://zenodo.org/records/24731121/files/rsem.merged.gene_counts.tsv?download=1'
+my_file <- 'data/24731121_rsem.merged.gene_counts.tsv'
 
 if(file.exists(my_file) == FALSE){
   download.file(url = my_url, destfile = my_file)
 }
 
-gene_counts <- read_tsv("rsem.merged.gene_counts.tsv", show_col_types = FALSE)
+gene_counts <- read_tsv(my_file, show_col_types = FALSE)
 head(gene_counts)
 ```
 
-Metadata.
+Metadata. Each patient (C1, C2, C3, and C5) has a normal and a cancer sample, so the samples are paired.
 
 ```{r metadata}
 tibble::tribble(
-  ~sample, ~run_id, ~group,
-  "C2_norm", "ERR160122", "normal",
-  "C3_norm", "ERR160123", "normal",
-  "C5_norm", "ERR160124", "normal",
-  "C1_norm", "ERR164473", "normal",
-  "C1_cancer", "ERR164550", "cancer",
-  "C2_cancer", "ERR164551", "cancer",
-  "C3_cancer", "ERR164552", "cancer",
-  "C5_cancer", "ERR164554", "cancer"
+  ~sample, ~run_id, ~patient, ~group,
+  "C1_norm", "ERR164473", "C1", "normal",
+  "C2_norm", "ERR164474", "C2", "normal",
+  "C3_norm", "ERR164475", "C3", "normal",
+  "C5_norm", "ERR164476", "C5", "normal",
+  "C1_cancer", "ERR164550", "C1", "cancer",
+  "C2_cancer", "ERR164551", "C2", "cancer",
+  "C3_cancer", "ERR164552", "C3", "cancer",
+  "C5_cancer", "ERR164554", "C5", "cancer"
 ) -> my_metadata
 
+stopifnot(my_metadata$run_id %in% colnames(gene_counts))
+
+my_metadata$patient <- factor(my_metadata$patient)
 my_metadata$group <- factor(my_metadata$group, levels = c('normal', 'cancer'))
 ```
 
-Matrix.
+Create a matrix with the samples in the same order as the metadata. RSEM estimates counts, so they are not always whole numbers. DESeq2 requires integers, so round the counts; `as.integer()` on its own would always round down. The rounded counts are used with both tools to keep the comparison fair.
 
-```{r dgelist_obj}
+```{r count_matrix}
 gene_counts |>
-  dplyr::select(starts_with("ERR")) |>
-  mutate(across(everything(), as.integer)) |>
-  as.matrix() -> gene_counts_mat
+  dplyr::select(all_of(my_metadata$run_id)) |>
+  as.matrix() |>
+  round() -> gene_counts_mat
 
+storage.mode(gene_counts_mat) <- "integer"
 row.names(gene_counts_mat) <- gene_counts$gene_id
+colnames(gene_counts_mat) <- my_metadata$sample
 
-idx <- match(colnames(gene_counts_mat), my_metadata$run_id)
-colnames(gene_counts_mat) <- my_metadata$sample[idx]
-
-tail(gene_counts_mat)
+dim(gene_counts_mat)
 ```
 
-Remove genes that are lowly expressed.
+Remove genes that are lowly expressed and use the same genes with both tools.
 
 ```{r filter_low_counts}
-keep <- rowSums(cpm(gene_counts_mat) > 0.5) >= 2
+keep <- filterByExpr(gene_counts_mat, group = my_metadata$group)
 
 gene_counts_mat <- gene_counts_mat[keep, ]
-tail(gene_counts_mat)
+dim(gene_counts_mat)
+```
+
+Check the library sizes and the correlation between samples before testing for differential expression.
+
+```{r sample_correlation}
+colSums(gene_counts_mat)
+
+cor(cpm(gene_counts_mat, log = TRUE), method = "spearman") |>
+  pheatmap(display_numbers = TRUE)
+```
+
+The correlations are high between all samples. An earlier version of this post used [another count table](https://zenodo.org/records/13970886), in which the normal samples of C2, C3, and C5 came from different sequencing runs (ERR160122, ERR160123, and ERR160124). Those three samples had a correlation of only around 0.33 with all the other samples, including the normal sample of C1, so most of the differences between normal and cancer were actually differences between sequencing runs.
+
+## Design
+
+Both tools use the same design, which includes the patient because the samples are paired. The last coefficient, `groupcancer`, is the log2 fold change of cancer versus normal within patients.
+
+```{r design}
+design <- model.matrix(~ patient + group, data = my_metadata)
+design
 ```
 
 ## edgeR workflow
+
+Use the quasi-likelihood (QL) F-test, which is the method recommended by the edgeR authors for bulk RNA-seq. `sort.by = "none"` keeps the genes in their original order.
 
 ```{r edger_wf}
 y <- DGEList(
@@ -95,138 +144,166 @@ y <- DGEList(
 )
 
 y <- normLibSizes(y)
+y <- estimateDisp(y, design, robust = TRUE)
+fit <- glmQLFit(y, design, robust = TRUE)
+res <- glmQLFTest(fit, coef = "groupcancer")
 
-design <- model.matrix(~y$samples$group)
-y <- estimateDisp(y, design, robust=TRUE)
-fit <- glmQLFit(y, design, robust=TRUE)
-res <- glmQLFTest(fit)
+topTags(res)
 
-topTags(res, adjust.method = "BH")
+edger_res <- topTags(res, n = Inf, sort.by = "none")$table
 ```
 
 ## DESeq2 workflow
 
+`DESeq()` uses the Wald test by default. The `alpha` parameter of `results()` should be set to the FDR threshold that will be used, since it is used to optimise the independent filtering.
+
 ```{r deseq2_wf}
+my_thres <- 0.01
+
 lung_cancer <- DESeqDataSetFromMatrix(
   countData = gene_counts_mat,
   colData   = my_metadata,
-  design    = ~ group
+  design    = ~ patient + group
 )
 
 lung_cancer <- DESeq(lung_cancer)
-lung_cancer_res <- results(lung_cancer, pAdjustMethod = "BH")
-lung_cancer_res[order(lung_cancer_res$padj), ] |> head(10)
+lung_cancer_res <- results(lung_cancer, name = "group_cancer_vs_normal", alpha = my_thres)
+lung_cancer_res[order(lung_cancer_res$pvalue), ] |> head(10)
+
+deseq2_res <- as.data.frame(lung_cancer_res)
 ```
 
-## Compare differentially expressed genes
+## Combine results
 
-```{r compare_degs}
-my_thres <- 0.01
+Join the results by gene ID. This is safer than matching and re-ordering rows by hand; the earlier version of this post had the arguments to `match()` the wrong way round, which paired the edgeR result of one gene with the DESeq2 result of another gene. This made it look like some genes were highly significant with one tool and not at all with the other.
 
-topTags(res, n = Inf, adjust.method = "BH") |>
-  as.data.frame() |>
-  dplyr::filter(FDR < my_thres) |>
-  row.names() -> edger_degs
+```{r my_signif}
+inner_join(
+  rownames_to_column(edger_res, "gene_id"),
+  rownames_to_column(deseq2_res, "gene_id"),
+  by = "gene_id"
+) -> my_signif
 
-lung_cancer_res |>
-  as.data.frame() |>
-  dplyr::filter(padj < my_thres) |>
-  row.names() -> deseq2_degs
-
-jaccard_index <- function(set1, set2) {
-  length(intersect(set1, set2)) / length(union(set1, set2))
-}
-
-jaccard_index(edger_degs, deseq2_degs)
+stopifnot(nrow(my_signif) == nrow(gene_counts_mat))
 ```
 
-DESeq2 returns a lot more differentially expressed genes (DEGs) than edgeR.
+## Compare fold changes
 
-```{r length_degs}
-length(edger_degs)
-length(deseq2_degs)
-```
-
-Compare top subset.
-
-```{r compare_degs_topn}
-compare_degs <- function(my_topn){
-  topTags(res, n = Inf, adjust.method = "BH") |>
-    as.data.frame() |>
-    dplyr::filter(FDR < my_thres) |>
-    dplyr::slice_min(order_by = FDR, n = my_topn) |>
-    row.names() -> edger_degs_topn
-  
-  lung_cancer_res |>
-    as.data.frame() |>
-    dplyr::filter(padj < my_thres) |>
-    dplyr::slice_min(order_by = padj, n = my_topn) |>
-    row.names() -> deseq2_degs_topn
-  
-  jaccard_index(edger_degs_topn, deseq2_degs_topn)
-}
-
-compare_degs(500)
-```
-
-Jaccard indexes.
-
-```{r jaccard_indexes}
-ns <- seq(100, 3500, 100)
-jis <- sapply(ns, compare_degs)
-```
-
-Plot.
-
-```{r plot_jaccard_indexes}
-data.frame(n = ns, index = jis) |>
-  ggplot(aes(n, index)) +
-  geom_point() +
+```{r plot_fold_changes}
+ggplot(my_signif, aes(logFC, log2FoldChange)) +
+  geom_point(alpha = 0.2, size = 0.5) +
+  geom_abline(slope = 1, intercept = 0, colour = "red", lty = 2) +
   theme_minimal() +
-  labs(x = 'Subset size', y = 'Jaccard Index')
+  labs(x = "edgeR log2 fold change", y = "DESeq2 log2 fold change")
+
+cor(my_signif$logFC, my_signif$log2FoldChange)
 ```
 
 ## Compare significances
 
-```{r my_signif}
-topTags(res, n = Inf, adjust.method = "BH") |>
-  as.data.frame() -> edger_signif
-
-lung_cancer_res |>
-  as.data.frame() -> deseq2_signif
-
-idx <- match(row.names(deseq2_signif), row.names(edger_signif))
-
-my_signif <- cbind(edger_signif, deseq2_signif[idx, ])
-
-my_signif |>
-  dplyr::filter(FDR < my_thres) |>
-  ggplot(aes(PValue, pvalue)) +
-  geom_point() +
+```{r plot_pvalues}
+ggplot(my_signif, aes(-log10(PValue), -log10(pvalue))) +
+  geom_point(alpha = 0.2, size = 0.5) +
+  geom_abline(slope = 1, intercept = 0, colour = "red", lty = 2) +
   theme_minimal() +
-  labs(x = "edgeR p-value", y = "DESeq2 p-value")
+  labs(x = "edgeR -log10(p-value)", y = "DESeq2 -log10(p-value)")
+
+cor(my_signif$PValue, my_signif$pvalue, method = "spearman", use = "complete.obs")
 ```
 
-Small subset of highly significant genes using edgeR but not significant using DESeq2.
+The p-values follow the same order but are on different scales: for the most significant genes, DESeq2 returns p-values that are many orders of magnitude smaller than edgeR. This is expected because the two tests account for uncertainty in different ways:
+
+* The DESeq2 **Wald test** divides the log fold change by its standard error and compares it to a normal distribution. The estimated dispersion is treated as if it were the true value.
+* The edgeR **QL F-test** also accounts for the uncertainty in estimating the dispersion, by using an F-distribution. The fewer the residual degrees of freedom, the heavier the tail of the distribution and the larger the p-value. Here, there are eight samples and five coefficients, which leaves only three residual degrees of freedom (edgeR increases this by sharing information between genes).
+
+## Compare rankings
+
+The Jaccard index is the size of the intersection divided by the size of the union: 1 if two sets are identical and 0 if they have nothing in common. Compare the top n genes ranked by p-value, regardless of whether they are significant, so that the sets being compared are always the same size.
+
+```{r jaccard_indexes}
+jaccard_index <- function(set1, set2) {
+  length(intersect(set1, set2)) / length(union(set1, set2))
+}
+
+top_genes <- function(p, n){
+  my_signif$gene_id[order(p)][1:n]
+}
+
+ns <- seq(100, 3500, 100)
+jis <- sapply(ns, function(n){
+  jaccard_index(top_genes(my_signif$PValue, n), top_genes(my_signif$pvalue, n))
+})
+
+data.frame(n = ns, index = jis) |>
+  ggplot(aes(n, index)) +
+  geom_point() +
+  ylim(0, 1) +
+  theme_minimal() +
+  labs(x = 'Number of top genes', y = 'Jaccard index')
+```
+
+The agreement improves as more genes are included: the index is 0.54 for the top 100 genes and 0.84 for the top 3,500 genes. An index of 0.54 for the top 100 means that 70 of the genes are shared. The order of the very top genes is therefore less consistent than the overall ranking.
+
+## Compare differentially expressed genes
+
+Although the rankings are similar, the number of differentially expressed genes (DEGs) is very different. To find out whether this is due to the package or the statistical test, include the edgeR likelihood ratio test (LRT), which uses the same normalisation and dispersion estimates from edgeR.
+
+```{r compare_degs}
+lrt <- glmLRT(glmFit(y, design), coef = "groupcancer")
+edger_lrt_res <- topTags(lrt, n = Inf, sort.by = "none")$table
+
+map(c(0.01, 0.05, 0.1), function(x){
+  deseq2_padj <- results(lung_cancer, name = "group_cancer_vs_normal", alpha = x)$padj
+  
+  tibble(
+    fdr = x,
+    edger_ql = sum(edger_res$FDR < x),
+    edger_lrt = sum(edger_lrt_res$FDR < x),
+    deseq2 = sum(deseq2_padj < x, na.rm = TRUE),
+    ql_and_deseq2 = sum(edger_res$FDR < x & deseq2_padj < x, na.rm = TRUE),
+    lrt_and_deseq2 = sum(edger_lrt_res$FDR < x & deseq2_padj < x, na.rm = TRUE)
+  )
+}) |>
+  list_rbind()
+```
+
+At an FDR of 1%, the QL F-test finds only 7 genes compared to 1,825 for DESeq2. However, the LRT finds 1,459 genes and most of these are also found by DESeq2. Like the Wald test, the LRT treats the estimated dispersion as if it were the true value. Therefore **most of the difference comes from the choice of test and not from the choice of package**.
+
+The results also depend heavily on the threshold. The QL F-test goes from 7 genes at 1% to 675 at 5% and 2,186 at 10%. With so few replicates, very small p-values are difficult to achieve using the QL F-test, so few genes can pass a strict threshold after adjusting for multiple testing. Almost all of the genes found using the QL F-test are also found using DESeq2.
+
+## Genes that are significant using only one tool
+
+Are there any genes that are significant with one tool and nowhere near significant with the other?
 
 ```{r discordant}
 my_signif |>
-  dplyr::filter(FDR < my_thres) |>
-  dplyr::filter(padj > 0.95) |>
-  row.names() -> discordant
-  
-gene_counts_mat[discordant, ]
+  summarise(
+    edger_only = sum(FDR < 0.05 & padj > 0.5, na.rm = TRUE),
+    deseq2_only = sum(padj < 0.05 & FDR > 0.5, na.rm = TRUE)
+  )
 ```
 
-Small subset of highly significant genes using DESeq2 but not significant using edgeR.
+Check the edgeR FDR of the genes that are only significant with DESeq2.
 
-```{r discordant2}
+```{r near_miss}
 my_signif |>
-  dplyr::filter(padj < my_thres) |>
-  dplyr::filter(FDR > 0.99) |>
-  row.names() -> discordant2
-  
-gene_counts_mat[discordant2, ]
+  dplyr::filter(padj < 0.05, FDR >= 0.05) |>
+  pull(FDR) |>
+  summary()
 ```
 
-Seems I'm not running DESeq2 properly.
+There are no such genes. The genes that are only significant with DESeq2 have an edgeR FDR that is typically just above the threshold (median of 0.09), so the tools differ in where they draw the line and not in which genes they consider to be interesting.
+
+One thing to be aware of when comparing results is that DESeq2 can set p-values to `NA` for genes with an extreme outlier and adjusted p-values to `NA` for genes removed by independent filtering. edgeR does not do this. There are none in these results but this depends on the dataset, design, and `alpha`.
+
+```{r deseq2_na}
+colSums(is.na(deseq2_res[, c("pvalue", "padj")]))
+```
+
+## Summary
+
+* edgeR and DESeq2 gave very similar fold changes (correlation of 0.99) and p-value rankings (Spearman correlation of 0.98).
+* DESeq2 returned many more DEGs than the edgeR QL F-test, especially at a strict FDR threshold. The edgeR LRT was much closer to DESeq2, so the statistical test matters more than the package.
+* The QL F-test is the more conservative choice with few replicates because it accounts for the uncertainty in the dispersion estimates. The edgeR authors recommend it over the LRT for bulk RNA-seq because it provides stricter error rate control.
+* The true DEGs are not known for this dataset, so a longer list of DEGs does not mean that a method is better; some of the additional genes may be false positives and some of the genes missed by the QL F-test may be real.
+* If two tools appear to completely disagree, check the code that joins the results and the quality of the samples before blaming either tool.

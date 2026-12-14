@@ -14,24 +14,77 @@ knitr::opts_chunk$set(echo = TRUE)
 
 ## Installation
 
-First install [fgsea](https://bioconductor.org/packages/release/bioc/html/fgsea.html).
+First install [fgsea](https://bioconductor.org/packages/release/bioc/html/fgsea.html) and the other packages used in this post. Only missing packages are installed; packages that are already installed are left as they are. `BiocManager::install()` can install packages from both Bioconductor and CRAN.
 
-```{r install_fgsea, message=FALSE, warning=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-  install.packages("BiocManager")
+```{r install_packages, message=FALSE}
+my_packages <- c(
+  "fgsea", "edgeR", "statmod", "readr", "dplyr", "tibble", "ggplot2",
+  "org.Hs.eg.db", "msigdb", "ExperimentHub", "GSEABase"
+)
 
-if (!require("fgsea", quietly = TRUE))
-  BiocManager::install("fgsea")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
 
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load {fgsea}.
+
+```{r load_fgsea, message=FALSE, warning=FALSE}
 library(fgsea)
 ```
 
 ## edgeR results
 
-[An example differential gene expression results table](https://davetang.org/muse/2024/10/31/an-example-differential-gene-expression-results-table/).
+Use the results table (cancer versus normal) exported in [Differential gene expression analysis using edgeR](edger_de.html). If the results table does not exist, the [count table](https://zenodo.org/records/24731121) is downloaded from Zenodo and the same {edgeR} steps are used to create it.
 
 ```{r edger_results}
-edger_res <- readr::read_csv("https://raw.githubusercontent.com/davetang/muse/refs/heads/main/data/13970886_edger_res.csv", show_col_types = FALSE)
+res_file <- 'data/24731121_edger_res.csv'
+
+if(file.exists(res_file) == FALSE){
+  counts_url <- 'https://zenodo.org/records/24731121/files/rsem.merged.gene_counts.tsv?download=1'
+  counts_file <- 'data/24731121_rsem.merged.gene_counts.tsv'
+  
+  if(file.exists(counts_file) == FALSE){
+    download.file(url = counts_url, destfile = counts_file)
+  }
+  
+  gene_counts <- readr::read_tsv(counts_file, show_col_types = FALSE)
+  normal <- c("ERR164473", "ERR164474", "ERR164475", "ERR164476")
+  cancer <- c("ERR164550", "ERR164551", "ERR164552", "ERR164554")
+  
+  count_mat <- as.matrix(gene_counts[, c(normal, cancer)])
+  storage.mode(count_mat) <- "integer"
+  row.names(count_mat) <- gene_counts$gene_id
+  group <- factor(rep(c("normal", "cancer"), each = 4), levels = c("normal", "cancer"))
+  design <- model.matrix(~group)
+  
+  y <- edgeR::DGEList(counts = count_mat, group = group)
+  y <- y[edgeR::filterByExpr(y), , keep.lib.sizes = FALSE]
+  y <- edgeR::normLibSizes(y)
+  y <- edgeR::estimateDisp(y, design, robust = TRUE)
+  fit <- edgeR::glmQLFit(y, design, robust = TRUE)
+  
+  edgeR::glmQLFTest(fit)$table |>
+    dplyr::mutate(adjusted_pvalue = p.adjust(PValue, method = "BH")) |>
+    tibble::rownames_to_column("ensembl_gene_id") |>
+    readr::write_csv(file = res_file)
+}
+
+edger_res <- readr::read_csv(res_file, show_col_types = FALSE)
 head(edger_res)
 ```
 
@@ -63,10 +116,7 @@ cor(edger_res$rank_metric, edger_res$rank_metric2, method = "spearman")
 
 Use {org.Hs.eg.db}.
 
-```{r install_org_hs_eg_db}
-if (!require("org.Hs.eg.db", quietly = TRUE))
-  BiocManager::install("org.Hs.eg.db")
-
+```{r load_org_hs_eg_db}
 suppressPackageStartupMessages(library(org.Hs.eg.db))
 ```
 
@@ -95,16 +145,7 @@ table(is.na(ensembl_to_entrez$ENTREZID))
 
 Use {msigdb}.
 
-```{r install_msigdb}
-if (!require("msigdb", quietly = TRUE))
-  BiocManager::install("msigdb")
-
-if (!require("ExperimentHub", quietly = TRUE))
-  BiocManager::install("ExperimentHub")
-
-if (!require("GSEABase", quietly = TRUE))
-  BiocManager::install("GSEABase")
-
+```{r load_msigdb}
 suppressPackageStartupMessages(library(msigdb))
 suppressPackageStartupMessages(library(ExperimentHub))
 suppressPackageStartupMessages(library(GSEABase))

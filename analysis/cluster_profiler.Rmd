@@ -19,17 +19,31 @@ knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
 
 ## Getting started
 
-Install {clusterProfiler} and some dependencies.
+Install {clusterProfiler} and some dependencies. Only missing packages are installed; packages that are already installed are left as they are. `BiocManager::install()` can install packages from both Bioconductor and CRAN.
 
-```{r install_cluster_profiler, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-  install.packages("BiocManager")
+```{r install_packages, message=FALSE}
+my_packages <- c(
+  "tidyverse", "ggarchery", "ggtangle", "clusterProfiler", "org.Hs.eg.db",
+  "GO.db", "edgeR", "statmod"
+)
 
-install.packages('ggarchery')
-install.packages('ggtangle')
-BiocManager::install("clusterProfiler")
-BiocManager::install("org.Hs.eg.db")
-BiocManager::install("GO.db")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 Load required libraries.
@@ -44,10 +58,42 @@ suppressPackageStartupMessages(library(GO.db))
 
 ## Example data
 
-We will use [An example differential gene expression results table](https://davetang.org/muse/2024/10/31/an-example-differential-gene-expression-results-table/) that contains {edgeR} results comparing normal versus cancer samples.
+We will use the results table exported in [Differential gene expression analysis using edgeR](edger_de.html), which compares cancer versus normal samples. If the results table does not exist, the [count table](https://zenodo.org/records/24731121) is downloaded from Zenodo and the same {edgeR} steps are used to create it.
 
 ```{r de_res}
-de_res <- read_csv("https://raw.githubusercontent.com/davetang/muse/refs/heads/main/data/13970886_edger_res.csv", show_col_types = FALSE)
+res_file <- 'data/24731121_edger_res.csv'
+
+if(file.exists(res_file) == FALSE){
+  counts_url <- 'https://zenodo.org/records/24731121/files/rsem.merged.gene_counts.tsv?download=1'
+  counts_file <- 'data/24731121_rsem.merged.gene_counts.tsv'
+  
+  if(file.exists(counts_file) == FALSE){
+    download.file(url = counts_url, destfile = counts_file)
+  }
+  
+  gene_counts <- readr::read_tsv(counts_file, show_col_types = FALSE)
+  normal <- c("ERR164473", "ERR164474", "ERR164475", "ERR164476")
+  cancer <- c("ERR164550", "ERR164551", "ERR164552", "ERR164554")
+  
+  count_mat <- as.matrix(gene_counts[, c(normal, cancer)])
+  storage.mode(count_mat) <- "integer"
+  row.names(count_mat) <- gene_counts$gene_id
+  group <- factor(rep(c("normal", "cancer"), each = 4), levels = c("normal", "cancer"))
+  design <- model.matrix(~group)
+  
+  y <- edgeR::DGEList(counts = count_mat, group = group)
+  y <- y[edgeR::filterByExpr(y), , keep.lib.sizes = FALSE]
+  y <- edgeR::normLibSizes(y)
+  y <- edgeR::estimateDisp(y, design, robust = TRUE)
+  fit <- edgeR::glmQLFit(y, design, robust = TRUE)
+  
+  edgeR::glmQLFTest(fit)$table |>
+    dplyr::mutate(adjusted_pvalue = p.adjust(PValue, method = "BH")) |>
+    tibble::rownames_to_column("ensembl_gene_id") |>
+    readr::write_csv(file = res_file)
+}
+
+de_res <- read_csv(res_file, show_col_types = FALSE)
 head(de_res)
 ```
 
@@ -87,24 +133,25 @@ head(de_res)
 
 ## clusterProfiler
 
-The example data contains results of a comparison between cancer samples and normal samples; positive fold change indicates that genes were expressed higher in cancer. There are a lot of genes up-regulated in cancer.
+The example data contains results of a comparison between cancer samples and normal samples; positive fold change indicates that genes were expressed higher in cancer. Count the number of genes that are up-regulated in cancer. Some Ensembl gene IDs map to more than one Entrez Gene ID, so count the unique Ensembl gene IDs instead of the number of rows.
 
 ```{r up_regulated_in_cancer}
 de_res |>
   dplyr::filter(logFC > 0, adjusted_pvalue < 0.05) |>
-  nrow()
+  dplyr::pull(ensembl_gene_id) |>
+  dplyr::n_distinct()
 ```
 
 Instead of examining the list of up-regulated genes individually, which would take a long time, we can see whether these genes are associated with Gene Ontology terms more often than expected. Our expectation will be based on the background.
 
-First we'll get the top 500 (an arbitrary number) most significantly up-regulated genes.
+First we'll get the Entrez Gene IDs of all the significantly up-regulated genes.
 
 ```{r sig_up_genes}
 de_res |>
   dplyr::filter(logFC > 0, adjusted_pvalue < 0.05) |>
-  dplyr::slice_min(order_by = adjusted_pvalue, n = 500) |>
   dplyr::filter(!is.na(ENTREZID)) |>
-  dplyr::pull(ENTREZID) -> sig_up_genes
+  dplyr::pull(ENTREZID) |>
+  unique() -> sig_up_genes
 ```
 
 Create the background, i.e., the universe, using all genes tested for differential expression so we can test for over-representation.
@@ -270,13 +317,16 @@ gene_list_to_go(the_universe) |>
 length(the_universe_entrez)
 ```
 
-GO:0016064 is associated to 19 Entrez Gene IDs but the results above are 29.
+Looking up the first GO term directly returns fewer genes than the numerator of `GeneRatio`.
 
 ```{r try_numerator}
+first_go <- as.data.frame(ego_bp)$ID[1]
+first_go
+
 entrez_to_go |>
   dplyr::filter(ENTREZID %in% sig_up_genes_entrez) |>
   dplyr::summarise(n = n(), .by = "GO") |>
-  dplyr::filter(GO == "GO:0016064")
+  dplyr::filter(GO == first_go)
 ```
 
 The numerator can also be calculated by tallying the `geneID` column.
@@ -313,7 +363,7 @@ Note that this length does not match the numerator of `GeneRatio`.
 
 ```{r eg1}
 gene_list_to_go(sig_up_genes) |>
-  dplyr::filter(GO == "GO:0016064") |>
+  dplyr::filter(GO == first_go) |>
   dplyr::pull(ENTREZID) |>
   unique() -> eg1
 
@@ -382,11 +432,11 @@ go_to_entrez <- select(
 head(go_to_entrez)
 ```
 
-I still get 19.
+I still get the same smaller number.
 
 ```{r go_to_entrez_sig_up_genes}
 go_to_entrez |>
-  dplyr::filter(GO == "GO:0016064", ENTREZID %in% sig_up_genes) |>
+  dplyr::filter(GO == first_go, ENTREZID %in% sig_up_genes) |>
   dplyr::pull(ENTREZID) |>
   unique() |>
   length()
@@ -403,10 +453,26 @@ entrez_to_symbol_and_go <- select(
 )
 
 entrez_to_symbol_and_go |>
-  dplyr::filter(GO == "GO:0016064", ENTREZID %in% sig_up_genes)
+  dplyr::filter(GO == first_go, ENTREZID %in% sig_up_genes)
 ```
 
-Still a mystery on the number 29.
+The numbers are different because the `GO` column only contains genes that are **directly** annotated to a term. GO terms are organised in a hierarchy and a gene annotated to a term is also implicitly annotated to all of the parents of that term. `enrichGO()` includes these genes and we can do the same by using `GOALL` instead of `GO`.
+
+```{r goall}
+AnnotationDbi::select(
+  org.Hs.eg.db,
+  keys = first_go,
+  columns = "ENTREZID",
+  keytype = "GOALL"
+) |>
+  dplyr::pull(ENTREZID) |>
+  unique() -> first_go_all
+
+length(intersect(first_go_all, sig_up_genes))
+length(intersect(first_go_all, the_universe))
+```
+
+These match the numerators of `GeneRatio` and `BgRatio`, respectively.
 
 ### RichFactor
 
@@ -526,9 +592,9 @@ Another nice feature of {clusterProfiler} is that you can plot multiple gene lis
 ```{r sig_down_genes}
 de_res |>
   dplyr::filter(logFC < 0, adjusted_pvalue < 0.05) |>
-  dplyr::slice_min(order_by = adjusted_pvalue, n = 500) |>
   dplyr::filter(!is.na(ENTREZID)) |>
-  dplyr::pull(ENTREZID) -> sig_down_genes
+  dplyr::pull(ENTREZID) |>
+  unique() -> sig_down_genes
 ```
 
 Perform GO enrichment on two gene lists.
