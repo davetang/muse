@@ -1,0 +1,659 @@
+---
+title: "Gene set enrichment analysis with fgsea: 2026 update"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(edgeR)
+library(fgsea)
+library(msigdbr)
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+theme_set(theme_minimal())
+```
+
+In 2018 I wrote a post on [using the fgsea package](https://davetang.org/muse/2018/01/10/using-fast-preranked-gene-set-enrichment-analysis-fgsea-package/) to carry out a pre-ranked Gene Set Enrichment Analysis (GSEA). The package has changed since then and the post contains a few mistakes, so this is an updated version. It starts from a table of RNA-seq counts instead of the example data that comes with `fgsea`, and it spends more time on the things that can mislead you.
+
+From the [original GSEA paper](https://pubmed.ncbi.nlm.nih.gov/16199517/):
+
+> The goal of GSEA is to determine whether members of a gene set **S** tend to occur toward the top (or bottom) of the list **L**, in which case the gene set is correlated with the phenotypic class distinction.
+
+## TL;DR
+
+1. Rank **all** tested genes, not only the significant ones.
+2. Rank on a signed test statistic. For `edgeR` quasi-likelihood results, use `sign(logFC) * sqrt(F)`.
+3. Run `fgsea()` without `nperm` and with `eps = 0`.
+4. A positive normalised enrichment score (NES) means the gene set is up-regulated, because `fgsea` ranks from the highest to the lowest value.
+5. Do not ignore the warning about P-values that "were not calculated properly". The affected gene sets can be the most enriched ones.
+6. The p-values are too small because genes in a gene set are correlated. Treat them as a way of ranking gene sets and cross-check with `limma::camera()`.
+
+## Installation
+
+Install using `BiocManager::install()`.
+
+```{r install, eval=FALSE}
+if (!require("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+
+BiocManager::install(c("fgsea", "edgeR", "msigdbr", "tidyverse"))
+```
+
+Versions used for this post.
+
+```{r versions}
+sapply(c("fgsea", "edgeR", "limma", "msigdbr"), function(x) as.character(packageVersion(x)))
+```
+
+## Differential expression
+
+Use data from [An example RNA-seq count table using nf-core/rnaseq](https://zenodo.org/records/24731121), which contains four normal and four cancer samples from a lung adenocarcinoma study.
+
+```{r gene_counts}
+my_url <- 'https://zenodo.org/records/24731121/files/rsem.merged.gene_counts.tsv?download=1'
+my_file <- 'data/24731121_rsem.merged.gene_counts.tsv'
+
+if(file.exists(my_file) == FALSE){
+  download.file(url = my_url, destfile = my_file)
+}
+
+gene_counts <- read_tsv(my_file, show_col_types = FALSE)
+
+gene_counts |>
+  dplyr::select(starts_with("ERR")) |>
+  mutate(across(everything(), as.integer)) |>
+  as.matrix() -> gene_counts_mat
+
+row.names(gene_counts_mat) <- gene_counts$gene_id
+dim(gene_counts_mat)
+```
+
+The steps below are explained in my [edgeR post](edger_de.html), which also compares this model with one that accounts for the samples being paired.
+
+```{r edger}
+my_group <- c(
+  ERR164473 = "normal", ERR164474 = "normal", ERR164475 = "normal", ERR164476 = "normal",
+  ERR164550 = "cancer", ERR164551 = "cancer", ERR164552 = "cancer", ERR164554 = "cancer"
+)
+my_group <- factor(my_group[colnames(gene_counts_mat)], levels = c("normal", "cancer"))
+
+y <- DGEList(counts = gene_counts_mat, group = my_group)
+y <- y[filterByExpr(y), , keep.lib.sizes = FALSE]
+y <- normLibSizes(y)
+
+design <- model.matrix(~my_group)
+y <- estimateDisp(y, design, robust = TRUE)
+fit <- glmQLFit(y, design, robust = TRUE)
+
+glmQLFTest(fit)$table |>
+  rownames_to_column("ensembl_gene_id") |>
+  mutate(FDR = p.adjust(PValue, method = "BH")) -> res
+
+head(res)
+```
+
+There are `r nrow(res)` tested genes, and `r sum(res$FDR < 0.05)` of them are differentially expressed at FDR < 0.05. GSEA uses all `r nrow(res)`.
+
+## Ranking the genes
+
+`fgsea` needs a named numeric vector, where the names are gene IDs and the values are used for ranking. I will use the signed square root of the F-statistic.
+
+```{r ranks}
+res |>
+  mutate(metric = sign(logFC) * sqrt(pmax(F, 0))) |>
+  dplyr::select(ensembl_gene_id, metric) |>
+  deframe() -> ranks
+
+summary(ranks)
+```
+
+When a single coefficient is tested, the F-statistic is the square of a t-statistic. The signed square root therefore gets us back to something like `limma`'s moderated t-statistic, which is what `exampleRanks` in the `fgsea` package uses. `pmax(F, 0)` is there because `edgeR` can return an F-statistic that is a tiny negative number, which would become `NaN`, and `fgsea` stops if any value is not finite.
+
+## Gene sets
+
+The [msigdbr](https://cran.r-project.org/web/packages/msigdbr/index.html) package provides the [MSigDB](https://www.gsea-msigdb.org/gsea/msigdb) gene sets as a data frame. Start with the Hallmark collection. Older code uses the `category` argument, which has been deprecated in favour of `collection`.
+
+```{r hallmark, message=FALSE, warning=FALSE}
+hallmark <- msigdbr(species = "Homo sapiens", collection = "H")
+
+hallmark |>
+  dplyr::select(gs_name, gene_symbol, ncbi_gene, ensembl_gene) |>
+  head()
+```
+
+The table has gene symbols, NCBI (Entrez) gene IDs, and Ensembl gene IDs, so there is no need to convert between identifiers. Pick the column that matches the names of your ranks. My ranks are named with Ensembl IDs.
+
+```{r hallmark_list}
+hallmark_list <- split(hallmark$ensembl_gene, hallmark$gs_name)
+length(hallmark_list)
+```
+
+If nothing overlaps, you have most likely used the wrong type of ID. Check the overlap before running anything.
+
+```{r overlap}
+mean(unique(unlist(hallmark_list)) %in% names(ranks))
+```
+
+## Running fgsea
+
+`fgsea` runs in parallel by default. The analysis here only takes a few seconds, so use a single core.
+
+```{r single_core}
+BiocParallel::register(BiocParallel::SerialParam())
+```
+
+```{r fgsea_hallmark}
+set.seed(1984)
+fgsea_res <- fgsea(
+  pathways = hallmark_list,
+  stats = ranks,
+  minSize = 15,
+  maxSize = 500,
+  eps = 0
+)
+
+fgsea_res |>
+  as_tibble() |>
+  arrange(pval) |>
+  dplyr::select(pathway, pval, padj, ES, NES, size) |>
+  head(10)
+```
+
+* `minSize` and `maxSize` remove gene sets that are very small or very large after matching them to the ranks.
+* `eps = 0` asks for p-values to be estimated however small they are. With the default, p-values below 1e-50 are not estimated accurately.
+* The warning about ties means that some genes have the same value and their order is arbitrary. `r round(100 * mean(duplicated(ranks)), 2)`% is nothing to worry about.
+
+Plot the significant gene sets.
+
+```{r plot_nes, fig.height=7, fig.width=8}
+fgsea_res |>
+  as_tibble() |>
+  filter(padj < 0.05) |>
+  mutate(
+    pathway = str_replace_all(str_remove(pathway, "^HALLMARK_"), "_", " "),
+    direction = ifelse(NES > 0, "Up in cancer", "Down in cancer")
+  ) |>
+  ggplot(aes(NES, fct_reorder(pathway, NES), fill = direction)) +
+  geom_col(width = 0.7) +
+  scale_fill_manual(values = c("Up in cancer" = "#ec4647", "Down in cancer" = "#257de0")) +
+  labs(x = "Normalised enrichment score", y = NULL, fill = NULL, title = "Hallmark gene sets with padj < 0.05") +
+  theme(legend.position = "top", panel.grid.major.y = element_blank())
+```
+
+E2F targets, MYC targets, and the G2M checkpoint are all related to cell proliferation, so it makes sense to see them up in cancer samples.
+
+## What is the enrichment score?
+
+It is easier to interpret the results after calculating an enrichment score by hand. Sort the genes from the highest to the lowest value and walk down the list. The running sum goes up when a gene is in the gene set, in proportion to the size of its ranking value, and goes down by a fixed amount when it isn't. The enrichment score is the point furthest from zero.
+
+```{r es_by_hand}
+sorted_ranks <- sort(ranks, decreasing = TRUE)
+in_set <- names(sorted_ranks) %in% hallmark_list[["HALLMARK_E2F_TARGETS"]]
+
+step_up <- abs(sorted_ranks) / sum(abs(sorted_ranks[in_set]))
+step_down <- 1 / sum(!in_set)
+running_sum <- cumsum(ifelse(in_set, step_up, -step_down))
+
+c(
+  by_hand = unname(running_sum[which.max(abs(running_sum))]),
+  fgsea = fgsea_res[pathway == "HALLMARK_E2F_TARGETS", ES]
+)
+```
+
+`plotEnrichment()` plots this running sum.
+
+```{r plot_enrichment, fig.height=4, fig.width=8}
+plotEnrichment(hallmark_list[["HALLMARK_E2F_TARGETS"]], ranks) +
+  labs(title = "HALLMARK_E2F_TARGETS")
+```
+
+Two things follow from this.
+
+* **The top of the list is the highest value.** The genes on the left of the plot are up-regulated in cancer, and a positive score means up-regulated. I had this the wrong way around in my 2018 post.
+* **The values matter, not only their order.** A gene with a value of 10 moves the running sum twice as much as a gene with a value of 5. This is why the choice of ranking metric matters.
+
+The NES is the enrichment score divided by the mean score of random gene sets of the same size (and with the same sign), which makes gene sets of different sizes comparable.
+
+## Don't use nperm
+
+In 2018 I used `nperm = 100000`. This still works but it runs the old algorithm, which compares each gene set with a fixed number of random gene sets.
+
+```{r fgsea_nperm}
+set.seed(1984)
+fgsea_old <- fgsea(
+  pathways = hallmark_list,
+  stats = ranks,
+  minSize = 15,
+  maxSize = 500,
+  nperm = 10000
+)
+
+inner_join(
+  as_tibble(fgsea_old) |> dplyr::select(pathway, pval_nperm = pval),
+  as_tibble(fgsea_res) |> dplyr::select(pathway, pval_multilevel = pval),
+  by = "pathway"
+) |>
+  arrange(pval_multilevel) |>
+  head(10)
+```
+
+With a fixed number of permutations, a p-value cannot be smaller than roughly one divided by the number of permutations. All the strongest gene sets end up with nearly the same p-value and can't be told apart. The current default (the multilevel algorithm, since `fgsea` version 1.13.2) doesn't have this limit.
+
+## Does the ranking metric matter?
+
+In 2018 I suggested multiplying the signed fold change by the -log~10~ p-value. That isn't what the sources I cited do: both [Genomespot](https://genomespot.blogspot.com/2014/09/data-analysis-step-8-pathway-analysis.html) and the [rank-rank hypergeometric overlap paper](https://pubmed.ncbi.nlm.nih.gov/20660011/) use only the **sign** of the fold change. Compare four metrics.
+
+```{r metrics, warning=FALSE}
+res |>
+  mutate(
+    signed_root_F = sign(logFC) * sqrt(pmax(F, 0)),
+    signed_logp = sign(logFC) * -log10(PValue),
+    logFC_x_logp = logFC * -log10(PValue),
+    logFC_only = logFC
+  ) -> res_metrics
+
+my_metrics <- c("signed_root_F", "signed_logp", "logFC_x_logp", "logFC_only")
+
+run_metric <- function(metric){
+  set.seed(1984)
+  fgsea(
+    pathways = hallmark_list,
+    stats = setNames(res_metrics[[metric]], res_metrics$ensembl_gene_id),
+    minSize = 15,
+    maxSize = 500,
+    eps = 0
+  ) |>
+    as_tibble() |>
+    mutate(metric = metric)
+}
+
+metric_res <- map(my_metrics, run_metric) |> list_rbind()
+
+metric_res |>
+  mutate(metric = factor(metric, levels = my_metrics)) |>
+  group_by(metric) |>
+  summarise(
+    significant = sum(padj < 0.05),
+    up = sum(padj < 0.05 & NES > 0),
+    down = sum(padj < 0.05 & NES < 0)
+  )
+```
+
+The order of the genes is almost the same for all of them.
+
+```{r metric_cor}
+cor(res_metrics[, my_metrics], method = "spearman") |> round(3)
+```
+
+The results still differ, because the values are used as weights. Multiplying by the fold change gives more weight to genes with very large fold changes, and these genes tend to have lower expression. Below are the 200 genes with the most extreme values for each metric.
+
+```{r metric_top_genes}
+map(c("signed_root_F", "logFC_x_logp"), function(x){
+  res_metrics |>
+    slice_max(abs(.data[[x]]), n = 200, with_ties = FALSE) |>
+    summarise(metric = x, median_logCPM = median(logCPM), median_abs_logFC = median(abs(logFC)))
+}) |>
+  list_rbind()
+```
+
+### Gene sets that change direction
+
+A [reader of the 2018 post](https://davetang.org/muse/2018/01/10/using-fast-preranked-gene-set-enrichment-analysis-fgsea-package/) found that a gene set was negatively enriched when using the DESeq2 statistic and positively enriched when using the fold change multiplied by the -log~10~ p-value. How is that possible when both metrics have the same sign for every gene? It happens here too.
+
+```{r flipped}
+metric_res |>
+  filter(metric %in% c("signed_root_F", "logFC_x_logp")) |>
+  dplyr::select(pathway, metric, NES, padj) |>
+  pivot_wider(names_from = metric, values_from = c(NES, padj)) |>
+  filter(sign(NES_signed_root_F) != sign(NES_logFC_x_logp)) |>
+  mutate(across(where(is.numeric), \(x) round(x, 3))) |>
+  as.data.frame()
+```
+
+Plot the running sum for one of them using `plotEnrichmentData()`, which returns the data behind `plotEnrichment()`.
+
+```{r plot_flipped, fig.height=4, fig.width=9}
+my_set <- "HALLMARK_APICAL_JUNCTION"
+
+map(c("signed_root_F", "logFC_x_logp"), function(x){
+  plotEnrichmentData(
+    pathway = hallmark_list[[my_set]],
+    stats = setNames(res_metrics[[x]], res_metrics$ensembl_gene_id)
+  )$curve |>
+    as_tibble() |>
+    mutate(metric = x)
+}) |>
+  list_rbind() |>
+  mutate(metric = factor(metric, levels = c("signed_root_F", "logFC_x_logp"))) -> curves
+
+curves |>
+  group_by(metric) |>
+  slice_max(abs(ES), n = 1, with_ties = FALSE) -> peaks
+
+ggplot(curves, aes(rank, ES)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_line(colour = "#257de0", linewidth = 0.8) +
+  geom_point(data = peaks, size = 3, colour = "#ec4647") +
+  geom_text(data = peaks, aes(label = paste("ES =", round(ES, 2)), vjust = ifelse(ES > 0, -1, 2))) +
+  scale_y_continuous(expand = expansion(mult = 0.15)) +
+  facet_wrap(~metric) +
+  labs(x = "Rank (up in cancer to down in cancer)", y = "Running sum", title = my_set)
+```
+
+This gene set has genes at both ends of the list, so the running sum has a positive peak and a negative peak. The enrichment score only reports the larger one. A small change in the weights is enough to change which peak that is, and the direction changes with it.
+
+If a gene set changes direction when you change the metric, it isn't clearly up or down. Look at the plot instead of the score. I prefer the signed test statistic because it takes both the size of the change and its variability into account. There is, however, no consensus on the best metric; see [Ranking metrics in gene set enrichment analysis: do they matter?](https://pmc.ncbi.nlm.nih.gov/articles/PMC5427619/).
+
+## Leading edge
+
+The leading edge is the subset of genes that contributed to the enrichment score, i.e. the members of the gene set found before the peak (or after it, if the score is negative). Since `msigdbr` gives us the gene symbols, use them to make the list readable.
+
+```{r leading_edge}
+hallmark |>
+  distinct(ensembl_gene, gene_symbol) |>
+  deframe() -> id_to_symbol
+
+leading_edge <- fgsea_res[pathway == "HALLMARK_E2F_TARGETS", leadingEdge][[1]]
+length(leading_edge)
+unname(id_to_symbol[head(leading_edge, 20)])
+```
+
+`r length(leading_edge)` of the `r fgsea_res[pathway == "HALLMARK_E2F_TARGETS", size]` genes are in the leading edge. They are sorted by the size of their ranking value, so the first genes contributed the most.
+
+In 2018 I wrote that the leading edge can be informative even when no gene sets are significant. I would be more careful now. Every gene set has a leading edge, including a random one, so on its own it isn't evidence of anything.
+
+## Redundant gene sets
+
+The Hallmark gene sets were built to have little overlap. Most other collections, such as [Reactome](https://reactome.org/), have many gene sets that share genes.
+
+```{r reactome, message=FALSE, warning=FALSE}
+reactome <- msigdbr(species = "Homo sapiens", collection = "C2", subcollection = "CP:REACTOME")
+reactome_list <- split(reactome$ensembl_gene, reactome$gs_name)
+
+set.seed(1984)
+fgsea_reactome <- fgsea(
+  pathways = reactome_list,
+  stats = ranks,
+  minSize = 15,
+  maxSize = 500,
+  eps = 0
+)
+
+fgsea_reactome |>
+  as_tibble() |>
+  arrange(pval) |>
+  dplyr::select(pathway, padj, NES, size) |>
+  head(10)
+```
+
+`collapsePathways()` keeps a gene set only if it is still enriched after taking the other gene sets into account.
+
+```{r collapse, message=FALSE, warning=FALSE}
+reactome_sig <- fgsea_reactome[order(pval)][padj < 0.01]
+
+set.seed(1984)
+collapsed <- collapsePathways(
+  fgseaRes = reactome_sig,
+  pathways = reactome_list,
+  stats = ranks
+)
+
+c(significant = nrow(reactome_sig), independent = length(collapsed$mainPathways))
+```
+
+That leaves `r length(collapsed$mainPathways)` gene sets to read through instead of `r nrow(reactome_sig)`. Plot the top ones.
+
+```{r plot_gsea_table, fig.height=6, fig.width=11, warning=FALSE}
+main_up <- reactome_sig[pathway %in% collapsed$mainPathways & NES > 0][head(order(pval), 8), pathway]
+main_down <- reactome_sig[pathway %in% collapsed$mainPathways & NES < 0][head(order(pval), 8), pathway]
+top_sets <- c(main_up, rev(main_down))
+
+to_plot <- reactome_list[top_sets]
+res_to_plot <- data.table::copy(fgsea_reactome[pathway %in% top_sets])
+
+# shorten the names so that they fit
+shorten <- function(x) str_trunc(str_remove(x, "^REACTOME_"), 40)
+names(to_plot) <- shorten(names(to_plot))
+res_to_plot[, pathway := shorten(pathway)]
+
+plotGseaTable(to_plot, ranks, res_to_plot, gseaParam = 0.5)
+```
+
+### Read the genes, not only the name
+
+Some of the gene sets above have names that seem unrelated to each other, such as B cell receptor signalling, complement, and `REACTOME_SARS_COV_INFECTIONS`. The last one is odd for lung cancer samples. Count how many genes in each leading edge are immunoglobulin genes.
+
+```{r immunoglobulin}
+reactome |>
+  distinct(ensembl_gene, gene_symbol) |>
+  deframe() -> reactome_symbol
+
+fgsea_reactome |>
+  as_tibble() |>
+  slice_min(pval, n = 10, with_ties = FALSE) |>
+  mutate(
+    leading_edge = lengths(leadingEdge),
+    immunoglobulin = map_int(leadingEdge, \(x) sum(str_detect(reactome_symbol[x], "^IG[HKL]"))),
+    percent = round(100 * immunoglobulin / leading_edge)
+  ) |>
+  dplyr::select(pathway, leading_edge, immunoglobulin, percent) |>
+  as.data.frame()
+```
+
+Half of the top 10 gene sets are there mostly because of the same immunoglobulin genes. These genes are expressed by B cells and plasma cells, so a likely explanation is that the cancer samples contain more of these cells, and not that five different pathways are activated in the cancer cells. `collapsePathways()` doesn't remove all of them. The same genes also make up part of the leading edge for SARS-CoV infections, and many of the others are genes for general processes that a virus depends on, such as nuclear transport and protein glycosylation.
+
+## Missing p-values
+
+`fgsea` sometimes returns `NA` for the p-value. This happens with the [older differential expression results](https://davetang.org/muse/2024/10/31/an-example-differential-gene-expression-results-table/) that I used in [another post](fgsea_edger.html).
+
+```{r skewed}
+old_res <- read_csv("data/13970886_edger_res.csv", show_col_types = FALSE)
+
+old_res |>
+  mutate(metric = sign(logFC) * sqrt(pmax(F, 0))) |>
+  dplyr::select(ensembl_gene_id, metric) |>
+  deframe() -> old_ranks
+
+set.seed(1984)
+fgsea_skewed <- fgsea(
+  pathways = hallmark_list,
+  stats = old_ranks,
+  minSize = 15,
+  maxSize = 500,
+  eps = 0
+)
+
+table(is.na(fgsea_skewed$pval))
+```
+
+These aren't weak gene sets. The ones without a p-value include those with the highest enrichment scores.
+
+```{r skewed_na}
+fgsea_skewed |>
+  as_tibble() |>
+  arrange(desc(ES)) |>
+  dplyr::select(pathway, pval, ES, NES, size) |>
+  head(5)
+```
+
+To get a p-value for a positive score, `fgsea` compares it with random gene sets that also have a positive score. Check how often that happens with these ranks and with the ranks from this post.
+
+```{r random_sets}
+prop_positive <- function(stats, size = 200, n = 1000){
+  stats <- sort(stats, decreasing = TRUE)
+  es <- replicate(n, calcGseaStat(stats, sort(sample(length(stats), size))))
+  mean(es > 0)
+}
+
+set.seed(1984)
+c(old = prop_positive(old_ranks), this_post = prop_positive(ranks))
+```
+
+With the old ranks, a random gene set almost never has a positive score, so there is nothing to compare with. The reason is that the ranks are lopsided: instead of one peak around zero there are two, and the larger one is made up of down-regulated genes.
+
+```{r plot_skew, fig.height=4, fig.width=9}
+bind_rows(
+  tibble(data = "Old results", value = old_ranks),
+  tibble(data = "This post", value = ranks)
+) |>
+  ggplot(aes(value)) +
+  geom_histogram(binwidth = 0.5, fill = "#257de0", colour = "white", linewidth = 0.2) +
+  geom_vline(xintercept = 0, colour = "grey30", linetype = "dashed") +
+  facet_wrap(~data, scales = "free_y") +
+  labs(x = "Signed square root of F", y = "Number of genes")
+```
+
+```{r prop_down}
+c(old = mean(old_ranks < 0), this_post = mean(ranks < 0))
+```
+
+The warning suggests increasing `nPermSimple`, which draws more random gene sets. This helps, but only partly.
+
+```{r n_perm_simple, warning=FALSE}
+set.seed(1984)
+fgsea_skewed_more <- fgsea(
+  pathways = hallmark_list,
+  stats = old_ranks,
+  minSize = 15,
+  maxSize = 500,
+  eps = 0,
+  nPermSimple = 100000
+)
+
+c(
+  default = sum(is.na(fgsea_skewed$pval)),
+  nPermSimple_100000 = sum(is.na(fgsea_skewed_more$pval))
+)
+```
+
+If you get this warning for many gene sets, plot your ranks and go back to the differential expression analysis. Most genes are not expected to change in the same direction, so check the filtering, the normalisation, and the samples before increasing `nPermSimple`.
+
+## The p-values are too small
+
+I included this quote in 2018 without showing what it means in practice:
+
+> This approach is not strictly accurate because it ignores gene-gene correlations and will overestimate the significance levels and may lead to false positives.
+
+`fgsea` compares a gene set with **random** genes. Genes in a real gene set are often co-expressed, so if one of them is slightly higher in one group by chance, the others are likely to be as well. Random genes don't behave like that, which makes the real gene set look unusual.
+
+To see how much this matters, simulate data where nothing is differentially expressed. Each dataset has eight samples in two groups of four, and 20 gene sets of 50 genes with a correlation of 0.05 between genes in the same set. About 5% of the gene sets should have a p-value below 0.05.
+
+[camera](https://pmc.ncbi.nlm.nih.gov/articles/PMC3458527/) from the `limma` package is also a gene set test but it takes the correlation into account. By default it assumes a correlation of 0.01, and with `inter.gene.cor = NA` it estimates the correlation for each gene set from the data.
+
+```{r simulation, warning=FALSE}
+simulate_null <- function(rho, n_genes = 5000, n_sets = 20, set_size = 50){
+  sim_design <- model.matrix(~rep(0:1, each = 4))
+  mat <- matrix(rnorm(n_genes * 8), nrow = n_genes)
+  rownames(mat) <- paste0("gene", seq_len(n_genes))
+  sets <- split(rownames(mat)[seq_len(n_sets * set_size)], rep(seq_len(n_sets), each = set_size))
+
+  # add a shared component to genes that belong to the same gene set
+  for(s in sets){
+    mat[s, ] <- sqrt(1 - rho) * mat[s, ] + rep(sqrt(rho) * rnorm(8), each = set_size)
+  }
+
+  t_stat <- eBayes(lmFit(mat, sim_design))$t[, 2]
+  idx <- ids2indices(sets, rownames(mat))
+
+  c(
+    fgsea = mean(fgsea(sets, t_stat)$pval < 0.05),
+    camera_default = mean(camera(mat, idx, sim_design)$PValue < 0.05),
+    camera_estimated = mean(camera(mat, idx, sim_design, inter.gene.cor = NA)$PValue < 0.05)
+  )
+}
+
+set.seed(1984)
+false_positives <- sapply(
+  c(no_correlation = 0, correlation_0.05 = 0.05),
+  function(rho) rowMeans(replicate(100, simulate_null(rho)))
+)
+
+round(false_positives, 3)
+```
+
+Without correlation, `fgsea` behaves as expected. With a correlation of only 0.05, it calls `r round(100 * false_positives["fgsea", "correlation_0.05"])`% of the gene sets significant when none of them are. The default settings of `camera` are only slightly better here because the real correlation is higher than the 0.01 that it assumes. Estimating the correlation brings the error rate back to around 5%.
+
+### On real data
+
+So should we always estimate the correlation? Run the three approaches on the cancer data.
+
+```{r camera_real}
+idx <- ids2indices(hallmark_list, rownames(y))
+
+camera_default <- camera(y, idx, design)
+camera_estimated <- camera(y, idx, design, inter.gene.cor = NA)
+
+c(
+  fgsea = sum(fgsea_res$padj < 0.05),
+  camera_default = sum(camera_default$FDR < 0.05),
+  camera_estimated = sum(camera_estimated$FDR < 0.05)
+)
+```
+
+Nothing is significant when the correlation is estimated, not even the cell cycle gene sets.
+
+```{r camera_estimated}
+head(camera_estimated)
+summary(camera_estimated$Correlation)
+```
+
+With four samples per group there isn't enough information to separate a co-expressed gene set that changed because of the cancer from one that changed by chance. The `camera` help page describes the trade-off. When the correlation is estimated, highly co-regulated gene sets "may not always be ranked at the top", whereas the default "gives a useful compromise between strict error rate control and interpretable gene set rankings".
+
+The gene sets at the top are similar, whichever approach is used.
+
+```{r compare_top}
+tibble(
+  rank = 1:8,
+  fgsea = fgsea_res[order(pval)][1:8, pathway],
+  camera_default = rownames(camera_default)[1:8],
+  camera_estimated = rownames(camera_estimated)[1:8]
+) |>
+  mutate(across(-rank, \(x) str_remove(x, "^HALLMARK_")))
+```
+
+What I do with this:
+
+* Use `fgsea` to rank gene sets and to decide what to look at next. Don't read `padj < 0.05` as a 5% false discovery rate.
+* Run `camera()` with the default settings as a cross-check, if you have the expression data. Be more confident in gene sets that are found by both. If you only have a ranked list, `cameraPR()` does the same.
+* If a conclusion depends on a gene set being enriched, look for support elsewhere, for example in an independent dataset.
+
+## What if I only have a list of significant genes?
+
+A reader asked about this on the 2018 post. GSEA needs all the genes that were tested, and a list of significant genes cannot be turned back into a full ranking. Ask for the complete results, or redo the differential expression analysis if the raw data is available.
+
+If that isn't possible, use an over-representation test. `fgsea` has one called `fora()`. It needs a background (`universe`), which should be the genes that could have been significant, i.e. the genes that were tested. Compare the correct background with using every gene in the annotation.
+
+```{r fora}
+up_genes <- res |> filter(FDR < 0.05, logFC > 0) |> pull(ensembl_gene_id)
+
+fora_tested <- fora(hallmark_list, genes = up_genes, universe = res$ensembl_gene_id)
+fora_all <- fora(hallmark_list, genes = up_genes, universe = gene_counts$gene_id)
+
+c(
+  tested_genes = sum(fora_tested$padj < 0.05),
+  all_genes = sum(fora_all$padj < 0.05)
+)
+
+head(fora_tested[order(pval), .(pathway, pval, padj, foldEnrichment, overlap, size)])
+```
+
+Using every gene makes more gene sets significant, because the background now includes genes that aren't expressed in these samples and could never have been in the list. If you don't know which genes were tested, the genes expressed in a similar public dataset are a better approximation than the whole genome.
+
+## Corrections to my 2018 post
+
+* `exampleRanks` compares T helper 1 cells with naive T cells. I had written regulatory T cells and T helper cells.
+* `fgsea` sorts the ranks from the highest to the lowest value, so the top of the list contains the up-regulated genes. I had written the opposite.
+* The ranking metric in the sources I cited is the **sign** of the fold change multiplied by the -log~10~ p-value, not the fold change itself.
+* A leading edge from a gene set that isn't significant is weaker evidence than I had suggested.
+* `nperm`, `biocLite()`, and the tip on increasing the maximum number of DLLs are no longer needed.
+
+## Further reading
+
+* [fgsea tutorial](https://bioconductor.org/packages/release/bioc/vignettes/fgsea/inst/doc/fgsea-tutorial.html)
+* [fgsea preprint](https://www.biorxiv.org/content/10.1101/060012v3)
+* [Camera: a competitive gene set test accounting for inter-gene correlation](https://pmc.ncbi.nlm.nih.gov/articles/PMC3458527/)
+* [Downloading molecular signatures from MSigDB in R](msigdb.html)
+* [Gene Ontology Enrichment Analysis](go_enrichment.html)
