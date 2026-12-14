@@ -9,8 +9,39 @@ editor_options:
 ---
 
 ```{r setup, include=FALSE}
-library(diagram)
 knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("diagram")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(diagram)
 ```
 
 A Markov chain is a mathematical system that undergoes transitions from one state to another on a state space in a stochastic (random) manner. <a href="http://en.wikipedia.org/wiki/Examples_of_Markov_chains">Examples of Markov chains</a> include the board game <a href="http://en.wikipedia.org/wiki/Snakes_and_ladders">snakes and ladders</a>, where each state represents the position of a player on the board and a player moves between states (different positions on the board) by rolling a dice. An important property of Markov chains, called the <a href="http://en.wikipedia.org/wiki/Markov_property">Markov property</a>, is the memoryless property of the stochastic process. Basically what this means is that the transition between states depends only on the current state and not on the states preceding the current state; in terms of the board game, your next position on the board depends only on where you are currently positioned and not on the sequence of moves that got you there. Another way of thinking about it is that **the future is independent of the past, given the present**.

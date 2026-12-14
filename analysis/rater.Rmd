@@ -11,8 +11,6 @@ editor_options:
 ```{r setup, include=FALSE}
 suppressPackageStartupMessages({
   library(tidyverse)
-  library(irr)
-  library(yardstick)
 })
 knitr::opts_chunk$set(echo = TRUE)
 ```
@@ -25,8 +23,33 @@ Measures of inter-rater reliability (IRR) provide an index indicating how much a
 
 Install {irr}.
 
-```{r install_irr, eval=FALSE}
-install.packages("irr")
+```{r install_irr, message=FALSE}
+my_packages <- c("irr", "yardstick")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(irr)
+library(yardstick)
 ```
 
 ## Cohen's Kappa
