@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-version=4.6.0
+version=4.6.2
 rstudio_image=davetang/rstudio:${version}
 container_name=rstudio_muse
 port=7777
