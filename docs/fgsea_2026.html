@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-14" />
+
+<title>Gene set enrichment analysis with fgsea: 2026 update</title>
+
+<script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Gene set enrichment analysis with fgsea:
+2026 update</h1>
+<h4 class="date">2026-12-14</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-14
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreee168a98f2b24f6c24c5f2f0c7520f2d3f613c0f5targetblanke168a98a">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/e168a98f2b24f6c24c5f2f0c7520f2d3f613c0f5" target="_blank">e168a98</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreee168a98f2b24f6c24c5f2f0c7520f2d3f613c0f5targetblanke168a98a"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/e168a98f2b24f6c24c5f2f0c7520f2d3f613c0f5" target="_blank">e168a98</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/aucc.Rmd
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/bioc_scrnaseq.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/likelihood.Rmd
+    Untracked:  analysis/modelling.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  m3/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  women.json
+
+Unstaged changes:
+    Modified:   .gitignore
+    Modified:   analysis/isoform_switch_analyzer.Rmd
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/fgsea_2026.Rmd</code>) and HTML
+(<code>docs/fgsea_2026.html</code>) files. If you’ve configured a remote
+Git repository (see <code>?wflow_git_remote</code>), click on the
+hyperlinks in the table below to view the files as they were in that
+past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/e168a98f2b24f6c24c5f2f0c7520f2d3f613c0f5/analysis/fgsea_2026.Rmd" target="_blank">e168a98</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-14
+</td>
+<td>
+Update fgsea analysis
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p>In 2018 I wrote a post on <a
+href="https://davetang.org/muse/2018/01/10/using-fast-preranked-gene-set-enrichment-analysis-fgsea-package/">using
+the fgsea package</a> to carry out a pre-ranked Gene Set Enrichment
+Analysis (GSEA). The package has changed since then and the post
+contains a few mistakes, so this is an updated version. It starts from a
+table of RNA-seq counts instead of the example data that comes with
+<code>fgsea</code>, and it spends more time on the things that can
+mislead you.</p>
+<p>From the <a href="https://pubmed.ncbi.nlm.nih.gov/16199517/">original
+GSEA paper</a>:</p>
+<blockquote>
+<p>The goal of GSEA is to determine whether members of a gene set
+<strong>S</strong> tend to occur toward the top (or bottom) of the list
+<strong>L</strong>, in which case the gene set is correlated with the
+phenotypic class distinction.</p>
+</blockquote>
+<div id="tldr" class="section level2">
+<h2>TL;DR</h2>
+<ol style="list-style-type: decimal">
+<li>Rank <strong>all</strong> tested genes, not only the significant
+ones.</li>
+<li>Rank on a signed test statistic. For <code>edgeR</code>
+quasi-likelihood results, use <code>sign(logFC) * sqrt(F)</code>.</li>
+<li>Run <code>fgsea()</code> without <code>nperm</code> and with
+<code>eps = 0</code>.</li>
+<li>A positive normalised enrichment score (NES) means the gene set is
+up-regulated, because <code>fgsea</code> ranks from the highest to the
+lowest value.</li>
+<li>Do not ignore the warning about P-values that “were not calculated
+properly”. The affected gene sets can be the most enriched ones.</li>
+<li>The p-values are too small because genes in a gene set are
+correlated. Treat them as a way of ranking gene sets and cross-check
+with <code>limma::camera()</code>.</li>
+</ol>
+</div>
+<div id="installation" class="section level2">
+<h2>Installation</h2>
+<p>Install using <code>BiocManager::install()</code>.</p>
+<pre class="r"><code>if (!require(&quot;BiocManager&quot;, quietly = TRUE))
+  install.packages(&quot;BiocManager&quot;)
+
+BiocManager::install(c(&quot;fgsea&quot;, &quot;edgeR&quot;, &quot;msigdbr&quot;, &quot;tidyverse&quot;))</code></pre>
+<p>Versions used for this post.</p>
+<pre class="r"><code>sapply(c(&quot;fgsea&quot;, &quot;edgeR&quot;, &quot;limma&quot;, &quot;msigdbr&quot;), function(x) as.character(packageVersion(x)))</code></pre>
+<pre><code>   fgsea    edgeR    limma  msigdbr 
+&quot;1.40.0&quot;  &quot;5.0.0&quot;  &quot;4.0.0&quot; &quot;26.2.0&quot; </code></pre>
+</div>
+<div id="differential-expression" class="section level2">
+<h2>Differential expression</h2>
+<p>Use data from <a href="https://zenodo.org/records/24731121">An
+example RNA-seq count table using nf-core/rnaseq</a>, which contains
+four normal and four cancer samples from a lung adenocarcinoma
+study.</p>
+<pre class="r"><code>my_url &lt;- &#39;https://zenodo.org/records/24731121/files/rsem.merged.gene_counts.tsv?download=1&#39;
+my_file &lt;- &#39;data/24731121_rsem.merged.gene_counts.tsv&#39;
+
+if(file.exists(my_file) == FALSE){
+  download.file(url = my_url, destfile = my_file)
+}
+
+gene_counts &lt;- read_tsv(my_file, show_col_types = FALSE)
+
+gene_counts |&gt;
+  dplyr::select(starts_with(&quot;ERR&quot;)) |&gt;
+  mutate(across(everything(), as.integer)) |&gt;
+  as.matrix() -&gt; gene_counts_mat
+
+row.names(gene_counts_mat) &lt;- gene_counts$gene_id
+dim(gene_counts_mat)</code></pre>
+<pre><code>[1] 63140     8</code></pre>
+<p>The steps below are explained in my <a href="edger_de.html">edgeR
+post</a>, which also compares this model with one that accounts for the
+samples being paired.</p>
+<pre class="r"><code>my_group &lt;- c(
+  ERR164473 = &quot;normal&quot;, ERR164474 = &quot;normal&quot;, ERR164475 = &quot;normal&quot;, ERR164476 = &quot;normal&quot;,
+  ERR164550 = &quot;cancer&quot;, ERR164551 = &quot;cancer&quot;, ERR164552 = &quot;cancer&quot;, ERR164554 = &quot;cancer&quot;
+)
+my_group &lt;- factor(my_group[colnames(gene_counts_mat)], levels = c(&quot;normal&quot;, &quot;cancer&quot;))
+
+y &lt;- DGEList(counts = gene_counts_mat, group = my_group)
+y &lt;- y[filterByExpr(y), , keep.lib.sizes = FALSE]
+y &lt;- normLibSizes(y)
+
+design &lt;- model.matrix(~my_group)
+y &lt;- estimateDisp(y, design, robust = TRUE)
+fit &lt;- glmQLFit(y, design, robust = TRUE)
+
+glmQLFTest(fit)$table |&gt;
+  rownames_to_column(&quot;ensembl_gene_id&quot;) |&gt;
+  mutate(FDR = p.adjust(PValue, method = &quot;BH&quot;)) -&gt; res
+
+head(res)</code></pre>
+<pre><code>  ensembl_gene_id       logFC   logCPM         F     PValue       FDR
+1 ENSG00000000003  0.66082543 5.069393 3.2604040 0.10483609 0.3053332
+2 ENSG00000000419  0.22744467 5.022194 1.6814207 0.22735462 0.4634877
+3 ENSG00000000457  0.15961028 4.566575 1.3624561 0.27344223 0.5118616
+4 ENSG00000000460  0.71528905 2.855772 5.6740317 0.04139933 0.1869819
+5 ENSG00000000938 -0.48242804 6.165046 0.8965770 0.36870677 0.6010429
+6 ENSG00000000971  0.08477126 7.347079 0.1582917 0.70011145 0.8456918</code></pre>
+<p>There are 20067 tested genes, and 847 of them are differentially
+expressed at FDR &lt; 0.05. GSEA uses all 20067.</p>
+</div>
+<div id="ranking-the-genes" class="section level2">
+<h2>Ranking the genes</h2>
+<p><code>fgsea</code> needs a named numeric vector, where the names are
+gene IDs and the values are used for ranking. I will use the signed
+square root of the F-statistic.</p>
+<pre class="r"><code>res |&gt;
+  mutate(metric = sign(logFC) * sqrt(pmax(F, 0))) |&gt;
+  dplyr::select(ensembl_gene_id, metric) |&gt;
+  deframe() -&gt; ranks
+
+summary(ranks)</code></pre>
+<pre><code>   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+-9.3377 -1.1350  0.1291  0.1407  1.3861 12.3837 </code></pre>
+<p>When a single coefficient is tested, the F-statistic is the square of
+a t-statistic. The signed square root therefore gets us back to
+something like <code>limma</code>’s moderated t-statistic, which is what
+<code>exampleRanks</code> in the <code>fgsea</code> package uses.
+<code>pmax(F, 0)</code> is there because <code>edgeR</code> can return
+an F-statistic that is a tiny negative number, which would become
+<code>NaN</code>, and <code>fgsea</code> stops if any value is not
+finite.</p>
+</div>
+<div id="gene-sets" class="section level2">
+<h2>Gene sets</h2>
+<p>The <a
+href="https://cran.r-project.org/web/packages/msigdbr/index.html">msigdbr</a>
+package provides the <a
+href="https://www.gsea-msigdb.org/gsea/msigdb">MSigDB</a> gene sets as a
+data frame. Start with the Hallmark collection. Older code uses the
+<code>category</code> argument, which has been deprecated in favour of
+<code>collection</code>.</p>
+<pre class="r"><code>hallmark &lt;- msigdbr(species = &quot;Homo sapiens&quot;, collection = &quot;H&quot;)
+
+hallmark |&gt;
+  dplyr::select(gs_name, gene_symbol, ncbi_gene, ensembl_gene) |&gt;
+  head()</code></pre>
+<pre><code># A tibble: 6 × 4
+  gs_name               gene_symbol ncbi_gene ensembl_gene   
+  &lt;chr&gt;                 &lt;chr&gt;       &lt;chr&gt;     &lt;chr&gt;          
+1 HALLMARK_ADIPOGENESIS ABCA1       19        ENSG00000165029
+2 HALLMARK_ADIPOGENESIS ABCB8       11194     ENSG00000197150
+3 HALLMARK_ADIPOGENESIS ACAA2       10449     ENSG00000167315
+4 HALLMARK_ADIPOGENESIS ACADL       33        ENSG00000115361
+5 HALLMARK_ADIPOGENESIS ACADM       34        ENSG00000117054
+6 HALLMARK_ADIPOGENESIS ACADS       35        ENSG00000122971</code></pre>
+<p>The table has gene symbols, NCBI (Entrez) gene IDs, and Ensembl gene
+IDs, so there is no need to convert between identifiers. Pick the column
+that matches the names of your ranks. My ranks are named with Ensembl
+IDs.</p>
+<pre class="r"><code>hallmark_list &lt;- split(hallmark$ensembl_gene, hallmark$gs_name)
+length(hallmark_list)</code></pre>
+<pre><code>[1] 50</code></pre>
+<p>If nothing overlaps, you have most likely used the wrong type of ID.
+Check the overlap before running anything.</p>
+<pre class="r"><code>mean(unique(unlist(hallmark_list)) %in% names(ranks))</code></pre>
+<pre><code>[1] 0.9248463</code></pre>
+</div>
+<div id="running-fgsea" class="section level2">
+<h2>Running fgsea</h2>
+<p><code>fgsea</code> runs in parallel by default. The analysis here
+only takes a few seconds, so use a single core.</p>
+<pre class="r"><code>BiocParallel::register(BiocParallel::SerialParam())</code></pre>
+<pre class="r"><code>set.seed(1984)
+fgsea_res &lt;- fgsea(
+  pathways = hallmark_list,
+  stats = ranks,
+  minSize = 15,
+  maxSize = 500,
+  eps = 0
+)</code></pre>
+<pre><code>Warning in prepareStats(stats, scoreType, gseaParam): There are ties in the preranked stats (0.15% of the list).
+The order of those tied genes will be arbitrary, which may produce unexpected results.</code></pre>
+<pre class="r"><code>fgsea_res |&gt;
+  as_tibble() |&gt;
+  arrange(pval) |&gt;
+  dplyr::select(pathway, pval, padj, ES, NES, size) |&gt;
+  head(10)</code></pre>
+<pre><code># A tibble: 10 × 6
+   pathway                                pval     padj    ES   NES  size
+   &lt;chr&gt;                                 &lt;dbl&gt;    &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;int&gt;
+ 1 HALLMARK_E2F_TARGETS               1.83e-39 9.16e-38 0.686  3.18   200
+ 2 HALLMARK_MYC_TARGETS_V1            6.19e-37 1.55e-35 0.674  3.12   200
+ 3 HALLMARK_G2M_CHECKPOINT            8.60e-30 1.43e-28 0.637  2.94   198
+ 4 HALLMARK_MTORC1_SIGNALING          6.29e-25 7.86e-24 0.604  2.80   200
+ 5 HALLMARK_GLYCOLYSIS                1.91e-21 1.91e-20 0.587  2.70   190
+ 6 HALLMARK_OXIDATIVE_PHOSPHORYLATION 1.03e-16 8.62e-16 0.536  2.48   201
+ 7 HALLMARK_ALLOGRAFT_REJECTION       3.80e-16 2.71e-15 0.538  2.47   188
+ 8 HALLMARK_INTERFERON_GAMMA_RESPONSE 6.97e-12 4.36e-11 0.485  2.24   200
+ 9 HALLMARK_UNFOLDED_PROTEIN_RESPONSE 2.66e-11 1.48e-10 0.566  2.42   112
+10 HALLMARK_MYC_TARGETS_V2            4.49e- 9 2.24e- 8 0.638  2.39    58</code></pre>
+<ul>
+<li><code>minSize</code> and <code>maxSize</code> remove gene sets that
+are very small or very large after matching them to the ranks.</li>
+<li><code>eps = 0</code> asks for p-values to be estimated however small
+they are. With the default, p-values below 1e-50 are not estimated
+accurately.</li>
+<li>The warning about ties means that some genes have the same value and
+their order is arbitrary. 0.15% is nothing to worry about.</li>
+</ul>
+<p>Plot the significant gene sets.</p>
+<pre class="r"><code>fgsea_res |&gt;
+  as_tibble() |&gt;
+  filter(padj &lt; 0.05) |&gt;
+  mutate(
+    pathway = str_replace_all(str_remove(pathway, &quot;^HALLMARK_&quot;), &quot;_&quot;, &quot; &quot;),
+    direction = ifelse(NES &gt; 0, &quot;Up in cancer&quot;, &quot;Down in cancer&quot;)
+  ) |&gt;
+  ggplot(aes(NES, fct_reorder(pathway, NES), fill = direction)) +
+  geom_col(width = 0.7) +
+  scale_fill_manual(values = c(&quot;Up in cancer&quot; = &quot;#ec4647&quot;, &quot;Down in cancer&quot; = &quot;#257de0&quot;)) +
+  labs(x = &quot;Normalised enrichment score&quot;, y = NULL, fill = NULL, title = &quot;Hallmark gene sets with padj &lt; 0.05&quot;) +
+  theme(legend.position = &quot;top&quot;, panel.grid.major.y = element_blank())</code></pre>
+<p><img src="figure/fgsea_2026.Rmd/plot_nes-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>E2F targets, MYC targets, and the G2M checkpoint are all related to
+cell proliferation, so it makes sense to see them up in cancer
+samples.</p>
+</div>
+<div id="what-is-the-enrichment-score" class="section level2">
+<h2>What is the enrichment score?</h2>
+<p>It is easier to interpret the results after calculating an enrichment
+score by hand. Sort the genes from the highest to the lowest value and
+walk down the list. The running sum goes up when a gene is in the gene
+set, in proportion to the size of its ranking value, and goes down by a
+fixed amount when it isn’t. The enrichment score is the point furthest
+from zero.</p>
+<pre class="r"><code>sorted_ranks &lt;- sort(ranks, decreasing = TRUE)
+in_set &lt;- names(sorted_ranks) %in% hallmark_list[[&quot;HALLMARK_E2F_TARGETS&quot;]]
+
+step_up &lt;- abs(sorted_ranks) / sum(abs(sorted_ranks[in_set]))
+step_down &lt;- 1 / sum(!in_set)
+running_sum &lt;- cumsum(ifelse(in_set, step_up, -step_down))
+
+c(
+  by_hand = unname(running_sum[which.max(abs(running_sum))]),
+  fgsea = fgsea_res[pathway == &quot;HALLMARK_E2F_TARGETS&quot;, ES]
+)</code></pre>
+<pre><code>  by_hand     fgsea 
+0.6863454 0.6863454 </code></pre>
+<p><code>plotEnrichment()</code> plots this running sum.</p>
+<pre class="r"><code>plotEnrichment(hallmark_list[[&quot;HALLMARK_E2F_TARGETS&quot;]], ranks) +
+  labs(title = &quot;HALLMARK_E2F_TARGETS&quot;)</code></pre>
+<p><img src="figure/fgsea_2026.Rmd/plot_enrichment-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>Two things follow from this.</p>
+<ul>
+<li><strong>The top of the list is the highest value.</strong> The genes
+on the left of the plot are up-regulated in cancer, and a positive score
+means up-regulated. I had this the wrong way around in my 2018
+post.</li>
+<li><strong>The values matter, not only their order.</strong> A gene
+with a value of 10 moves the running sum twice as much as a gene with a
+value of 5. This is why the choice of ranking metric matters.</li>
+</ul>
+<p>The NES is the enrichment score divided by the mean score of random
+gene sets of the same size (and with the same sign), which makes gene
+sets of different sizes comparable.</p>
+</div>
+<div id="dont-use-nperm" class="section level2">
+<h2>Don’t use nperm</h2>
+<p>In 2018 I used <code>nperm = 100000</code>. This still works but it
+runs the old algorithm, which compares each gene set with a fixed number
+of random gene sets.</p>
+<pre class="r"><code>set.seed(1984)
+fgsea_old &lt;- fgsea(
+  pathways = hallmark_list,
+  stats = ranks,
+  minSize = 15,
+  maxSize = 500,
+  nperm = 10000
+)</code></pre>
+<pre><code>Warning in fgsea(pathways = hallmark_list, stats = ranks, minSize = 15, : You
+are trying to run fgseaSimple. It is recommended to use fgseaMultilevel. To run
+fgseaMultilevel, you need to remove the nperm argument in the fgsea function
+call.</code></pre>
+<pre><code>Warning in prepareStats(stats, scoreType, gseaParam): There are ties in the preranked stats (0.15% of the list).
+The order of those tied genes will be arbitrary, which may produce unexpected results.</code></pre>
+<pre class="r"><code>inner_join(
+  as_tibble(fgsea_old) |&gt; dplyr::select(pathway, pval_nperm = pval),
+  as_tibble(fgsea_res) |&gt; dplyr::select(pathway, pval_multilevel = pval),
+  by = &quot;pathway&quot;
+) |&gt;
+  arrange(pval_multilevel) |&gt;
+  head(10)</code></pre>
+<pre><code># A tibble: 10 × 3
+   pathway                            pval_nperm pval_multilevel
+   &lt;chr&gt;                                   &lt;dbl&gt;           &lt;dbl&gt;
+ 1 HALLMARK_E2F_TARGETS                 0.000145        1.83e-39
+ 2 HALLMARK_MYC_TARGETS_V1              0.000145        6.19e-37
+ 3 HALLMARK_G2M_CHECKPOINT              0.000146        8.60e-30
+ 4 HALLMARK_MTORC1_SIGNALING            0.000145        6.29e-25
+ 5 HALLMARK_GLYCOLYSIS                  0.000147        1.91e-21
+ 6 HALLMARK_OXIDATIVE_PHOSPHORYLATION   0.000145        1.03e-16
+ 7 HALLMARK_ALLOGRAFT_REJECTION         0.000147        3.80e-16
+ 8 HALLMARK_INTERFERON_GAMMA_RESPONSE   0.000145        6.97e-12
+ 9 HALLMARK_UNFOLDED_PROTEIN_RESPONSE   0.000155        2.66e-11
+10 HALLMARK_MYC_TARGETS_V2              0.000162        4.49e- 9</code></pre>
+<p>With a fixed number of permutations, a p-value cannot be smaller than
+roughly one divided by the number of permutations. All the strongest
+gene sets end up with nearly the same p-value and can’t be told apart.
+The current default (the multilevel algorithm, since <code>fgsea</code>
+version 1.13.2) doesn’t have this limit.</p>
+</div>
+<div id="does-the-ranking-metric-matter" class="section level2">
+<h2>Does the ranking metric matter?</h2>
+<p>In 2018 I suggested multiplying the signed fold change by the
+-log<sub>10</sub> p-value. That isn’t what the sources I cited do: both
+<a
+href="https://genomespot.blogspot.com/2014/09/data-analysis-step-8-pathway-analysis.html">Genomespot</a>
+and the <a href="https://pubmed.ncbi.nlm.nih.gov/20660011/">rank-rank
+hypergeometric overlap paper</a> use only the <strong>sign</strong> of
+the fold change. Compare four metrics.</p>
+<pre class="r"><code>res |&gt;
+  mutate(
+    signed_root_F = sign(logFC) * sqrt(pmax(F, 0)),
+    signed_logp = sign(logFC) * -log10(PValue),
+    logFC_x_logp = logFC * -log10(PValue),
+    logFC_only = logFC
+  ) -&gt; res_metrics
+
+my_metrics &lt;- c(&quot;signed_root_F&quot;, &quot;signed_logp&quot;, &quot;logFC_x_logp&quot;, &quot;logFC_only&quot;)
+
+run_metric &lt;- function(metric){
+  set.seed(1984)
+  fgsea(
+    pathways = hallmark_list,
+    stats = setNames(res_metrics[[metric]], res_metrics$ensembl_gene_id),
+    minSize = 15,
+    maxSize = 500,
+    eps = 0
+  ) |&gt;
+    as_tibble() |&gt;
+    mutate(metric = metric)
+}
+
+metric_res &lt;- map(my_metrics, run_metric) |&gt; list_rbind()
+
+metric_res |&gt;
+  mutate(metric = factor(metric, levels = my_metrics)) |&gt;
+  group_by(metric) |&gt;
+  summarise(
+    significant = sum(padj &lt; 0.05),
+    up = sum(padj &lt; 0.05 &amp; NES &gt; 0),
+    down = sum(padj &lt; 0.05 &amp; NES &lt; 0)
+  )</code></pre>
+<pre><code># A tibble: 4 × 4
+  metric        significant    up  down
+  &lt;fct&gt;               &lt;int&gt; &lt;int&gt; &lt;int&gt;
+1 signed_root_F          33    28     5
+2 signed_logp            33    28     5
+3 logFC_x_logp           23    21     2
+4 logFC_only             25    24     1</code></pre>
+<p>The order of the genes is almost the same for all of them.</p>
+<pre class="r"><code>cor(res_metrics[, my_metrics], method = &quot;spearman&quot;) |&gt; round(3)</code></pre>
+<pre><code>              signed_root_F signed_logp logFC_x_logp logFC_only
+signed_root_F         1.000       1.000        0.991      0.964
+signed_logp           1.000       1.000        0.991      0.964
+logFC_x_logp          0.991       0.991        1.000      0.990
+logFC_only            0.964       0.964        0.990      1.000</code></pre>
+<p>The results still differ, because the values are used as weights.
+Multiplying by the fold change gives more weight to genes with very
+large fold changes, and these genes tend to have lower expression. Below
+are the 200 genes with the most extreme values for each metric.</p>
+<pre class="r"><code>map(c(&quot;signed_root_F&quot;, &quot;logFC_x_logp&quot;), function(x){
+  res_metrics |&gt;
+    slice_max(abs(.data[[x]]), n = 200, with_ties = FALSE) |&gt;
+    summarise(metric = x, median_logCPM = median(logCPM), median_abs_logFC = median(abs(logFC)))
+}) |&gt;
+  list_rbind()</code></pre>
+<pre><code>         metric median_logCPM median_abs_logFC
+1 signed_root_F      3.629210         2.471010
+2  logFC_x_logp      2.482171         3.744183</code></pre>
+<div id="gene-sets-that-change-direction" class="section level3">
+<h3>Gene sets that change direction</h3>
+<p>A <a
+href="https://davetang.org/muse/2018/01/10/using-fast-preranked-gene-set-enrichment-analysis-fgsea-package/">reader
+of the 2018 post</a> found that a gene set was negatively enriched when
+using the DESeq2 statistic and positively enriched when using the fold
+change multiplied by the -log<sub>10</sub> p-value. How is that possible
+when both metrics have the same sign for every gene? It happens here
+too.</p>
+<pre class="r"><code>metric_res |&gt;
+  filter(metric %in% c(&quot;signed_root_F&quot;, &quot;logFC_x_logp&quot;)) |&gt;
+  dplyr::select(pathway, metric, NES, padj) |&gt;
+  pivot_wider(names_from = metric, values_from = c(NES, padj)) |&gt;
+  filter(sign(NES_signed_root_F) != sign(NES_logFC_x_logp)) |&gt;
+  mutate(across(where(is.numeric), \(x) round(x, 3))) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>                           pathway NES_signed_root_F NES_logFC_x_logp
+1         HALLMARK_APICAL_JUNCTION            -1.326            0.855
+2 HALLMARK_ESTROGEN_RESPONSE_EARLY            -1.214            0.986
+  padj_signed_root_F padj_logFC_x_logp
+1              0.035             0.829
+2              0.115             0.639</code></pre>
+<p>Plot the running sum for one of them using
+<code>plotEnrichmentData()</code>, which returns the data behind
+<code>plotEnrichment()</code>.</p>
+<pre class="r"><code>my_set &lt;- &quot;HALLMARK_APICAL_JUNCTION&quot;
+
+map(c(&quot;signed_root_F&quot;, &quot;logFC_x_logp&quot;), function(x){
+  plotEnrichmentData(
+    pathway = hallmark_list[[my_set]],
+    stats = setNames(res_metrics[[x]], res_metrics$ensembl_gene_id)
+  )$curve |&gt;
+    as_tibble() |&gt;
+    mutate(metric = x)
+}) |&gt;
+  list_rbind() |&gt;
+  mutate(metric = factor(metric, levels = c(&quot;signed_root_F&quot;, &quot;logFC_x_logp&quot;))) -&gt; curves
+
+curves |&gt;
+  group_by(metric) |&gt;
+  slice_max(abs(ES), n = 1, with_ties = FALSE) -&gt; peaks
+
+ggplot(curves, aes(rank, ES)) +
+  geom_hline(yintercept = 0, colour = &quot;grey60&quot;) +
+  geom_line(colour = &quot;#257de0&quot;, linewidth = 0.8) +
+  geom_point(data = peaks, size = 3, colour = &quot;#ec4647&quot;) +
+  geom_text(data = peaks, aes(label = paste(&quot;ES =&quot;, round(ES, 2)), vjust = ifelse(ES &gt; 0, -1, 2))) +
+  scale_y_continuous(expand = expansion(mult = 0.15)) +
+  facet_wrap(~metric) +
+  labs(x = &quot;Rank (up in cancer to down in cancer)&quot;, y = &quot;Running sum&quot;, title = my_set)</code></pre>
+<p><img src="figure/fgsea_2026.Rmd/plot_flipped-1.png" alt="" width="864" style="display: block; margin: auto;" /></p>
+<p>This gene set has genes at both ends of the list, so the running sum
+has a positive peak and a negative peak. The enrichment score only
+reports the larger one. A small change in the weights is enough to
+change which peak that is, and the direction changes with it.</p>
+<p>If a gene set changes direction when you change the metric, it isn’t
+clearly up or down. Look at the plot instead of the score. I prefer the
+signed test statistic because it takes both the size of the change and
+its variability into account. There is, however, no consensus on the
+best metric; see <a
+href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5427619/">Ranking metrics
+in gene set enrichment analysis: do they matter?</a>.</p>
+</div>
+</div>
+<div id="leading-edge" class="section level2">
+<h2>Leading edge</h2>
+<p>The leading edge is the subset of genes that contributed to the
+enrichment score, i.e. the members of the gene set found before the peak
+(or after it, if the score is negative). Since <code>msigdbr</code>
+gives us the gene symbols, use them to make the list readable.</p>
+<pre class="r"><code>hallmark |&gt;
+  distinct(ensembl_gene, gene_symbol) |&gt;
+  deframe() -&gt; id_to_symbol
+
+leading_edge &lt;- fgsea_res[pathway == &quot;HALLMARK_E2F_TARGETS&quot;, leadingEdge][[1]]
+length(leading_edge)</code></pre>
+<pre><code>[1] 135</code></pre>
+<pre class="r"><code>unname(id_to_symbol[head(leading_edge, 20)])</code></pre>
+<pre><code> [1] &quot;PRDX4&quot;    &quot;HELLS&quot;    &quot;UBE2T&quot;    &quot;NME1&quot;     &quot;GINS1&quot;    &quot;KPNA2&quot;   
+ [7] &quot;MCM4&quot;     &quot;PTTG1&quot;    &quot;MCM6&quot;     &quot;CHEK1&quot;    &quot;DEPDC1&quot;   &quot;LMNB1&quot;   
+[13] &quot;ORC6&quot;     &quot;CDC20&quot;    &quot;CDK1&quot;     &quot;CCNB2&quot;    &quot;BIRC5&quot;    &quot;JPT1&quot;    
+[19] &quot;HMGA1&quot;    &quot;TIMELESS&quot;</code></pre>
+<p>135 of the 200 genes are in the leading edge. They are sorted by the
+size of their ranking value, so the first genes contributed the
+most.</p>
+<p>In 2018 I wrote that the leading edge can be informative even when no
+gene sets are significant. I would be more careful now. Every gene set
+has a leading edge, including a random one, so on its own it isn’t
+evidence of anything.</p>
+</div>
+<div id="redundant-gene-sets" class="section level2">
+<h2>Redundant gene sets</h2>
+<p>The Hallmark gene sets were built to have little overlap. Most other
+collections, such as <a href="https://reactome.org/">Reactome</a>, have
+many gene sets that share genes.</p>
+<pre class="r"><code>reactome &lt;- msigdbr(species = &quot;Homo sapiens&quot;, collection = &quot;C2&quot;, subcollection = &quot;CP:REACTOME&quot;)
+reactome_list &lt;- split(reactome$ensembl_gene, reactome$gs_name)
+
+set.seed(1984)
+fgsea_reactome &lt;- fgsea(
+  pathways = reactome_list,
+  stats = ranks,
+  minSize = 15,
+  maxSize = 500,
+  eps = 0
+)
+
+fgsea_reactome |&gt;
+  as_tibble() |&gt;
+  arrange(pval) |&gt;
+  dplyr::select(pathway, padj, NES, size) |&gt;
+  head(10)</code></pre>
+<pre><code># A tibble: 10 × 4
+   pathway                                                      padj   NES  size
+   &lt;chr&gt;                                                       &lt;dbl&gt; &lt;dbl&gt; &lt;int&gt;
+ 1 REACTOME_TRANSLATION                                     1.89e-45  3.03   364
+ 2 REACTOME_SIGNALING_BY_THE_B_CELL_RECEPTOR_BCR            2.34e-30  3.15   152
+ 3 REACTOME_CELL_CYCLE_CHECKPOINTS                          2.04e-29  2.85   267
+ 4 REACTOME_IMMUNOGLOBULIN_MATURATION                       2.09e-28  2.71   329
+ 5 REACTOME_SARS_COV_INFECTIONS                             8.25e-25  2.46   455
+ 6 REACTOME_M_PHASE                                         1.83e-24  2.55   358
+ 7 REACTOME_FCERI_MEDIATED_NF_KB_ACTIVATION                 3.29e-24  3.05   122
+ 8 REACTOME_ANTIGEN_ACTIVATES_B_CELL_RECEPTOR_BCR_LEADING_… 7.43e-24  3.12    85
+ 9 REACTOME_FCGR_ACTIVATION                                 1.25e-23  3.21    68
+10 REACTOME_MITOTIC_METAPHASE_AND_ANAPHASE                  2.26e-23  2.80   216</code></pre>
+<p><code>collapsePathways()</code> keeps a gene set only if it is still
+enriched after taking the other gene sets into account.</p>
+<pre class="r"><code>reactome_sig &lt;- fgsea_reactome[order(pval)][padj &lt; 0.01]
+
+set.seed(1984)
+collapsed &lt;- collapsePathways(
+  fgseaRes = reactome_sig,
+  pathways = reactome_list,
+  stats = ranks
+)
+
+c(significant = nrow(reactome_sig), independent = length(collapsed$mainPathways))</code></pre>
+<pre><code>significant independent 
+        369         119 </code></pre>
+<p>That leaves 119 gene sets to read through instead of 369. Plot the
+top ones.</p>
+<pre class="r"><code>main_up &lt;- reactome_sig[pathway %in% collapsed$mainPathways &amp; NES &gt; 0][head(order(pval), 8), pathway]
+main_down &lt;- reactome_sig[pathway %in% collapsed$mainPathways &amp; NES &lt; 0][head(order(pval), 8), pathway]
+top_sets &lt;- c(main_up, rev(main_down))
+
+to_plot &lt;- reactome_list[top_sets]
+res_to_plot &lt;- data.table::copy(fgsea_reactome[pathway %in% top_sets])
+
+# shorten the names so that they fit
+shorten &lt;- function(x) str_trunc(str_remove(x, &quot;^REACTOME_&quot;), 40)
+names(to_plot) &lt;- shorten(names(to_plot))
+res_to_plot[, pathway := shorten(pathway)]
+
+plotGseaTable(to_plot, ranks, res_to_plot, gseaParam = 0.5)</code></pre>
+<p><img src="figure/fgsea_2026.Rmd/plot_gsea_table-1.png" alt="" width="1056" style="display: block; margin: auto;" /></p>
+<div id="read-the-genes-not-only-the-name" class="section level3">
+<h3>Read the genes, not only the name</h3>
+<p>Some of the gene sets above have names that seem unrelated to each
+other, such as B cell receptor signalling, complement, and
+<code>REACTOME_SARS_COV_INFECTIONS</code>. The last one is odd for lung
+cancer samples. Count how many genes in each leading edge are
+immunoglobulin genes.</p>
+<pre class="r"><code>reactome |&gt;
+  distinct(ensembl_gene, gene_symbol) |&gt;
+  deframe() -&gt; reactome_symbol
+
+fgsea_reactome |&gt;
+  as_tibble() |&gt;
+  slice_min(pval, n = 10, with_ties = FALSE) |&gt;
+  mutate(
+    leading_edge = lengths(leadingEdge),
+    immunoglobulin = map_int(leadingEdge, \(x) sum(str_detect(reactome_symbol[x], &quot;^IG[HKL]&quot;))),
+    percent = round(100 * immunoglobulin / leading_edge)
+  ) |&gt;
+  dplyr::select(pathway, leading_edge, immunoglobulin, percent) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>                                                                                     pathway
+1                                                                       REACTOME_TRANSLATION
+2                                              REACTOME_SIGNALING_BY_THE_B_CELL_RECEPTOR_BCR
+3                                                            REACTOME_CELL_CYCLE_CHECKPOINTS
+4                                                         REACTOME_IMMUNOGLOBULIN_MATURATION
+5                                                               REACTOME_SARS_COV_INFECTIONS
+6                                                                           REACTOME_M_PHASE
+7                                                   REACTOME_FCERI_MEDIATED_NF_KB_ACTIVATION
+8  REACTOME_ANTIGEN_ACTIVATES_B_CELL_RECEPTOR_BCR_LEADING_TO_GENERATION_OF_SECOND_MESSENGERS
+9                                                                   REACTOME_FCGR_ACTIVATION
+10                                                   REACTOME_MITOTIC_METAPHASE_AND_ANAPHASE
+   leading_edge immunoglobulin percent
+1           249              0       0
+2            96             51      53
+3           148              0       0
+4           124             49      40
+5           200             54      27
+6           164              0       0
+7            70             44      63
+8            51             45      88
+9            48             47      98
+10          124              0       0</code></pre>
+<p>Half of the top 10 gene sets are there mostly because of the same
+immunoglobulin genes. These genes are expressed by B cells and plasma
+cells, so a likely explanation is that the cancer samples contain more
+of these cells, and not that five different pathways are activated in
+the cancer cells. <code>collapsePathways()</code> doesn’t remove all of
+them. The same genes also make up part of the leading edge for SARS-CoV
+infections, and many of the others are genes for general processes that
+a virus depends on, such as nuclear transport and protein
+glycosylation.</p>
+</div>
+</div>
+<div id="missing-p-values" class="section level2">
+<h2>Missing p-values</h2>
+<p><code>fgsea</code> sometimes returns <code>NA</code> for the p-value.
+This happens with the <a
+href="https://davetang.org/muse/2024/10/31/an-example-differential-gene-expression-results-table/">older
+differential expression results</a> that I used in <a
+href="fgsea_edger.html">another post</a>.</p>
+<pre class="r"><code>old_res &lt;- read_csv(&quot;data/13970886_edger_res.csv&quot;, show_col_types = FALSE)
+
+old_res |&gt;
+  mutate(metric = sign(logFC) * sqrt(pmax(F, 0))) |&gt;
+  dplyr::select(ensembl_gene_id, metric) |&gt;
+  deframe() -&gt; old_ranks
+
+set.seed(1984)
+fgsea_skewed &lt;- fgsea(
+  pathways = hallmark_list,
+  stats = old_ranks,
+  minSize = 15,
+  maxSize = 500,
+  eps = 0
+)</code></pre>
+<pre><code>Warning in prepareStats(stats, scoreType, gseaParam): There are ties in the preranked stats (4.06% of the list).
+The order of those tied genes will be arbitrary, which may produce unexpected results.</code></pre>
+<pre><code>Warning in fgseaMultilevel(pathways = pathways, stats = stats, minSize =
+minSize, : There were 41 pathways for which P-values were not calculated
+properly due to unbalanced (positive and negative) gene-level statistic values.
+For such pathways pval, padj, NES, log2err are set to NA. You can try to
+increase the value of the argument nPermSimple (for example set it nPermSimple
+= 10000)</code></pre>
+<pre class="r"><code>table(is.na(fgsea_skewed$pval))</code></pre>
+<pre><code>
+FALSE  TRUE 
+    9    41 </code></pre>
+<p>These aren’t weak gene sets. The ones without a p-value include those
+with the highest enrichment scores.</p>
+<pre class="r"><code>fgsea_skewed |&gt;
+  as_tibble() |&gt;
+  arrange(desc(ES)) |&gt;
+  dplyr::select(pathway, pval, ES, NES, size) |&gt;
+  head(5)</code></pre>
+<pre><code># A tibble: 5 × 5
+  pathway                             pval    ES   NES  size
+  &lt;chr&gt;                              &lt;dbl&gt; &lt;dbl&gt; &lt;dbl&gt; &lt;int&gt;
+1 HALLMARK_MYC_TARGETS_V1               NA 0.766    NA   200
+2 HALLMARK_OXIDATIVE_PHOSPHORYLATION    NA 0.725    NA   201
+3 HALLMARK_MYC_TARGETS_V2               NA 0.683    NA    58
+4 HALLMARK_UNFOLDED_PROTEIN_RESPONSE    NA 0.677    NA   113
+5 HALLMARK_MTORC1_SIGNALING             NA 0.662    NA   200</code></pre>
+<p>To get a p-value for a positive score, <code>fgsea</code> compares it
+with random gene sets that also have a positive score. Check how often
+that happens with these ranks and with the ranks from this post.</p>
+<pre class="r"><code>prop_positive &lt;- function(stats, size = 200, n = 1000){
+  stats &lt;- sort(stats, decreasing = TRUE)
+  es &lt;- replicate(n, calcGseaStat(stats, sort(sample(length(stats), size))))
+  mean(es &gt; 0)
+}
+
+set.seed(1984)
+c(old = prop_positive(old_ranks), this_post = prop_positive(ranks))</code></pre>
+<pre><code>      old this_post 
+    0.000     0.673 </code></pre>
+<p>With the old ranks, a random gene set almost never has a positive
+score, so there is nothing to compare with. The reason is that the ranks
+are lopsided: instead of one peak around zero there are two, and the
+larger one is made up of down-regulated genes.</p>
+<pre class="r"><code>bind_rows(
+  tibble(data = &quot;Old results&quot;, value = old_ranks),
+  tibble(data = &quot;This post&quot;, value = ranks)
+) |&gt;
+  ggplot(aes(value)) +
+  geom_histogram(binwidth = 0.5, fill = &quot;#257de0&quot;, colour = &quot;white&quot;, linewidth = 0.2) +
+  geom_vline(xintercept = 0, colour = &quot;grey30&quot;, linetype = &quot;dashed&quot;) +
+  facet_wrap(~data, scales = &quot;free_y&quot;) +
+  labs(x = &quot;Signed square root of F&quot;, y = &quot;Number of genes&quot;)</code></pre>
+<p><img src="figure/fgsea_2026.Rmd/plot_skew-1.png" alt="" width="864" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>c(old = mean(old_ranks &lt; 0), this_post = mean(ranks &lt; 0))</code></pre>
+<pre><code>      old this_post 
+0.6392422 0.4713211 </code></pre>
+<p>The warning suggests increasing <code>nPermSimple</code>, which draws
+more random gene sets. This helps, but only partly.</p>
+<pre class="r"><code>set.seed(1984)
+fgsea_skewed_more &lt;- fgsea(
+  pathways = hallmark_list,
+  stats = old_ranks,
+  minSize = 15,
+  maxSize = 500,
+  eps = 0,
+  nPermSimple = 100000
+)
+
+c(
+  default = sum(is.na(fgsea_skewed$pval)),
+  nPermSimple_100000 = sum(is.na(fgsea_skewed_more$pval))
+)</code></pre>
+<pre><code>           default nPermSimple_100000 
+                41                 29 </code></pre>
+<p>If you get this warning for many gene sets, plot your ranks and go
+back to the differential expression analysis. Most genes are not
+expected to change in the same direction, so check the filtering, the
+normalisation, and the samples before increasing
+<code>nPermSimple</code>.</p>
+</div>
+<div id="the-p-values-are-too-small" class="section level2">
+<h2>The p-values are too small</h2>
+<p>I included this quote in 2018 without showing what it means in
+practice:</p>
+<blockquote>
+<p>This approach is not strictly accurate because it ignores gene-gene
+correlations and will overestimate the significance levels and may lead
+to false positives.</p>
+</blockquote>
+<p><code>fgsea</code> compares a gene set with <strong>random</strong>
+genes. Genes in a real gene set are often co-expressed, so if one of
+them is slightly higher in one group by chance, the others are likely to
+be as well. Random genes don’t behave like that, which makes the real
+gene set look unusual.</p>
+<p>To see how much this matters, simulate data where nothing is
+differentially expressed. Each dataset has eight samples in two groups
+of four, and 20 gene sets of 50 genes with a correlation of 0.05 between
+genes in the same set. About 5% of the gene sets should have a p-value
+below 0.05.</p>
+<p><a
+href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3458527/">camera</a> from
+the <code>limma</code> package is also a gene set test but it takes the
+correlation into account. By default it assumes a correlation of 0.01,
+and with <code>inter.gene.cor = NA</code> it estimates the correlation
+for each gene set from the data.</p>
+<pre class="r"><code>simulate_null &lt;- function(rho, n_genes = 5000, n_sets = 20, set_size = 50){
+  sim_design &lt;- model.matrix(~rep(0:1, each = 4))
+  mat &lt;- matrix(rnorm(n_genes * 8), nrow = n_genes)
+  rownames(mat) &lt;- paste0(&quot;gene&quot;, seq_len(n_genes))
+  sets &lt;- split(rownames(mat)[seq_len(n_sets * set_size)], rep(seq_len(n_sets), each = set_size))
+
+  # add a shared component to genes that belong to the same gene set
+  for(s in sets){
+    mat[s, ] &lt;- sqrt(1 - rho) * mat[s, ] + rep(sqrt(rho) * rnorm(8), each = set_size)
+  }
+
+  t_stat &lt;- eBayes(lmFit(mat, sim_design))$t[, 2]
+  idx &lt;- ids2indices(sets, rownames(mat))
+
+  c(
+    fgsea = mean(fgsea(sets, t_stat)$pval &lt; 0.05),
+    camera_default = mean(camera(mat, idx, sim_design)$PValue &lt; 0.05),
+    camera_estimated = mean(camera(mat, idx, sim_design, inter.gene.cor = NA)$PValue &lt; 0.05)
+  )
+}
+
+set.seed(1984)
+false_positives &lt;- sapply(
+  c(no_correlation = 0, correlation_0.05 = 0.05),
+  function(rho) rowMeans(replicate(100, simulate_null(rho)))
+)
+
+round(false_positives, 3)</code></pre>
+<pre><code>                 no_correlation correlation_0.05
+fgsea                     0.045            0.249
+camera_default            0.018            0.198
+camera_estimated          0.011            0.045</code></pre>
+<p>Without correlation, <code>fgsea</code> behaves as expected. With a
+correlation of only 0.05, it calls 25% of the gene sets significant when
+none of them are. The default settings of <code>camera</code> are only
+slightly better here because the real correlation is higher than the
+0.01 that it assumes. Estimating the correlation brings the error rate
+back to around 5%.</p>
+<div id="on-real-data" class="section level3">
+<h3>On real data</h3>
+<p>So should we always estimate the correlation? Run the three
+approaches on the cancer data.</p>
+<pre class="r"><code>idx &lt;- ids2indices(hallmark_list, rownames(y))
+
+camera_default &lt;- camera(y, idx, design)
+camera_estimated &lt;- camera(y, idx, design, inter.gene.cor = NA)
+
+c(
+  fgsea = sum(fgsea_res$padj &lt; 0.05),
+  camera_default = sum(camera_default$FDR &lt; 0.05),
+  camera_estimated = sum(camera_estimated$FDR &lt; 0.05)
+)</code></pre>
+<pre><code>           fgsea   camera_default camera_estimated 
+              33               18                0 </code></pre>
+<p>Nothing is significant when the correlation is estimated, not even
+the cell cycle gene sets.</p>
+<pre class="r"><code>head(camera_estimated)</code></pre>
+<pre><code>                                   NGenes Correlation Direction     PValue
+HALLMARK_E2F_TARGETS                  200  0.15073902        Up 0.02370167
+HALLMARK_MYC_TARGETS_V1               200  0.11105396        Up 0.02431442
+HALLMARK_MTORC1_SIGNALING             200  0.07336548        Up 0.02852255
+HALLMARK_UNFOLDED_PROTEIN_RESPONSE    112  0.07598672        Up 0.04647052
+HALLMARK_GLYCOLYSIS                   190  0.10134151        Up 0.05314037
+HALLMARK_MYC_TARGETS_V2                58  0.10957312        Up 0.06262809
+                                         FDR
+HALLMARK_E2F_TARGETS               0.4753758
+HALLMARK_MYC_TARGETS_V1            0.4753758
+HALLMARK_MTORC1_SIGNALING          0.4753758
+HALLMARK_UNFOLDED_PROTEIN_RESPONSE 0.5219008
+HALLMARK_GLYCOLYSIS                0.5219008
+HALLMARK_MYC_TARGETS_V2            0.5219008</code></pre>
+<pre class="r"><code>summary(camera_estimated$Correlation)</code></pre>
+<pre><code>    Min.  1st Qu.   Median     Mean  3rd Qu.     Max. 
+0.002717 0.042082 0.069980 0.092630 0.121273 0.282264 </code></pre>
+<p>With four samples per group there isn’t enough information to
+separate a co-expressed gene set that changed because of the cancer from
+one that changed by chance. The <code>camera</code> help page describes
+the trade-off. When the correlation is estimated, highly co-regulated
+gene sets “may not always be ranked at the top”, whereas the default
+“gives a useful compromise between strict error rate control and
+interpretable gene set rankings”.</p>
+<p>The gene sets at the top are similar, whichever approach is used.</p>
+<pre class="r"><code>tibble(
+  rank = 1:8,
+  fgsea = fgsea_res[order(pval)][1:8, pathway],
+  camera_default = rownames(camera_default)[1:8],
+  camera_estimated = rownames(camera_estimated)[1:8]
+) |&gt;
+  mutate(across(-rank, \(x) str_remove(x, &quot;^HALLMARK_&quot;)))</code></pre>
+<pre><code># A tibble: 8 × 4
+   rank fgsea                     camera_default            camera_estimated    
+  &lt;int&gt; &lt;chr&gt;                     &lt;chr&gt;                     &lt;chr&gt;               
+1     1 E2F_TARGETS               E2F_TARGETS               E2F_TARGETS         
+2     2 MYC_TARGETS_V1            MYC_TARGETS_V1            MYC_TARGETS_V1      
+3     3 G2M_CHECKPOINT            G2M_CHECKPOINT            MTORC1_SIGNALING    
+4     4 MTORC1_SIGNALING          MTORC1_SIGNALING          UNFOLDED_PROTEIN_RE…
+5     5 GLYCOLYSIS                GLYCOLYSIS                GLYCOLYSIS          
+6     6 OXIDATIVE_PHOSPHORYLATION ALLOGRAFT_REJECTION       MYC_TARGETS_V2      
+7     7 ALLOGRAFT_REJECTION       UNFOLDED_PROTEIN_RESPONSE G2M_CHECKPOINT      
+8     8 INTERFERON_GAMMA_RESPONSE OXIDATIVE_PHOSPHORYLATION WNT_BETA_CATENIN_SI…</code></pre>
+<p>What I do with this:</p>
+<ul>
+<li>Use <code>fgsea</code> to rank gene sets and to decide what to look
+at next. Don’t read <code>padj &lt; 0.05</code> as a 5% false discovery
+rate.</li>
+<li>Run <code>camera()</code> with the default settings as a
+cross-check, if you have the expression data. Be more confident in gene
+sets that are found by both. If you only have a ranked list,
+<code>cameraPR()</code> does the same.</li>
+<li>If a conclusion depends on a gene set being enriched, look for
+support elsewhere, for example in an independent dataset.</li>
+</ul>
+</div>
+</div>
+<div id="what-if-i-only-have-a-list-of-significant-genes"
+class="section level2">
+<h2>What if I only have a list of significant genes?</h2>
+<p>A reader asked about this on the 2018 post. GSEA needs all the genes
+that were tested, and a list of significant genes cannot be turned back
+into a full ranking. Ask for the complete results, or redo the
+differential expression analysis if the raw data is available.</p>
+<p>If that isn’t possible, use an over-representation test.
+<code>fgsea</code> has one called <code>fora()</code>. It needs a
+background (<code>universe</code>), which should be the genes that could
+have been significant, i.e. the genes that were tested. Compare the
+correct background with using every gene in the annotation.</p>
+<pre class="r"><code>up_genes &lt;- res |&gt; filter(FDR &lt; 0.05, logFC &gt; 0) |&gt; pull(ensembl_gene_id)
+
+fora_tested &lt;- fora(hallmark_list, genes = up_genes, universe = res$ensembl_gene_id)
+fora_all &lt;- fora(hallmark_list, genes = up_genes, universe = gene_counts$gene_id)
+
+c(
+  tested_genes = sum(fora_tested$padj &lt; 0.05),
+  all_genes = sum(fora_all$padj &lt; 0.05)
+)</code></pre>
+<pre><code>tested_genes    all_genes 
+          11           26 </code></pre>
+<pre class="r"><code>head(fora_tested[order(pval), .(pathway, pval, padj, foldEnrichment, overlap, size)])</code></pre>
+<pre><code>                              pathway         pval         padj foldEnrichment
+                               &lt;char&gt;        &lt;num&gt;        &lt;num&gt;          &lt;num&gt;
+1:               HALLMARK_E2F_TARGETS 1.207892e-26 6.039459e-25       8.624182
+2:            HALLMARK_G2M_CHECKPOINT 1.116861e-23 2.792154e-22       8.073883
+3:          HALLMARK_MTORC1_SIGNALING 4.704931e-10 5.881163e-09       4.837956
+4:            HALLMARK_MYC_TARGETS_V1 4.704931e-10 5.881163e-09       4.837956
+5:           HALLMARK_MITOTIC_SPINDLE 1.379757e-06 1.379757e-05       3.805253
+6: HALLMARK_UNFOLDED_PROTEIN_RESPONSE 7.390191e-05 5.570143e-04       4.131795
+   overlap  size
+     &lt;int&gt; &lt;int&gt;
+1:      41   200
+2:      38   198
+3:      23   200
+4:      23   200
+5:      18   199
+6:      11   112</code></pre>
+<p>Using every gene makes more gene sets significant, because the
+background now includes genes that aren’t expressed in these samples and
+could never have been in the list. If you don’t know which genes were
+tested, the genes expressed in a similar public dataset are a better
+approximation than the whole genome.</p>
+</div>
+<div id="corrections-to-my-2018-post" class="section level2">
+<h2>Corrections to my 2018 post</h2>
+<ul>
+<li><code>exampleRanks</code> compares T helper 1 cells with naive T
+cells. I had written regulatory T cells and T helper cells.</li>
+<li><code>fgsea</code> sorts the ranks from the highest to the lowest
+value, so the top of the list contains the up-regulated genes. I had
+written the opposite.</li>
+<li>The ranking metric in the sources I cited is the
+<strong>sign</strong> of the fold change multiplied by the
+-log<sub>10</sub> p-value, not the fold change itself.</li>
+<li>A leading edge from a gene set that isn’t significant is weaker
+evidence than I had suggested.</li>
+<li><code>nperm</code>, <code>biocLite()</code>, and the tip on
+increasing the maximum number of DLLs are no longer needed.</li>
+</ul>
+</div>
+<div id="further-reading" class="section level2">
+<h2>Further reading</h2>
+<ul>
+<li><a
+href="https://bioconductor.org/packages/release/bioc/vignettes/fgsea/inst/doc/fgsea-tutorial.html">fgsea
+tutorial</a></li>
+<li><a href="https://www.biorxiv.org/content/10.1101/060012v3">fgsea
+preprint</a></li>
+<li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3458527/">Camera:
+a competitive gene set test accounting for inter-gene
+correlation</a></li>
+<li><a href="msigdb.html">Downloading molecular signatures from MSigDB
+in R</a></li>
+<li><a href="go_enrichment.html">Gene Ontology Enrichment
+Analysis</a></li>
+</ul>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+ [1] msigdbr_26.2.0  fgsea_1.40.0    edgeR_5.0.0     limma_4.0.0    
+ [5] lubridate_1.9.5 forcats_1.0.1   stringr_1.6.0   dplyr_1.2.1    
+ [9] purrr_1.2.2     readr_2.2.0     tidyr_1.3.2     tibble_3.3.1   
+[13] ggplot2_4.0.5   tidyverse_2.0.0 workflowr_1.7.2
+
+loaded via a namespace (and not attached):
+ [1] fastmatch_1.1-8     gtable_0.3.6        xfun_0.63          
+ [4] bslib_0.12.0        processx_3.10.0     lattice_0.23-1     
+ [7] callr_3.8.0         tzdb_0.5.0          vctrs_0.7.4        
+[10] tools_4.6.2         ps_1.9.3            generics_0.1.4     
+[13] parallel_4.6.2      pkgconfig_2.0.3     Matrix_1.7-6       
+[16] data.table_1.18.6.1 RColorBrewer_1.1-3  S7_1.0.1           
+[19] assertthat_0.2.1    lifecycle_1.0.5     compiler_4.6.2     
+[22] farver_2.1.2        git2r_0.36.2        statmod_1.5.2      
+[25] getPass_0.2-4       codetools_0.2-20    httpuv_1.6.17      
+[28] htmltools_0.5.9     sass_0.5.0          yaml_2.3.12        
+[31] crayon_1.5.3        later_1.4.8         pillar_1.11.1      
+[34] jquerylib_0.1.4     whisker_0.4.1       BiocParallel_1.48.0
+[37] cachem_1.1.0        tidyselect_1.2.1    digest_0.6.39      
+[40] stringi_1.8.9       labeling_0.4.3      cowplot_1.2.0      
+[43] rprojroot_2.1.1     fastmap_1.2.0       grid_4.6.2         
+[46] cli_3.6.6           magrittr_2.0.5      utf8_1.2.6         
+[49] withr_3.0.3         scales_1.4.0        promises_1.5.0     
+[52] bit64_4.8.6         timechange_0.4.0    rmarkdown_2.32     
+[55] httr_1.4.9          bit_4.6.0           otel_0.3.0         
+[58] hms_1.1.4           evaluate_1.0.5      knitr_1.52         
+[61] rlang_1.3.0         Rcpp_1.1.2          glue_1.8.1         
+[64] vroom_1.7.1         rstudioapi_0.19.0   jsonlite_2.0.0     
+[67] R6_2.6.1            fs_2.1.0           </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
