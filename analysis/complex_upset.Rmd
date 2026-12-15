@@ -10,16 +10,43 @@ editor_options:
 
 ```{r setup, include=FALSE}
 library(tidyverse)
-library(ggplot2movies)
-library(ComplexUpset)
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
 Following this [tutorial](https://krassowski.github.io/complex-upset/articles/Examples_R.html). Firstly, install the package.
 
-```{r install_complex_upset, eval=FALSE}
-devtools::install_github("krassowski/complex-upset")
-install.packages("ggplot2movies")
+```{r install_complex_upset, message=FALSE}
+my_packages <- c("remotes", "ggplot2movies")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+
+# install {ComplexUpset} from GitHub, if it is missing
+if (!is_installed("ComplexUpset")) {
+  remotes::install_github("krassowski/complex-upset", upgrade = "never")
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(ggplot2movies)
+library(ComplexUpset)
 ```
 
 The example uses the `movies` dataset from `ggplot2movies`, so make sure you have that package installed too.

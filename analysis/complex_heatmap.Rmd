@@ -10,8 +10,6 @@ editor_options:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
-library(ComplexHeatmap)
-library(circlize)
 ```
 
 ## Background
@@ -37,10 +35,35 @@ The comprehensive reference book is freely available at
 Install the stable version from
 [Bioconductor](https://bioconductor.org/packages/release/bioc/html/ComplexHeatmap.html).
 
-```{r install, eval=FALSE}
-BiocManager::install("ComplexHeatmap")
-# circlize is used for colorRamp2(), a flexible colour mapping helper
-install.packages("circlize")
+{circlize} is used for `colorRamp2()`, a flexible colour mapping helper.
+
+```{r install, message=FALSE}
+my_packages <- c("ComplexHeatmap", "circlize")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(ComplexHeatmap)
+library(circlize)
 ```
 
 ## Data
