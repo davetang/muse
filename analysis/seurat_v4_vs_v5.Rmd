@@ -10,13 +10,57 @@ output:
 knitr::opts_chunk$set(echo = TRUE)
 # https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
 knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+This post compares two Seurat workflows on the same dataset:
+
+| Step | "Version 4" workflow | "Version 5" workflow |
+|---|---|---|
+| Normalisation | `NormalizeData()` (log-normalisation) | `SCTransform()` |
+| Variable features | `FindVariableFeatures()`; 2,000 genes | `SCTransform()`; 3,000 genes |
+| Input to PCA | Scaled log-normalised data from `ScaleData()` | Pearson residuals from `SCTransform()` |
+| PCA, UMAP, neighbours, and clustering | Same | Same |
+
+The version labels are shorthand. **Both workflows are run using the same installation of Seurat 5, so this is a comparison of normalisation methods and not of Seurat releases**. `SCTransform()` was already available in Seurat 4 and log-normalisation is still supported in Seurat 5. What changed in Seurat 5 is that `SCTransform()` now uses version 2 of sctransform by default (`vst.flavor = "v2"`).
+
+## Installation
+
+Install any packages that are missing; packages that are already installed are left as they are. `BiocManager::install()` can install packages from both Bioconductor and CRAN.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "Seurat", "glmGamPoi", "mclust")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
 library(tidyverse)
 library(Seurat)
 ```
 
+{glmGamPoi} is used by `SCTransform()`. {mclust} is only used for `adjustedRandIndex()` and is not loaded because it masks `purrr::map()`.
+
 ## sctransform
 
-The paper [Comparison and evaluation of statistical error models for scRNA-seq](https://link.springer.com/article/10.1186/s13059-021-02584-9) is the basis for the default approach used in Seurat version 5. The following is text from the paper:
+The paper [Comparison and evaluation of statistical error models for scRNA-seq](https://link.springer.com/article/10.1186/s13059-021-02584-9) describes sctransform v2, which is the default used by `SCTransform()` in Seurat 5. The following notes closely follow the text of the paper:
 
 * Heterogeneity in single-cell RNA-seq (scRNA-seq) data is driven by multiple sources, including biological variation in cellular state as well as technical variation introduced during experimental processing. Deconvolving these effects is a key challenge for preprocessing workflows.
     * Separating biological heterogeneity across cells that corresponds to differences in cell type and state from alternative sources of variation represents a key analytical challenge in the normalization and preprocessing of single-cell RNA-seq data.
@@ -29,7 +73,13 @@ Using statistical models like Generalised Linear Models:
 * The sctransform approach utilizes the **Pearson residuals from negative binomial regression as input to standard dimensional reduction techniques**, while GLM-PCA focuses on a generalized version of principal component analysis (PCA) for data with Poisson-distributed errors.
 * More broadly, multiple techniques aim to learn a latent state that captures biologically relevant cellular heterogeneity using either matrix factorization or neural networks, alongside a defined error model that describes the variation that is not captured by the latent space.
 
-If a regression model doesn't fully explain variability, the residuals might contain structure that another technique can capture to uncover hidden patterns. For example, if a regression model captures main trends, applying Principal Component Analysis (PCA) on residuals can find underlying structures in the unexplained variance. Another use case can be clustering on residuals to group data points based on deviations from a model.
+Why use residuals as input to PCA? If a regression model doesn't fully explain variability, the residuals might contain structure that another technique can capture. In sctransform, the regression model only knows about sequencing depth:
+
+$$
+\ln(\mu_{gc}) = \beta_{g} + \ln(n_c)
+$$
+
+where $\mu_{gc}$ is the expected count of gene $g$ in cell $c$, $\beta_{g}$ is a gene-specific intercept, and $n_c$ is the total number of UMIs in cell $c$. The model therefore describes what we expect to see if a gene makes up the same proportion of every cell. The residuals are the departures from this expectation, which is where differences between cell types are found, and PCA and clustering are used to find structure in them.
 
 Parameterising statistical models:
 
@@ -42,10 +92,10 @@ Parameterising statistical models:
 
 ## Error and variance
 
-* Error modeling refers to capturing and understanding the **uncertainty, randomness, and deviations** in data or predictions. Error is not exactly synonymous with variance but they are related.
+* Error modelling refers to capturing and understanding the **uncertainty, randomness, and deviations** in data or predictions. Error is not synonymous with variance but they are related.
 * Errors arise from:
-    * Randomness: unavoidable variability in data, e.g., measurement noise and natural fluctuations
-    * Model Imperfections: due to missing information or incorrect model assumptions.
+    * Randomness: unavoidable variability in data, e.g., measurement noise and natural fluctuations.
+    * Model imperfections: due to missing information or incorrect model assumptions.
 * Statistical models, like regression, often include an error term $\epsilon$ to account for these uncertainties:
 
 $$
@@ -54,40 +104,45 @@ $$
 
 where $\epsilon$ captures random fluctuations or unknown influences.
 
-While error contributes to variance, they are distinct:
+Some related terms:
 
-* **Error**: The deviation of an observation from the model's predicted value.
-* **Variance**: A statistical measure of how much values deviate from their mean (spread of data).
+* **Error**: the deviation of an observation from its true expected value, which we cannot observe.
+* **Residual**: the deviation of an observation from the value predicted by a fitted model, which we can calculate and use as an estimate of the error.
+* **Variance**: a measure of spread; the average squared deviation from the mean.
 
-Errors can be random (causing variability) or systematic (bias), but variance is a quantification of dispersion.
+In regression, the total variance is separated into **explained variance** (by the model) and **unexplained variance** (residual). Count models, such as the Poisson and negative binomial, do not have a separate $\epsilon$ term; the "error model" is the choice of distribution, which determines how much variance is expected for a given mean.
 
-* In regression, we separate variance into **explained variance** (by the model) and **unexplained variance** (error).
-* Error variance $\sigma^2$ is modeled to improve predictions and uncertainty estimation.
-* For a negative binomial regression model, the **Pearson residual** $r_i$ for observation $i$ is given by:  
+### Pearson residuals
 
-$$
-r_i = \frac{y_i - \hat{y}_i}{\sqrt{\text{Var}(y_i)}}
-$$
-
-where:  
-* $y_i$ = observed count  
-* $\hat{y}_i$ = predicted mean (expected value under the model)  
-* $\text{Var}(y_i)$ = model-estimated variance of $y_i$
-
-* Unlike Poisson regression (where $\text{Var}(y) = \hat{y}$), the **negative binomial** model accounts for **overdispersion** using a dispersion parameter $\theta$, and the variance is:  
+The **Pearson residual** $r_i$ for observation $i$ is the raw residual divided by the standard deviation expected under the model:
 
 $$
-\text{Var}(y_i) = \hat{y}_i + \frac{\hat{y}_i^2}{\theta}
+r_i = \frac{y_i - \hat{\mu}_i}{\sqrt{\text{Var}(y_i)}}
 $$
 
-This means the variance **grows faster than the mean**, making negative binomial regression suitable when count data has extra variability.
+where:
 
-* Pearson residuals can be used for:
-    * **Standardized measure** - Large residuals ($|r_i| > 2$) may indicate poor model fit.
-    * **Overdispersion check** - If Pearson residuals systematically increase with predicted values, it suggests the model may not fully account for overdispersion.
-    * **Model diagnostics** - Residual plots help assess whether assumptions (e.g., correct functional form) hold.
+* $y_i$ = observed count
+* $\hat{\mu}_i$ = predicted mean (expected value under the model)
+* $\text{Var}(y_i)$ = variance of $y_i$ expected under the model
 
-Pearson residuals focus on **variance-adjusted differences** and deviance residuals come from likelihood-based goodness-of-fit measures. They both help diagnose model fit, but deviance residuals tend to emphasise extreme deviations more. Pearson residuals in negative binomial regression are useful for model diagnostics, particularly for checking overdispersion and assessing fit.
+For Poisson regression, $\text{Var}(y_i) = \hat{\mu}_i$. The **negative binomial** model accounts for **overdispersion** using the parameter $\theta$:
+
+$$
+\text{Var}(y_i) = \hat{\mu}_i + \frac{\hat{\mu}_i^2}{\theta}
+$$
+
+The second term is the extra variance on top of Poisson sampling. Note that $\theta$ is the **inverse** overdispersion parameter: a **small** $\theta$ means **more** overdispersion and as $\theta \to \infty$ the second term disappears and we are left with the Poisson distribution.
+
+In a typical regression analysis, Pearson residuals are used to diagnose the model:
+
+* **Outliers**: large residuals ($|r_i| > 2$ is a common rule of thumb) indicate observations that are poorly explained by the model.
+* **Overdispersion**: if the model is adequate, the Pearson residuals have a variance of around 1. A variance well above 1 indicates more variability than the model expects.
+* **Functional form**: trends in a plot of residuals against predicted values suggest that the model is misspecified.
+
+Deviance residuals are an alternative that are based on the likelihood. For skewed count data, they are usually closer to being normally distributed than Pearson residuals.
+
+sctransform uses Pearson residuals for a different purpose: they are the **normalised expression values**. A large residual is not a sign of a problem but means that a cell expresses more of a gene than expected given its sequencing depth. Likewise, genes with a high residual variance are the ones that vary more than expected and are selected as the variable features.
 
 ### Variance stabilisation
 
@@ -97,29 +152,31 @@ For example in the linked paper:
 
 > A negative binomial error model with $\theta$ = 100 resulted in clear heteroskedasticity in multiple datasets, as we observed a strong relationship between the mean expression of a gene, and its residual variance.
 
-Therefore relationship between expression and variance means heteroskedasticity, which means variance stabilisation is required.
+Heteroskedasticity means that the variance is not constant. Here, the variance of the residuals still depends on the mean expression, so $\theta$ = 100 did not stabilise the variance in those datasets. The authors note that this artificially boosts the weight of highly expressed genes in dimension reduction and clustering.
 
 * In many biological datasets, including scRNA-seq, the variance of gene expression measurements often **increases with the mean expression level**.
     * This heteroskedasticity (non-constant variance) can obscure downstream analyses such as clustering, differential expression testing, or dimensionality reduction.
 * The goal of variance stabilisation is to **transform the data** so that the **variance becomes roughly constant across different levels of the mean**, i.e., to achieve homoskedasticity.
 
-Some methods for variance stabilisation:
+Which transformation stabilises the variance depends on how the variance grows with the mean:
 
-1. **Logarithmic transformation:**
-    * Common when variance increases with the mean.
+1. **Square-root transformation:**
+    * Applied as: `sqrt(x)`.
+    * Suitable when the variance is proportional to the mean, e.g., Poisson-distributed data.
+
+2. **Logarithmic transformation:**
     * Applied as: `log(x + c)` (where `c` is a pseudocount to handle zeros).
-    * Effective when variance increases linearly with the mean.
-
-2. **Square-root transformation:**
-    * Applied as: `sqrt(x)`, often used for Poisson-distributed data.
-    * Suitable when variance is proportional to the mean.
+    * Suitable when the **standard deviation** is proportional to the mean, i.e., the variance is proportional to the mean **squared**.
 
 3. **Variance Stabilising Transformation (VST):**
     * Involves estimating the mean-variance relationship and applying a transformation derived from it.
 
-4. **Regularised methods:**
-    * Uses **negative binomial regression** to model and normalise gene expression, accounting for sequencing depth and technical noise.
-    * Produces a Pearson residual that approximates homoskedastic behavior.
+4. **Pearson residuals from a regularised model:**
+    * Used by sctransform; dividing by the standard deviation expected under a **negative binomial regression** removes the dependence on the mean.
+
+The negative binomial variance, $\mu + \mu^2/\theta$, behaves like the first case when $\mu$ is small and like the second case when $\mu$ is large. This is why a single simple transformation does not work equally well for lowly and highly expressed genes.
+
+Note that `selection.method = "vst"` in `FindVariableFeatures()`, which is used in the version 4 workflow below, uses a fitted mean-variance relationship to **rank** genes. It does not transform the expression values used in the downstream steps.
 
 ## Seurat object
 
@@ -142,9 +199,11 @@ pbmc3k <- CreateSeuratObject(
 pbmc3k
 ```
 
+This only removes genes detected in fewer than three cells; all 2,700 cells are kept because they all have at least 200 detected genes. Cells are not filtered by their mitochondrial percentage or for having too many genes, which is done in my [main Seurat post](seurat.html), so some low quality cells and doublets may remain. Both workflows use the same cells, so this does not favour one over the other.
+
 ## Seurat workflows
 
-Process with the Seurat 4 workflow.
+Process with the Seurat 4 workflow, which uses log-normalisation.
 
 ```{r seurat_wf_v4}
 seurat_wf_v4 <- function(seurat_obj, scale_factor = 1e4, num_features = 2000, num_pcs = 30, cluster_res = 0.5, debug_flag = FALSE){
@@ -170,11 +229,12 @@ UMAP.
 DimPlot(pbmc3k_v4, reduction = "umap")
 ```
 
+Process with the Seurat 5 workflow, where `SCTransform()` replaces `NormalizeData()`, `FindVariableFeatures()`, and `ScaleData()`. There is no scale factor to set and the default number of variable features is 3,000.
 
 ```{r seurat_wf_v5}
-seurat_wf_v5 <- function(seurat_obj, scale_factor = 1e4, num_features = 2000, num_pcs = 30, cluster_res = 0.5, debug_flag = FALSE){
+seurat_wf_v5 <- function(seurat_obj, num_features = 3000, num_pcs = 30, cluster_res = 0.5, debug_flag = FALSE){
   
-  seurat_obj <- SCTransform(seurat_obj, verbose = debug_flag)
+  seurat_obj <- SCTransform(seurat_obj, variable.features.n = num_features, verbose = debug_flag)
   seurat_obj <- RunPCA(seurat_obj, verbose = debug_flag)
   seurat_obj <- RunUMAP(seurat_obj, dims = 1:num_pcs, verbose = debug_flag)
   seurat_obj <- FindNeighbors(seurat_obj, dims = 1:num_pcs, verbose = debug_flag)
@@ -193,73 +253,232 @@ UMAP.
 DimPlot(pbmc3k_v5, reduction = "umap")
 ```
 
+The SCT assay has fewer genes than the RNA assay because `SCTransform()` only keeps genes that are detected in at least five cells.
+
 ### Data layer
 
-Version 4 store log normalised data.
+The version 4 workflow stores log-normalised data in the `data` layer of the RNA assay.
 
 ```{r pbmc3k_v4_data}
 colSums(pbmc3k_v4@assays$RNA$data)[1:6]
 ```
 
-The data layer is in the SCT assay.
+The version 5 workflow stores its `data` layer in the SCT assay.
 
 ```{r pbmc3k_v5_data}
 colSums(pbmc3k_v5@assays$SCT$data)[1:6]
 ```
 
+The sums are lower in the SCT assay but this is mainly because the two methods adjust cells to different depths. `NormalizeData()` scales each cell to a total of 10,000 (`scale.factor`) before log transforming.
+
+```{r pbmc3k_v4_depth}
+colSums(expm1(pbmc3k_v4@assays$RNA$data))[1:6]
+```
+
+`SCTransform()` corrects the counts to what would be expected if each cell was sequenced to the median depth of the dataset; these are stored in the `counts` layer of the SCT assay and the `data` layer is `log1p()` of the corrected counts.
+
+```{r pbmc3k_v5_depth}
+median(pbmc3k$nCount_RNA)
+colSums(pbmc3k_v5@assays$SCT$counts)[1:6]
+```
+
+The corrected totals are close to the median depth but are not identical, since the counts are corrected using a model instead of a single scaling factor per cell.
+
+Therefore values in the two `data` layers should not be compared directly. In addition, the `data` layer is not used directly for clustering in either workflow; PCA is carried out on the `scale.data` layer, which contains scaled log-normalised expression in version 4 and Pearson residuals in version 5.
+
 ### Compare clustering
 
-More granular clustering of version 4's cluster 0 in version 5.
+Cross-tabulate the clusters; version 4 clusters are in the rows and version 5 clusters are in the columns.
 
 ```{r compare_clustering}
 stopifnot(all(row.names(pbmc3k_v4@meta.data) == row.names(pbmc3k_v5@meta.data)))
 
-table(
+v4_vs_v5 <- table(
+  v4 = pbmc3k_v4@meta.data$seurat_clusters,
+  v5 = pbmc3k_v5@meta.data$seurat_clusters
+)
+v4_vs_v5
+```
+
+Most clusters have a clear one-to-one match. The main difference is cluster 0 of version 4, which is divided into several clusters in version 5: most of the cells are in cluster 0 and the rest are mainly in clusters 6, 2, and 7. Clusters 6 and 7 are made up almost entirely of cells from cluster 0 of version 4, whereas cluster 2 mostly matches cluster 3 of version 4.
+
+The [Adjusted Rand Index](adjusted_rand_index.html) (ARI) summarises the agreement; 1 is a perfect match and values around 0 are expected by chance.
+
+```{r ari}
+mclust::adjustedRandIndex(
   pbmc3k_v4@meta.data$seurat_clusters,
   pbmc3k_v5@meta.data$seurat_clusters
 )
 ```
 
+### Number of variable features
+
+The two workflows also differ in the number of variable features (2,000 versus 3,000), so not all of the differences are necessarily due to the normalisation method. We can check this by swapping the number of variable features.
+
+```{r swap_num_features}
+pbmc3k_v4_3000 <- seurat_wf_v4(pbmc3k, num_features = 3000)
+pbmc3k_v5_2000 <- seurat_wf_v5(pbmc3k, num_features = 2000)
+
+clusterings <- map(
+  list(
+    v4_2000 = pbmc3k_v4,
+    v4_3000 = pbmc3k_v4_3000,
+    v5_2000 = pbmc3k_v5_2000,
+    v5_3000 = pbmc3k_v5
+  ),
+  function(x) x@meta.data$seurat_clusters
+)
+
+sapply(clusterings, function(x){
+  sapply(clusterings, function(y) mclust::adjustedRandIndex(x, y))
+}) |>
+  round(2)
+```
+
+The number of variable features makes little difference to the version 5 workflow (ARI of 0.97) but makes a large difference to the version 4 workflow (ARI of 0.68). In fact, changing the number of variable features in the version 4 workflow changes the clustering more than switching to the version 5 workflow does (ARI of 0.79).
+
+```{r compare_v4_3000}
+table(
+  v4_2000 = clusterings$v4_2000,
+  v4_3000 = clusterings$v4_3000
+)
+
+table(
+  v4_3000 = clusterings$v4_3000,
+  v5_3000 = clusterings$v5_3000
+)
+```
+
+With 3,000 variable features, the version 4 workflow divides its largest cluster roughly in half. This is not the same division made by the version 5 workflow: version 5 clusters 6 and 7 are still not separated in version 4.
+
+### Are the additional clusters meaningful?
+
+More clusters does not mean better clusters; the number of clusters also depends on the resolution and the number of PCs. To examine the additional clusters, add the version 5 clusters to the version 4 object, so that the same log-normalised expression is used throughout.
+
+```{r add_v5_clusters}
+pbmc3k_anno <- pbmc3k_v4
+pbmc3k_anno$v5_clusters <- pbmc3k_v5$seurat_clusters
+pbmc3k_anno[["percent.mt"]] <- PercentageFeatureSet(pbmc3k_anno, pattern = "^MT-")
+Idents(pbmc3k_anno) <- "v5_clusters"
+```
+
+First, check whether any cluster stands out in terms of quality. A cluster with few genes or a high mitochondrial percentage may consist of low quality cells instead of a cell type.
+
+```{r v5_cluster_qc}
+pbmc3k_anno@meta.data |>
+  group_by(v5_clusters) |>
+  summarise(
+    cells = n(),
+    median_umis = median(nCount_RNA),
+    median_genes = median(nFeature_RNA),
+    median_percent_mt = median(percent.mt)
+  )
+```
+
+Next, plot the canonical PBMC markers used in the [Seurat tutorial](https://satijalab.org/seurat/articles/pbmc3k_tutorial) with the addition of CD3D (T cells) and CD8B (CD8+ T cells).
+
+```{r v5_cluster_markers, fig.width=10}
+pbmc_markers <- c(
+  "CD3D", "IL7R", "CCR7", "S100A4", "CD8A", "CD8B", "GNLY", "NKG7", "MS4A1",
+  "CD14", "LYZ", "FCGR3A", "MS4A7", "FCER1A", "CST3", "PPBP"
+)
+
+DotPlot(pbmc3k_anno, features = pbmc_markers) + RotatedAxis()
+```
+
+Clusters 0, 2, 6, and 7 are T cells (CD3D). Cluster 6 expresses CD8A, CD8B, and CCR7 but not GNLY or NKG7, which is consistent with naive CD8+ T cells, whereas cluster 2 expresses CD8A and NKG7, which is consistent with more differentiated CD8+ T cells.
+
+Finally, find genes that distinguish the additional clusters. Get the version 5 clusters that are mostly made up of cells from cluster 0 of version 4 and compare the smaller clusters to the largest one.
+
+```{r split_cluster_markers, message=FALSE}
+main_v4_cluster <- rownames(v4_vs_v5)[apply(v4_vs_v5, 2, which.max)]
+split_clusters <- colnames(v4_vs_v5)[main_v4_cluster == "0"]
+split_clusters
+
+map(split_clusters[-1], function(x){
+  FindMarkers(pbmc3k_anno, ident.1 = x, ident.2 = split_clusters[1], verbose = FALSE) |>
+    rownames_to_column("gene") |>
+    mutate(v5_cluster = x) |>
+    slice_min(p_val, n = 10, with_ties = FALSE) |>
+    select(v5_cluster, gene, avg_log2FC, pct.1, pct.2, p_val_adj)
+}) |>
+  list_rbind()
+```
+
+A positive `avg_log2FC` means higher expression in the smaller cluster. The p-values should be used for ranking only: the same data were used to define the clusters and to test for differences between them, so the p-values are too small.
+
+CD8B is detected in almost all cells in cluster 6 but in few cells in cluster 0, so cluster 6 is a genuine population of cells that the version 4 workflow had grouped together with CD4+ T cells.
+
+The genes with higher expression in cluster 7 are interferon-stimulated genes (IFIT1, IFIT2, IFIT3, OASL, and RTP4) but they are detected in only some of the cells, and cluster 7 also has fewer UMIs and a higher mitochondrial percentage than the other T cell clusters. Divide the cells in cluster 7 by whether any of these genes are detected.
+
+```{r cluster_7_composition}
+ifn_genes <- c("IFIT1", "IFIT2", "IFIT3", "OASL", "RTP4")
+pbmc3k_anno$ifn_detected <- colSums(pbmc3k_anno@assays$RNA$counts[ifn_genes, ]) > 0
+
+pbmc3k_anno@meta.data |>
+  filter(v5_clusters == "7") |>
+  group_by(ifn_detected) |>
+  summarise(
+    cells = n(),
+    median_umis = median(nCount_RNA),
+    median_percent_mt = median(percent.mt)
+  )
+```
+
+Cluster 7 appears to be a mixture of two groups: T cells responding to interferon and low quality cells with few UMIs and a high mitochondrial percentage. Many of the latter would have been removed by filtering on the mitochondrial percentage.
+
+This fits with how stable the clusters are. When I [re-ran the version 5 workflow](seurat_rerun.html) with the genes in a different order, 97 of the 100 cells in cluster 6 remained together but 25 of the 46 cells in cluster 7 were moved to the cluster matching cluster 2.
+
+## Summary
+
+* The "version 4" and "version 5" workflows differ in how the data are normalised; both can be run in Seurat 5.
+* Clustering of the pbmc3k dataset was largely consistent between log-normalisation and `SCTransform()`.
+* At the same resolution, `SCTransform()` resulted in two additional clusters (10 versus 8). One is a genuine population of naive CD8+ T cells and the other is a mixture of interferon-responding T cells and low quality cells, so additional clusters should be checked before they are interpreted as cell types or states.
+* The naive CD8+ T cells were separated by `SCTransform()` using either 2,000 or 3,000 variable features but were not separated by log-normalisation using either number.
+* Log-normalisation was much more sensitive to the number of variable features than `SCTransform()`.
+* Values in the `data` layers of the RNA and SCT assays are on different scales and should not be compared directly.
+* This is a single, relatively shallowly sequenced dataset without cell type labels that could be used as a ground truth, so the results do not show that one method is better than the other.
+
 ## Appendix
 
-More text from the paper [Comparison and evaluation of statistical error models for scRNA-seq](https://link.springer.com/article/10.1186/s13059-021-02584-9).
+More notes that closely follow the text of the paper [Comparison and evaluation of statistical error models for scRNA-seq](https://link.springer.com/article/10.1186/s13059-021-02584-9).
 
 ### Shallow sequencing masks overdispersion in scRNA-seq data
 
-* The rationale behind a Poisson model assumes that homogeneous cells express mRNA molecules for a given gene at a **fixed underlying rate**, and the variation in scRNA-seq results specifically from a **stochastic sampling** of mRNA molecules, for example due to inefficiencies in reverse transcription and PCR, combined with incomplete molecular sampling during DNA sequencing
+* The rationale behind a Poisson model assumes that homogeneous cells express mRNA molecules for a given gene at a **fixed underlying rate**, and the variation in scRNA-seq results specifically from a **stochastic sampling** of mRNA molecules, for example due to inefficiencies in reverse transcription and PCR, combined with incomplete molecular sampling during DNA sequencing.
 * While the Poisson distribution is well suited to capture variation driven by stochastic technical loss and sampling noise, it cannot capture other sources of biological heterogeneity between cells that are not driven by changes in cell state, for example, intrinsic variation caused by stochastic transcriptional bursts.
     * These fluctuations would cause scRNA-seq data to deviate from Poisson statistics, exhibiting overdispersion.
 * To assess whether scRNA-seq datasets follow the Poisson distribution, the authors performed a goodness-of-fit test, independently modeling the observed counts for each gene to be Poisson distributed, while accounting for differences in sequencing depth between individual cells.
 * In each of the 59 datasets analysed, genes exhibiting Poisson variation were overwhelmingly lowly expressed compared to genes that were overdispersed.
-    * Moreover, when comparing results for cell-line datasets where we expect low levels of variation in cell state, we found that the global fraction of genes deviating from a Poisson distribution was correlated with the average sequencing depth of the dataset.
+    * Moreover, when comparing results for cell-line datasets where low levels of variation in cell state are expected, the authors found that the global fraction of genes deviating from a Poisson distribution was correlated with the average sequencing depth of the dataset.
 * The results suggest that scRNA-seq datasets commonly exhibit biological variation that exceeds Poisson sampling, but that the statistical power to detect these fluctuations requires sufficient sequencing depth.
-* After downsampling, only 0.5% genes failed the Poisson goodness-of-fit test, demonstrating that reducing cellular sequencing depth can artificially create the appearance of Poisson variation.
+* In a deeply sequenced PBMC dataset (Smart-seq3; median of 8,288 UMIs per cell), 97.6% of genes with an average expression >1 UMI/cell failed the goodness-of-fit test. After downsampling the same dataset to 1,000 UMIs per cell, only 0.5% of genes failed, demonstrating that reducing cellular sequencing depth can artificially create the appearance of Poisson variation.
 * **The authors conclude that the Poisson error model may represent an acceptable approximation for scRNA-seq datasets with shallow sequencing, but as the sensitivity of molecular profiling continues to increase, error models that allow for overdispersion are required for scRNA-seq analysis**.
 
 ### The level of overdispersion varies substantially across datasets
 
 * Recent work suggested that a negative binomial model with a fixed parameterisation (for example, inverse overdispersion parameter $\theta$=100) could be applied to all scRNA-seq datasets to achieve effective variance stabilisation.
-* To explore whether a single value of $\theta$ could be applied to diverse scRNA-seq datasets, we first independently fit $\theta$ estimates for each gene in each dataset using a GLM with negative binomial errors (NB GLM), using library size as an offset to account for variation in cellular sequencing depth.
+* To explore whether a single value of $\theta$ could be applied to diverse scRNA-seq datasets, the authors first independently fit $\theta$ estimates for each gene in each dataset using a GLM with negative binomial errors (NB GLM), using library size as an offset to account for variation in cellular sequencing depth.
 * Substantial differences were observed in the magnitude of the estimated $\theta$ across different datasets, though replicate datasets from the same study yielded concordant results.
     * Consistent with previous results $\theta$ values for each dataset varied across different biological systems, technologies, and sequencing depths.
-* To consider different methods for NB parameterisation, we first tested the ability for a single value of $\theta$ to perform effective variance stabilization across a range of datasets.
-* Processed 59 datasets using an NB GLM after fixing $\theta$ to a single value for all genes in the dataset (for example, $\theta$=100).
-    * Found that no single value of $\theta$ could achieve effective variance stabilisation across all datasets.
-* Concluded that fixing a single value of $\theta$ may achieve effective performance in certain cases, but is unlikely to generalise across the diversity of systems and technologies represented by scRNA-seq data.
+* To consider different methods for NB parameterisation, the authors first tested the ability of a single value of $\theta$ to perform effective variance stabilisation across a range of datasets.
+* They processed 59 datasets using an NB GLM after fixing $\theta$ to a single value for all genes in the dataset (for example, $\theta$=100).
+    * They found that no single value of $\theta$ could achieve effective variance stabilisation across all datasets.
+* They concluded that fixing a single value of $\theta$ may achieve effective performance in certain cases, but is unlikely to generalise across the diversity of systems and technologies represented by scRNA-seq data.
 
 ### Gene overdispersion varies as a function of abundance
 
 * An alternative strategy for parameterizing $\theta$ leverages a well-characterized strategy for modeling counts in bulk RNA-seq data, where **per-gene dispersion estimates have repeatedly been found to vary as a function of expression abundance**.
-* In sctransform, we aim to estimate a global relationship between gene abundance and $\theta$ by employing a regularization (i.e., preventing overfitting) procedure where parameters are first fit for each gene individually, but information from genes with similar average abundances is subsequently pooled together in order to improve the robustness of parameter estimates.
+* sctransform aims to estimate a global relationship between gene abundance and $\theta$ by employing a regularization (i.e., preventing overfitting) procedure where parameters are first fit for each gene individually, but information from genes with similar average abundances is subsequently pooled together in order to improve the robustness of parameter estimates.
     * The underlying rationale for this choice is the non-decreasing relationship between gene abundance and $\theta$ that has been repeatedly observed in bulk RNA-seq studies.
-    * When analyzing each of the technologies and biological systems explored in this manuscript, we identified the same global patterns relating gene abundance and overdispersion levels.
-* Considered the finding that $\theta$ values should not vary as a function of gene abundance, and suggested that the relationship between these two variables was driven entirely by biases in the parameter estimation procedure, especially when analyzing lowly expressed genes.
-* Confirmed that lowly expressed genes, particularly those with average abundance <0.1 UMI/cell, posed difficulties for parameter estimation. This is because the vast majority of count values for these genes are 0, creating inherent challenges in maximum likelihood estimation.
-    * When estimating parameters on simulated data drawn from a negative binomial with fixed $\theta$, confirmed a bias for these genes that resulted in decreased parameter estimates for $\theta$.
-* However, using two complementary analyses, found that this bias was not sufficient to explain the true relationships we observed in biological data.
-    * First, observed a non-decreasing relationship between gene abundance ($\mu$) and dispersion ($\theta$) even when moving beyond the threshold for lowly expressed genes, which we did not observe when analyzing simulated data.
-    * Additionally, we attempted to increase (“upsample”) the depth of single cell datasets by pooling together molecular counts from cells with similar molecular profiles as inspired by the MetaCell framework. We repeated the parameter estimation procedure on metacells generated either from single-cell data, or using our simulation framework. Increasing the depth of sampling removed the effects of bias when analyzing simulated data, but preserved the observed relationship between $\mu$ and $\theta$ on real biological datasets.
-* Concluded that when modeling scRNA-seq data using a negative binomial distribution, the inverse overdispersion parameter $\theta$ does vary as a function of gene abundance, but the true nature of this relationship can be masked for genes with low molecular counts.
+    * When analyzing each of the technologies and biological systems explored in this manuscript, the authors identified the same global patterns relating gene abundance and overdispersion levels.
+* The authors also considered the findings of a [previous study](https://doi.org/10.1186/s13059-021-02451-7), which proposed that $\theta$ values should not vary as a function of gene abundance and suggested that the relationship between these two variables was driven entirely by biases in the parameter estimation procedure, especially when analyzing lowly expressed genes.
+* They confirmed that lowly expressed genes, particularly those with average abundance <0.1 UMI/cell, posed difficulties for parameter estimation. This is because the vast majority of count values for these genes are 0, creating inherent challenges in maximum likelihood estimation.
+    * When estimating parameters on simulated data drawn from a negative binomial with fixed $\theta$, they confirmed a bias for these genes that resulted in decreased parameter estimates for $\theta$.
+* However, using two complementary analyses, they found that this bias was not sufficient to explain the true relationships observed in biological data.
+    * First, they observed a non-decreasing relationship between gene abundance ($\mu$) and $\theta$ (i.e., overdispersion tends to be lower for more abundant genes) even when moving beyond the threshold for lowly expressed genes, which was not observed when analyzing simulated data.
+    * Additionally, they attempted to increase (“upsample”) the depth of single cell datasets by pooling together molecular counts from cells with similar molecular profiles as inspired by the MetaCell framework. They repeated the parameter estimation procedure on metacells generated either from single-cell data, or using their simulation framework. Increasing the depth of sampling removed the effects of bias when analyzing simulated data, but preserved the observed relationship between $\mu$ and $\theta$ on real biological datasets.
+* They concluded that when modeling scRNA-seq data using a negative binomial distribution, the inverse overdispersion parameter $\theta$ does vary as a function of gene abundance, but the true nature of this relationship can be masked for genes with low molecular counts.
 
 ### Recommendations for modeling heterogeneity in scRNA-seq datasets
 
@@ -275,17 +494,17 @@ The first recommendation is to use the negative binomial observation model as an
 * However, scRNA-seq datasets from cell lines exhibit clear evidence of overdispersion at higher sequencing depths, even for genes that do not correlate with changes in cell type or state.
 * At least some of this overdispersion likely originates from "intrinsic" noise, stochastic cellular variation that is inherent to the processes of mRNA transcription and degradation, and will affect the expression heterogeneity of all genes.
 * While this variation is not a result of measurement error, it is not the primary focus of downstream scRNA-seq analyses, including the identification of cell types and states, and the inference of developmental trajectories.
-* **We therefore recommend that this variation be modeled independently of the latent space, which requires the use of a negative binomial error model**.
-* We note that the Poisson distribution is a special case of the negative binomial, and therefore the NB model can be successfully applied for datasets with very shallow sequencing, with appropriate parameter settings.
+* **The authors therefore recommend that this variation be modeled independently of the latent space, which requires the use of a negative binomial error model**.
+* The Poisson distribution is a special case of the negative binomial ($\theta = \infty$), and therefore the NB model can be successfully applied for datasets with very shallow sequencing, with appropriate parameter settings.
 
 The second recommendation is to learn negative binomial parameters separately for each dataset, rather than fixing them to a single value across all analyses. Moreover, they recommend allowing $\theta$ to vary across genes within a dataset, as a function of average gene abundance.
 
 * The relationship between $\mu$ and $\theta$ has been repeatedly demonstrated in bulk RNA-seq and is apparent across diverse scRNA-seq datasets as well, particularly for genes with sufficient sequencing depth.
 * Using a fixed $\theta$ to parameterize all genes in a scRNA-seq dataset leads to ineffective variance stabilization and results in a global relationship between expression level and expression variance.
-* Results highlighted that lowly expressed genes with particularly sparse molecular counts often lacked sufficient information content to robustly detect overdispersion.
+* The results highlighted that lowly expressed genes with particularly sparse molecular counts often lacked sufficient information content to robustly detect overdispersion.
     * The authors therefore designed a modified regularization procedure for learning GLM parameter estimates and calculating Pearson residuals.
     * First, the authors fix the slope of the NB GLM to its analytically derived solution of $ln(10)$, so that only the overdispersion and intercept parameters are estimated for each gene.
-    * Second, for genes with very low expression ($\mu<0.001$), or where the variance of their molecular counts does not exceed the mean (i.e., $\sigma^2 \le \mu$), we do not have sufficient evidence for overdispersion to fit negative binomial parameters. We therefore removed these genes from the regularization process and fixed their $\theta$ parameter to $\infty$, exemplifying a Poisson distribution.
-    * The authors found that their modified regularization enables them to reproducibly learn gene-specific parameters even when using a subset of cells in the estimation procedure.
-    * Third, they apply a lower bound on the minimum variance while calculating the Pearson residual for each per cell to prevent genes with minimal information content from resulting in high residual variance. In particular, this step helps to ensure that very low UMI counts (i.e., 1 to 2 molecules) are not assigned extremely high Pearson residuals.
+    * Second, for genes with very low expression ($\mu<0.001$), or where the variance of their molecular counts does not exceed the mean (i.e., $\sigma^2 \le \mu$), there is insufficient evidence for overdispersion to fit negative binomial parameters. They therefore removed these genes from the regularization process and fixed their $\theta$ parameter to $\infty$, exemplifying a Poisson distribution.
+    * This modified regularization enables them to reproducibly learn gene-specific parameters even when using a subset of cells in the estimation procedure.
+    * Third, they apply a lower bound on the minimum variance while calculating the Pearson residual for each gene per cell to prevent genes with minimal information content from resulting in high residual variance. In particular, this step helps to ensure that very low UMI counts (i.e., 1 to 2 molecules) are not assigned extremely high Pearson residuals.
 * All this work has been implemented in the updated regularization procedure as a version 2 update of sctransform (sctransform v2).
