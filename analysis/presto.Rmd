@@ -18,8 +18,31 @@ knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
 
 Install the following packages, if necessary.
 
-```{r install_presto, eval=FALSE}
-remotes::install_github("immunogenomics/presto")
+```{r install_presto, message=FALSE}
+my_packages <- c("remotes", "Seurat")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+
+# install {presto} from GitHub, if it is missing
+if (!is_installed("presto")) {
+  remotes::install_github("immunogenomics/presto", upgrade = "never")
+}
 ```
 
 Load {presto}.
@@ -122,7 +145,19 @@ presto_res
 Compare p-values.
 
 ```{r compare_pval}
-res$p.value == presto_res$pval[1]
+all.equal(res$p.value, presto_res$pval[1])
+```
+
+The p-values can differ slightly. If two cells have expression values that differ only by floating-point rounding error, `wilcox.test()` ranks them as two different values, whereas `wilcoxauc()` ranks them as tied, which changes the tie correction. The chunk below lists any such values; after rounding the values, `wilcox.test()` returns the same p-value as `wilcoxauc()`.
+
+```{r compare_pval_rounded}
+# values that are not identical but differ by less than 1e-10
+my_values <- sort(unique(my_df$exp))
+idx <- which(diff(my_values) < 1e-10)
+sprintf("%.17f", my_values[sort(c(idx, idx + 1))])
+
+res_rounded <- wilcox.test(round(exp, 10) ~ group, data = my_df)
+all.equal(res_rounded$p.value, presto_res$pval[1])
 ```
 
 Average expression.
@@ -140,81 +175,32 @@ my_df |>
   dplyr::summarise(across(avgExpr, ~ log(.x[1] / .x[2])))
 ```
 
-The difference between logFC calculations is a [known issue](https://github.com/immunogenomics/presto/issues/6); use the fix suggested by [slowkow](https://github.com/immunogenomics/presto/issues/6#issuecomment-1879176030).
+The difference between logFC calculations is a [known issue](https://github.com/immunogenomics/presto/issues/6): `wilcoxauc()` calculates logFC as the difference between the average expression of a group and the average expression of all other observations, whereas above the log of the ratio of the average expressions was calculated, which is the fix suggested by [slowkow](https://github.com/immunogenomics/presto/issues/6#issuecomment-1879176030).
+
+An earlier version of this post replaced `wilcoxauc.default()` with a modified copy that called internal {presto} functions. {presto} 1.1.0 rewrote `wilcoxauc()` and removed those functions, so instead the function below runs `wilcoxauc()` and then replaces the logFC values.
 
 ```{r wilcoxauc_mod}
-wilcoxauc_mod <- function(X, y, groups_use = NULL, verbose = TRUE, ...) {
-    ## Check and possibly correct input values
-    if (is(X, "dgeMatrix")) X <- as.matrix(X)
-    if (is(X, "data.frame")) X <- as.matrix(X)
-    if (is(X, "dgTMatrix")) X <- as(X, "dgCMatrix")
-    if (is(X, "TsparseMatrix")) X <- as(X, "dgCMatrix")
-    if (ncol(X) != length(y)) stop("number of columns of X does not
-                                match length of y")
-    if (!is.null(groups_use)) {
-        idx_use <- which(y %in% intersect(groups_use, y))
-        y <- y[idx_use]
-        X <- X[, idx_use]
-    }
+wilcoxauc_mod <- function(X, y, ...) {
+  res <- wilcoxauc(X, y, ...)
+  y <- factor(y)
 
-    y <- factor(y)
-    idx_use <- which(!is.na(y))
-    if (length(idx_use) < length(y)) {
-        y <- y[idx_use]
-        X <- X[, idx_use]
-        if (verbose)
-            message("Removing NA values from labels")
-    }
+  # log of the ratio of the average expression in a group to the average
+  # expression in all other observations
+  lfc <- do.call(rbind, lapply(levels(y), function(g) {
+    in_group <- y == g
+    data.frame(
+      feature = rownames(X),
+      group = g,
+      logFC = log(
+        Matrix::rowMeans(X[, in_group, drop = FALSE]) /
+          Matrix::rowMeans(X[, !in_group, drop = FALSE])
+      )
+    )
+  }))
 
-    group.size <- as.numeric(table(y))
-    if (length(group.size[group.size > 0]) < 2) {
-        stop("Must have at least 2 groups defined.")
-    }
-
-    if (is.null(row.names(X))) {
-        row.names(X) <- paste0("Feature", seq_len(nrow(X)))
-    }
-
-    ## Compute primary statistics
-    group.size <- as.numeric(table(y))
-    n1n2 <- group.size * (ncol(X) - group.size)
-    if (is(X, "dgCMatrix")) {
-        rank_res <- rank_matrix(Matrix::t(X))
-    } else {
-        rank_res <- rank_matrix(X)
-    }
-
-    ustat <- presto:::compute_ustat(rank_res$X_ranked, y, n1n2, group.size)
-    auc <- t(ustat / n1n2)
-    pvals <- presto:::compute_pval(ustat, rank_res$ties, ncol(X), n1n2)
-    fdr <- apply(pvals, 2, function(x) p.adjust(x, "BH"))
-
-    ### Auxiliary Statistics (AvgExpr, PctIn, LFC, etc)
-    group_sums <- sumGroups(X, y, 1)
-    group_nnz <- nnzeroGroups(X, y, 1)
-    group_pct <- sweep(group_nnz, 1, as.numeric(table(y)), "/") %>% t()
-    group_pct_out <- -group_nnz %>%
-        sweep(2, colSums(group_nnz) , "+") %>% 
-        sweep(1, as.numeric(length(y) - table(y)), "/") %>% t()
-    group_means <- sweep(group_sums, 1, as.numeric(table(y)), "/") %>% t()
-    cs <- colSums(group_sums)
-    gs <- as.numeric(table(y))
-    lfc <- Reduce(cbind, lapply(seq_len(length(levels(y))), function(g) {
-        group_means[, g] / ((cs - group_sums[g, ]) / (length(y) - gs[g]))
-    })) |> log()
-
-    res_list <- list(auc = auc,
-                pval = pvals,
-                padj = fdr,
-                pct_in = 100 * group_pct,
-                pct_out = 100 * group_pct_out,
-                avgExpr = group_means,
-                statistic = t(ustat),
-                logFC = lfc)
-    return(presto:::tidy_results(res_list, row.names(X), levels(y)))
+  res$logFC <- lfc$logFC[match(paste(res$feature, res$group), paste(lfc$feature, lfc$group))]
+  res
 }
 
-assignInNamespace("wilcoxauc.default", wilcoxauc_mod, ns = "presto")
-
-wilcoxauc(my_mat, y)
+wilcoxauc_mod(my_mat, y)
 ```

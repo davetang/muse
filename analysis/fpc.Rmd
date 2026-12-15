@@ -11,8 +11,6 @@ editor_options:
 ```{r setup, include=FALSE}
 suppressPackageStartupMessages({
   library(tidyverse)
-  library(Seurat)
-  library(fpc)
 })
 knitr::opts_chunk$set(echo = TRUE)
 ```
@@ -23,8 +21,33 @@ This notebook uses the `{fpc}` package's `cluster.stats()` function to comprehen
 
 ## Dependencies
 
-```{r install, eval=FALSE}
-install.packages("fpc")
+```{r install, message=FALSE}
+my_packages <- c("Seurat", "fpc")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(Seurat)
+library(fpc)
 ```
 
 ## Seurat workflow

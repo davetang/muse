@@ -11,19 +11,62 @@ editor_options:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
-suppressPackageStartupMessages(library(Seurat))
 ```
 
 Create raw Seurat object of the pbmc3k dataset and store on my server for easy access.
+
+# Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("Seurat")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(Seurat)
+```
 
 # PBMC3k
 
 Download the Peripheral Blood Mononuclear Cells (PBMCs) 2,700 cells dataset.
 
-```{r download_pbmc3k, eval=FALSE}
-mkdir -p data/pbmc3k && cd data/pbmc3k
-wget -c https://s3-us-west-2.amazonaws.com/10x.files/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz
-tar -xzf pbmc3k_filtered_gene_bc_matrices.tar.gz
+```{r download_pbmc3k}
+# download and extract the data only if it is not already available
+pbmc3k_dir <- "data/pbmc3k"
+pbmc3k_tar <- file.path(pbmc3k_dir, "pbmc3k_filtered_gene_bc_matrices.tar.gz")
+
+if (!dir.exists(file.path(pbmc3k_dir, "filtered_gene_bc_matrices", "hg19"))) {
+  dir.create(pbmc3k_dir, recursive = TRUE, showWarnings = FALSE)
+  if (!file.exists(pbmc3k_tar)) {
+    download.file(
+      url = "https://s3-us-west-2.amazonaws.com/10x.files/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz",
+      destfile = pbmc3k_tar,
+      mode = "wb"
+    )
+  }
+  untar(pbmc3k_tar, exdir = pbmc3k_dir)
+}
 ```
 
 Create Seurat object.
