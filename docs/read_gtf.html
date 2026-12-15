@@ -10,31 +10,41 @@
 
 
 
-<meta name="date" content="2020-12-01" />
+<meta name="date" content="2026-12-15" />
 
 <title>Read GTF file into R</title>
 
-<script src="site_libs/jquery-1.11.3/jquery.min.js"></script>
+<script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
 <script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
 <script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
 <script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
 <script src="site_libs/navigation-1.1/tabsets.js"></script>
 <link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
 <script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
-<link href="site_libs/anchor-sections-1.0/anchor-sections.css" rel="stylesheet" />
-<script src="site_libs/anchor-sections-1.0/anchor-sections.js"></script>
-<link href="site_libs/font-awesome-5.1.0/css/all.css" rel="stylesheet" />
-<link href="site_libs/font-awesome-5.1.0/css/v4-shims.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
 
-<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/master/img/reproducible.png">
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
 <!-- Add a small amount of space between sections. -->
 <style type="text/css">
 div.section {
   padding-top: 12px;
 }
 </style>
+
+
 
 <style type="text/css">
   code{white-space: pre-wrap;}
@@ -46,11 +56,6 @@ div.section {
     </style>
 
 <style type="text/css">code{white-space: pre;}</style>
-<style type="text/css">
-  pre:not([class]) {
-    background-color: white;
-  }
-</style>
 <script type="text/javascript">
 if (window.hljs) {
   hljs.configure({languages: []});
@@ -63,32 +68,8 @@ if (window.hljs) {
 
 
 
-<style type="text/css">
-h1 {
-  font-size: 34px;
-}
-h1.title {
-  font-size: 38px;
-}
-h2 {
-  font-size: 30px;
-}
-h3 {
-  font-size: 24px;
-}
-h4 {
-  font-size: 18px;
-}
-h5 {
-  font-size: 16px;
-}
-h6 {
-  font-size: 12px;
-}
-.table th:not([align]) {
-  text-align: left;
-}
-</style>
+
+
 
 
 
@@ -98,10 +79,6 @@ h6 {
   max-width: 940px;
   margin-left: auto;
   margin-right: auto;
-}
-code {
-  color: inherit;
-  background-color: rgba(0, 0, 0, 0.04);
 }
 img {
   max-width:100%;
@@ -118,40 +95,16 @@ button.code-folding-btn:focus {
 summary {
   display: list-item;
 }
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
 </style>
 
 
 <style type="text/css">
-/* padding for bootstrap navbar */
-body {
-  padding-top: 51px;
-  padding-bottom: 40px;
-}
-/* offset scroll position for anchor links (for fixed navbar)  */
-.section h1 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h2 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h3 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h4 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h5 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h6 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
 .dropdown-submenu {
   position: relative;
 }
@@ -179,7 +132,7 @@ body {
   margin-right: -10px;
 }
 .dropdown-submenu:hover>a:after {
-  border-left-color: #ffffff;
+  border-left-color: #adb5bd;
 }
 .dropdown-submenu.pull-left {
   float: none;
@@ -191,7 +144,7 @@ body {
 }
 </style>
 
-<script>
+<script type="text/javascript">
 // manage active state of menu based on current page
 $(document).ready(function () {
   // active menu anchor
@@ -201,11 +154,28 @@ $(document).ready(function () {
     href = "index.html";
   var menuAnchor = $('a[href="' + href + '"]');
 
-  // mark it active
-  menuAnchor.parent().addClass('active');
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
 
-  // if it's got a parent navbar menu mark it active as well
-  menuAnchor.closest('li.dropdown').addClass('active');
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
 });
 </script>
 
@@ -217,13 +187,12 @@ $(document).ready(function () {
   max-height: 500px;
   min-height: 44px;
   overflow-y: auto;
-  background: white;
   border: 1px solid #ddd;
   border-radius: 4px;
 }
 
-.tabset-dropdown > .nav-tabs > li.active:before {
-  content: "";
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
   font-family: 'Glyphicons Halflings';
   display: inline-block;
   padding: 10px;
@@ -231,16 +200,9 @@ $(document).ready(function () {
 }
 
 .tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
-  content: "&#xe258;";
-  border: none;
-}
-
-.tabset-dropdown > .nav-tabs.nav-tabs-open:before {
-  content: "";
+  content: "\e258";
   font-family: 'Glyphicons Halflings';
-  display: inline-block;
-  padding: 10px;
-  border-right: 1px solid #ddd;
+  border: none;
 }
 
 .tabset-dropdown > .nav-tabs > li.active {
@@ -284,7 +246,7 @@ $(document).ready(function () {
 <div class="navbar navbar-default  navbar-fixed-top" role="navigation">
   <div class="container">
     <div class="navbar-header">
-      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
         <span class="icon-bar"></span>
         <span class="icon-bar"></span>
         <span class="icon-bar"></span>
@@ -316,19 +278,21 @@ $(document).ready(function () {
   </div><!--/.container -->
 </div><!--/.navbar -->
 
-<div class="fluid-row" id="header">
+<div id="header">
 
 
 
 <h1 class="title toc-ignore">Read GTF file into R</h1>
-<h4 class="date">2020-12-01</h4>
+<h4 class="date">2026-12-15</h4>
 
 </div>
 
 
 <p>
 <button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
-<span class="glyphicon glyphicon-list" aria-hidden="true"></span> workflowr <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
 </button>
 </p>
 <div id="workflowr-report" class="collapse">
@@ -337,7 +301,9 @@ $(document).ready(function () {
 <a data-toggle="tab" href="#summary">Summary</a>
 </li>
 <li>
-<a data-toggle="tab" href="#checks"> Checks <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> </a>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
 </li>
 <li>
 <a data-toggle="tab" href="#versions">Past versions</a>
@@ -346,17 +312,27 @@ $(document).ready(function () {
 <div class="tab-content">
 <div id="summary" class="tab-pane fade in active">
 <p>
-<strong>Last updated:</strong> 2020-12-01
+<strong>Last updated:</strong> 2026-12-15
 </p>
 <p>
-<strong>Checks:</strong> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7 <span class="glyphicon glyphicon-exclamation-sign text-danger" aria-hidden="true"></span> 0
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
 </p>
 <p>
-<strong>Knit directory:</strong> <code>muse/</code> <span class="glyphicon glyphicon-question-sign" aria-hidden="true" title="This is the local directory in which the code in this file was executed."> </span>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
 </p>
 <p>
-This reproducible <a href="http://rmarkdown.rstudio.com">R Markdown</a> analysis was created with <a
-  href="https://github.com/jdblischak/workflowr">workflowr</a> (version 1.6.2). The <em>Checks</em> tab describes the reproducibility checks that were applied when the results were created. The <em>Past versions</em> tab lists the development history.
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
 </p>
 <hr>
 </div>
@@ -365,105 +341,213 @@ This reproducible <a href="http://rmarkdown.rstudio.com">R Markdown</a> analysis
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
 </p>
 </div>
-<div id="strongRMarkdownfilestronguptodate" class="panel-collapse collapse">
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
 <div class="panel-body">
-<p>Great! Since the R Markdown file has been committed to the Git repository, you know the exact version of the code that produced these results.</p>
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
 </p>
 </div>
 <div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
 <div class="panel-body">
-<p>Great job! The global environment was empty. Objects defined in the global environment can affect the analysis in your R Markdown file in unknown ways. For reproduciblity it’s best to always run the code in an empty environment.</p>
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Seed:</strong> <code>set.seed(20200712)</code> </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
 </p>
 </div>
-<div id="strongSeedstrongcodesetseed20200712code" class="panel-collapse collapse">
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
 <div class="panel-body">
-<p>The command <code>set.seed(20200712)</code> was run prior to running the code in the R Markdown file. Setting a seed ensures that any results that rely on randomness, e.g. subsampling or permutations, are reproducible.</p>
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Session information:</strong> recorded </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
 </p>
 </div>
-<div id="strongSessioninformationstrongrecorded" class="panel-collapse collapse">
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
 <div class="panel-body">
-<p>Great job! Recording the operating system, R version, and package versions is critical for reproducibility.</p>
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
 </p>
 </div>
 <div id="strongCachestrongnone" class="panel-collapse collapse">
 <div class="panel-body">
-<p>Nice! There were no cached chunks for this analysis, so you can be confident that you successfully produced the results during this run.</p>
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
 </p>
 </div>
 <div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
 <div class="panel-body">
-<p>Great job! Using relative paths to the files within your workflowr project makes it easier to run your code on other machines.</p>
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreeed6cd01b15d6706a5684c7f00381db4a3cbf8797targetblanked6cd01a"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Repository version:</strong> <a href="https://github.com/davetang/muse/tree/ed6cd01b15d6706a5684c7f00381db4a3cbf8797" target="_blank">ed6cd01</a> </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreedd0c46bc4418f51fd768bdc0c28a4f4a8a0bba17targetblankdd0c46ba">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/dd0c46bc4418f51fd768bdc0c28a4f4a8a0bba17" target="_blank">dd0c46b</a>
+</a>
 </p>
 </div>
-<div id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreeed6cd01b15d6706a5684c7f00381db4a3cbf8797targetblanked6cd01a" class="panel-collapse collapse">
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreedd0c46bc4418f51fd768bdc0c28a4f4a8a0bba17targetblankdd0c46ba"
+class="panel-collapse collapse">
 <div class="panel-body">
 <p>
-Great! You are using Git for version control. Tracking code development and connecting the code version to the results is critical for reproducibility.
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
 </p>
 <p>
-The results in this page were generated with repository version <a href="https://github.com/davetang/muse/tree/ed6cd01b15d6706a5684c7f00381db4a3cbf8797" target="_blank">ed6cd01</a>. See the <em>Past versions</em> tab to see a history of the changes made to the R Markdown and HTML files.
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/dd0c46bc4418f51fd768bdc0c28a4f4a8a0bba17" target="_blank">dd0c46b</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
 </p>
 <p>
-Note that you need to be careful to ensure that all relevant files for the analysis have been committed to Git prior to generating the results (you can use <code>wflow_publish</code> or <code>wflow_git_commit</code>). workflowr only checks the R Markdown file, but you know if there are other scripts or data files that it depends on. Below is the status of the Git repository when the results were generated:
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
 </p>
 <pre><code>
 Ignored files:
-    Ignored:    .Rhistory
     Ignored:    .Rproj.user/
-    Ignored:    analysis/.Rhistory
+    Ignored:    r_packages_4.6.2/
 
 Untracked files:
-    Untracked:  analysis/linear_regression.Rmd
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
     Untracked:  data/gencode.v36.annotation.gtf.gz
+    Untracked:  data/msigdb.v7.5.1.hs.EZID.rds
+    Untracked:  data/msigdb.v7.5.1.hs.SYM.rds
+    Untracked:  women.json
+
+Unstaged changes:
+    Modified:   analysis/add_module_score.Rmd
+    Modified:   analysis/ambient.Rmd
+    Modified:   analysis/anndatar.Rmd
+    Modified:   analysis/arrow.Rmd
+    Modified:   analysis/azimuth.Rmd
+    Modified:   analysis/biomart.Rmd
+    Modified:   analysis/biomart_homologues.Rmd
+    Modified:   analysis/biomart_rattus_norvegicus.Rmd
+    Modified:   analysis/bpcells.Rmd
+    Modified:   analysis/bpcells_vs_memory.Rmd
+    Modified:   analysis/cbioportal.Rmd
+    Modified:   analysis/celegans.Rmd
+    Modified:   analysis/cell_ontology.Rmd
+    Modified:   analysis/celldex.Rmd
+    Modified:   analysis/cellxgene_census.Rmd
+    Modified:   analysis/cross_species.Rmd
+    Modified:   analysis/curl.Rmd
+    Modified:   analysis/dbi.Rmd
+    Modified:   analysis/decontx.Rmd
+    Modified:   analysis/droplet_utils.Rmd
+    Modified:   analysis/edger_pb.Rmd
+    Modified:   analysis/fpc.Rmd
+    Modified:   analysis/gdc.Rmd
+    Modified:   analysis/google_trends.Rmd
+    Modified:   analysis/harmony.Rmd
+    Modified:   analysis/hdf5.Rmd
+    Modified:   analysis/miloR.Rmd
+    Modified:   analysis/mouse_gastrulation_data.Rmd
+    Modified:   analysis/pbmc20k.Rmd
+    Modified:   analysis/pbmc3k.Rmd
+    Modified:   analysis/presto.Rmd
+    Modified:   analysis/pubmedr.Rmd
+    Modified:   analysis/scdblfinder.Rmd
+    Modified:   analysis/sce.Rmd
+    Modified:   analysis/scrnaseq_bimodal.Rmd
+    Modified:   analysis/scrnaseq_clusters.Rmd
+    Modified:   analysis/seurat.Rmd
+    Modified:   analysis/seurat_bpcells.Rmd
+    Modified:   analysis/seurat_markers.Rmd
+    Modified:   analysis/seurat_object.Rmd
+    Modified:   analysis/seurat_rerun.Rmd
+    Modified:   analysis/seurat_save.Rmd
+    Modified:   analysis/seurat_v4_vs_v5.Rmd
+    Modified:   analysis/singler.Rmd
+    Modified:   analysis/soupx.Rmd
+    Modified:   analysis/sradb.Rmd
+    Modified:   analysis/trajectory.Rmd
+    Modified:   analysis/tss_predict.Rmd
+    Modified:   analysis/turquoise_killifish.Rmd
+    Modified:   analysis/xcell2.Rmd
+    Modified:   analysis/zellkonverter.Rmd
 
 </code></pre>
 <p>
-Note that any generated files, e.g. HTML, png, CSS, etc., are not included in this status report because it is ok for generated content to have uncommitted changes.
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
 </p>
 </div>
 </div>
@@ -472,9 +556,13 @@ Note that any generated files, e.g. HTML, png, CSS, etc., are not included in t
 <hr>
 </div>
 <div id="versions" class="tab-pane fade">
-
 <p>
-These are the previous versions of the repository in which changes were made to the R Markdown (<code>analysis/read_gtf.Rmd</code>) and HTML (<code>docs/read_gtf.html</code>) files. If you’ve configured a remote Git repository (see <code>?wflow_git_remote</code>), click on the hyperlinks in the table below to view the files as they were in that past version.
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/read_gtf.Rmd</code>) and HTML
+(<code>docs/read_gtf.html</code>) files. If you’ve configured a remote
+Git repository (see <code>?wflow_git_remote</code>), click on the
+hyperlinks in the table below to view the files as they were in that
+past version.
 </p>
 <div class="table-responsive">
 <table class="table table-condensed table-hover">
@@ -498,6 +586,41 @@ Message
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/dd0c46bc4418f51fd768bdc0c28a4f4a8a0bba17/analysis/read_gtf.Rmd" target="_blank">dd0c46b</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-15
+</td>
+<td>
+Install missing packages in annotation posts; load txdbmaker for
+makeTxDbFromGFF()
+</td>
+</tr>
+<tr>
+<td>
+html
+</td>
+<td>
+<a href="https://rawcdn.githack.com/davetang/muse/03f031eac9b26129b038622cc2a70211f324bc00/docs/read_gtf.html" target="_blank">03f031e</a>
+</td>
+<td>
+davetang
+</td>
+<td>
+2020-12-01
+</td>
+<td>
+Build site.
+</td>
+</tr>
 <tr>
 <td>
 Rmd
@@ -556,7 +679,35 @@ Read GTF files into R
 </div>
 </div>
 </div>
-<p>The <a href="https://genome.ucsc.edu/FAQ/FAQformat.html#format4">Gene Transfer Format</a> (GTF) is a refinement of the <a href="https://genome.ucsc.edu/FAQ/FAQformat.html#format3">General Feature Format</a> (GFF). A GFF file has nine columns:</p>
+<div id="packages" class="section level2">
+<h2>Packages</h2>
+<p>Install any packages that are missing; packages that are already
+installed are left as they are.</p>
+<pre class="r"><code>my_packages &lt;- c(
+  &quot;rtracklayer&quot;, &quot;plyranges&quot;, &quot;Gviz&quot;, &quot;GenomicFeatures&quot;, &quot;txdbmaker&quot;
+)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}</code></pre>
+<p>The <a href="https://genome.ucsc.edu/FAQ/FAQformat.html#format4">Gene
+Transfer Format</a> (GTF) is a refinement of the <a
+href="https://genome.ucsc.edu/FAQ/FAQformat.html#format3">General
+Feature Format</a> (GFF). A GFF file has nine columns:</p>
 <table>
 <colgroup>
 <col width="41%" />
@@ -571,7 +722,8 @@ Read GTF files into R
 <tbody>
 <tr class="odd">
 <td align="left">seqname</td>
-<td align="left">The name of the sequence; must be a chromosome or scaffold</td>
+<td align="left">The name of the sequence; must be a chromosome or
+scaffold</td>
 </tr>
 <tr class="even">
 <td align="left">source</td>
@@ -579,11 +731,13 @@ Read GTF files into R
 </tr>
 <tr class="odd">
 <td align="left">feature</td>
-<td align="left">The name of this type of feature, e.g. “CDS”, “start_codon”, “stop_codon”, and “exon”</td>
+<td align="left">The name of this type of feature, e.g. “CDS”,
+“start_codon”, “stop_codon”, and “exon”</td>
 </tr>
 <tr class="even">
 <td align="left">start</td>
-<td align="left">The starting position of the feature in the sequence; the first base is numbered 1</td>
+<td align="left">The starting position of the feature in the sequence;
+the first base is numbered 1</td>
 </tr>
 <tr class="odd">
 <td align="left">end</td>
@@ -599,18 +753,28 @@ Read GTF files into R
 </tr>
 <tr class="even">
 <td align="left">frame</td>
-<td align="left">If the feature is a coding exon, frame should be a number between 0-2 that represents the reading frame of the first base. If the feature is not a coding exon, the value should be “.”</td>
+<td align="left">If the feature is a coding exon, frame should be a
+number between 0-2 that represents the reading frame of the first base.
+If the feature is not a coding exon, the value should be “.”</td>
 </tr>
 <tr class="odd">
 <td align="left">group</td>
-<td align="left">All lines with the same group are linked together into a single item</td>
+<td align="left">All lines with the same group are linked together into
+a single item</td>
 </tr>
 </tbody>
 </table>
-<p>The first eight fields in a GTF file are the same as GFF but the group field has been expanded into a list of attributes, where each attribute consists of a type/value pair. Attributes must end in a semi-colon and be separated from any following attribute by exactly one space. The attribute list must begin with the two mandatory attributes:</p>
+<p>The first eight fields in a GTF file are the same as GFF but the
+group field has been expanded into a list of attributes, where each
+attribute consists of a type/value pair. Attributes must end in a
+semi-colon and be separated from any following attribute by exactly one
+space. The attribute list must begin with the two mandatory
+attributes:</p>
 <ol style="list-style-type: decimal">
-<li><strong>gene_id value</strong> – A globally unique identifier for the genomic source of the sequence.</li>
-<li><strong>transcript_id value</strong> – A globally unique identifier for the predicted transcript.</li>
+<li><strong>gene_id value</strong> – A globally unique identifier for
+the genomic source of the sequence.</li>
+<li><strong>transcript_id value</strong> – A globally unique identifier
+for the predicted transcript.</li>
 </ol>
 <p>To get started, I will use the latest GENCODE GTF file.</p>
 <pre class="r"><code>gencode_ver &lt;- 36
@@ -620,14 +784,22 @@ my_gtf &lt;- basename(my_url)
 if (!file.exists(paste0(&quot;data/&quot;, my_gtf))){
   download.file(url = my_url, destfile = paste0(&quot;data/&quot;, my_gtf))
 }</code></pre>
-<p>We will use <a href="https://www.bioconductor.org/packages/release/bioc/html/rtracklayer.html">rtracklayer</a> to import the GTF file into R.</p>
+<p>We will use <a
+href="https://www.bioconductor.org/packages/release/bioc/html/rtracklayer.html">rtracklayer</a>
+to import the GTF file into R.</p>
 <pre class="r"><code>library(rtracklayer)
 my_obj &lt;- import(paste0(&quot;data/&quot;, my_gtf))
 class(my_obj)</code></pre>
 <pre><code>[1] &quot;GRanges&quot;
 attr(,&quot;package&quot;)
 [1] &quot;GenomicRanges&quot;</code></pre>
-<p>The <a href="https://www.bioconductor.org/packages/release/bioc/html/GenomicRanges.html">GenomicRanges</a> package serves as the foundation for representing genomic locations within the Bioconductor project. The GRanges class represents a collection of genomic features that each have a single start and end location on the genome. This includes features such as contiguous binding sites, transcripts, and exons.</p>
+<p>The <a
+href="https://www.bioconductor.org/packages/release/bioc/html/GenomicRanges.html">GenomicRanges</a>
+package serves as the foundation for representing genomic locations
+within the Bioconductor project. The GRanges class represents a
+collection of genomic features that each have a single start and end
+location on the genome. This includes features such as contiguous
+binding sites, transcripts, and exons.</p>
 <pre class="r"><code>my_obj</code></pre>
 <pre><code>GRanges object with 3014855 ranges and 21 metadata columns:
             seqnames      ranges strand |   source       type     score
@@ -643,74 +815,75 @@ attr(,&quot;package&quot;)
   [3014853]     chrM 15956-16023      - |  ENSEMBL gene              NA
   [3014854]     chrM 15956-16023      - |  ENSEMBL transcript        NA
   [3014855]     chrM 15956-16023      - |  ENSEMBL exon              NA
-                phase           gene_id                          gene_type
-            &lt;integer&gt;       &lt;character&gt;                        &lt;character&gt;
-        [1]      &lt;NA&gt; ENSG00000223972.5 transcribed_unprocessed_pseudogene
-        [2]      &lt;NA&gt; ENSG00000223972.5 transcribed_unprocessed_pseudogene
-        [3]      &lt;NA&gt; ENSG00000223972.5 transcribed_unprocessed_pseudogene
-        [4]      &lt;NA&gt; ENSG00000223972.5 transcribed_unprocessed_pseudogene
-        [5]      &lt;NA&gt; ENSG00000223972.5 transcribed_unprocessed_pseudogene
-        ...       ...               ...                                ...
-  [3014851]      &lt;NA&gt; ENSG00000210195.2                            Mt_tRNA
-  [3014852]      &lt;NA&gt; ENSG00000210195.2                            Mt_tRNA
-  [3014853]      &lt;NA&gt; ENSG00000210196.2                            Mt_tRNA
-  [3014854]      &lt;NA&gt; ENSG00000210196.2                            Mt_tRNA
-  [3014855]      &lt;NA&gt; ENSG00000210196.2                            Mt_tRNA
-              gene_name       level     hgnc_id          havana_gene
-            &lt;character&gt; &lt;character&gt; &lt;character&gt;          &lt;character&gt;
-        [1]     DDX11L1           2  HGNC:37102 OTTHUMG00000000961.2
-        [2]     DDX11L1           2  HGNC:37102 OTTHUMG00000000961.2
-        [3]     DDX11L1           2  HGNC:37102 OTTHUMG00000000961.2
-        [4]     DDX11L1           2  HGNC:37102 OTTHUMG00000000961.2
-        [5]     DDX11L1           2  HGNC:37102 OTTHUMG00000000961.2
-        ...         ...         ...         ...                  ...
-  [3014851]       MT-TT           3   HGNC:7499                 &lt;NA&gt;
-  [3014852]       MT-TT           3   HGNC:7499                 &lt;NA&gt;
-  [3014853]       MT-TP           3   HGNC:7494                 &lt;NA&gt;
-  [3014854]       MT-TP           3   HGNC:7494                 &lt;NA&gt;
-  [3014855]       MT-TP           3   HGNC:7494                 &lt;NA&gt;
-                transcript_id      transcript_type transcript_name
-                  &lt;character&gt;          &lt;character&gt;     &lt;character&gt;
-        [1]              &lt;NA&gt;                 &lt;NA&gt;            &lt;NA&gt;
-        [2] ENST00000456328.2 processed_transcript     DDX11L1-202
-        [3] ENST00000456328.2 processed_transcript     DDX11L1-202
-        [4] ENST00000456328.2 processed_transcript     DDX11L1-202
-        [5] ENST00000456328.2 processed_transcript     DDX11L1-202
-        ...               ...                  ...             ...
-  [3014851] ENST00000387460.2              Mt_tRNA       MT-TT-201
-  [3014852] ENST00000387460.2              Mt_tRNA       MT-TT-201
-  [3014853]              &lt;NA&gt;                 &lt;NA&gt;            &lt;NA&gt;
-  [3014854] ENST00000387461.2              Mt_tRNA       MT-TP-201
-  [3014855] ENST00000387461.2              Mt_tRNA       MT-TP-201
-            transcript_support_level         tag    havana_transcript
-                         &lt;character&gt; &lt;character&gt;          &lt;character&gt;
-        [1]                     &lt;NA&gt;        &lt;NA&gt;                 &lt;NA&gt;
-        [2]                        1       basic OTTHUMT00000362751.1
-        [3]                        1       basic OTTHUMT00000362751.1
-        [4]                        1       basic OTTHUMT00000362751.1
-        [5]                        1       basic OTTHUMT00000362751.1
-        ...                      ...         ...                  ...
-  [3014851]                       NA       basic                 &lt;NA&gt;
-  [3014852]                       NA       basic                 &lt;NA&gt;
-  [3014853]                     &lt;NA&gt;        &lt;NA&gt;                 &lt;NA&gt;
-  [3014854]                       NA       basic                 &lt;NA&gt;
-  [3014855]                       NA       basic                 &lt;NA&gt;
-            exon_number           exon_id         ont  protein_id      ccdsid
-            &lt;character&gt;       &lt;character&gt; &lt;character&gt; &lt;character&gt; &lt;character&gt;
-        [1]        &lt;NA&gt;              &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
-        [2]        &lt;NA&gt;              &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
-        [3]           1 ENSE00002234944.1        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
-        [4]           2 ENSE00003582793.1        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
-        [5]           3 ENSE00002312635.1        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
-        ...         ...               ...         ...         ...         ...
-  [3014851]        &lt;NA&gt;              &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
-  [3014852]           1 ENSE00001544475.2        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
-  [3014853]        &lt;NA&gt;              &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
-  [3014854]        &lt;NA&gt;              &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
-  [3014855]           1 ENSE00001544473.2        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+                phase           gene_id              gene_type   gene_name
+            &lt;integer&gt;       &lt;character&gt;            &lt;character&gt; &lt;character&gt;
+        [1]      &lt;NA&gt; ENSG00000223972.5 transcribed_unproces..     DDX11L1
+        [2]      &lt;NA&gt; ENSG00000223972.5 transcribed_unproces..     DDX11L1
+        [3]      &lt;NA&gt; ENSG00000223972.5 transcribed_unproces..     DDX11L1
+        [4]      &lt;NA&gt; ENSG00000223972.5 transcribed_unproces..     DDX11L1
+        [5]      &lt;NA&gt; ENSG00000223972.5 transcribed_unproces..     DDX11L1
+        ...       ...               ...                    ...         ...
+  [3014851]      &lt;NA&gt; ENSG00000210195.2                Mt_tRNA       MT-TT
+  [3014852]      &lt;NA&gt; ENSG00000210195.2                Mt_tRNA       MT-TT
+  [3014853]      &lt;NA&gt; ENSG00000210196.2                Mt_tRNA       MT-TP
+  [3014854]      &lt;NA&gt; ENSG00000210196.2                Mt_tRNA       MT-TP
+  [3014855]      &lt;NA&gt; ENSG00000210196.2                Mt_tRNA       MT-TP
+                  level     hgnc_id          havana_gene     transcript_id
+            &lt;character&gt; &lt;character&gt;          &lt;character&gt;       &lt;character&gt;
+        [1]           2  HGNC:37102 OTTHUMG00000000961.2              &lt;NA&gt;
+        [2]           2  HGNC:37102 OTTHUMG00000000961.2 ENST00000456328.2
+        [3]           2  HGNC:37102 OTTHUMG00000000961.2 ENST00000456328.2
+        [4]           2  HGNC:37102 OTTHUMG00000000961.2 ENST00000456328.2
+        [5]           2  HGNC:37102 OTTHUMG00000000961.2 ENST00000456328.2
+        ...         ...         ...                  ...               ...
+  [3014851]           3   HGNC:7499                 &lt;NA&gt; ENST00000387460.2
+  [3014852]           3   HGNC:7499                 &lt;NA&gt; ENST00000387460.2
+  [3014853]           3   HGNC:7494                 &lt;NA&gt;              &lt;NA&gt;
+  [3014854]           3   HGNC:7494                 &lt;NA&gt; ENST00000387461.2
+  [3014855]           3   HGNC:7494                 &lt;NA&gt; ENST00000387461.2
+                 transcript_type transcript_name transcript_support_level
+                     &lt;character&gt;     &lt;character&gt;              &lt;character&gt;
+        [1]                 &lt;NA&gt;            &lt;NA&gt;                     &lt;NA&gt;
+        [2] processed_transcript     DDX11L1-202                        1
+        [3] processed_transcript     DDX11L1-202                        1
+        [4] processed_transcript     DDX11L1-202                        1
+        [5] processed_transcript     DDX11L1-202                        1
+        ...                  ...             ...                      ...
+  [3014851]              Mt_tRNA       MT-TT-201                       NA
+  [3014852]              Mt_tRNA       MT-TT-201                       NA
+  [3014853]                 &lt;NA&gt;            &lt;NA&gt;                     &lt;NA&gt;
+  [3014854]              Mt_tRNA       MT-TP-201                       NA
+  [3014855]              Mt_tRNA       MT-TP-201                       NA
+                    tag    havana_transcript exon_number           exon_id
+            &lt;character&gt;          &lt;character&gt; &lt;character&gt;       &lt;character&gt;
+        [1]        &lt;NA&gt;                 &lt;NA&gt;        &lt;NA&gt;              &lt;NA&gt;
+        [2]       basic OTTHUMT00000362751.1        &lt;NA&gt;              &lt;NA&gt;
+        [3]       basic OTTHUMT00000362751.1           1 ENSE00002234944.1
+        [4]       basic OTTHUMT00000362751.1           2 ENSE00003582793.1
+        [5]       basic OTTHUMT00000362751.1           3 ENSE00002312635.1
+        ...         ...                  ...         ...               ...
+  [3014851]       basic                 &lt;NA&gt;        &lt;NA&gt;              &lt;NA&gt;
+  [3014852]       basic                 &lt;NA&gt;           1 ENSE00001544475.2
+  [3014853]        &lt;NA&gt;                 &lt;NA&gt;        &lt;NA&gt;              &lt;NA&gt;
+  [3014854]       basic                 &lt;NA&gt;        &lt;NA&gt;              &lt;NA&gt;
+  [3014855]       basic                 &lt;NA&gt;           1 ENSE00001544473.2
+                    ont  protein_id      ccdsid
+            &lt;character&gt; &lt;character&gt; &lt;character&gt;
+        [1]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+        [2]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+        [3]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+        [4]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+        [5]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+        ...         ...         ...         ...
+  [3014851]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+  [3014852]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+  [3014853]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+  [3014854]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
+  [3014855]        &lt;NA&gt;        &lt;NA&gt;        &lt;NA&gt;
   -------
   seqinfo: 25 sequences from an unspecified genome; no seqlengths</code></pre>
-<p>We can use the awesome <code>plyranges</code> package by Stuart Lee to find out the number of transcripts on each chromosome.</p>
+<p>We can use the awesome <code>plyranges</code> package by Stuart Lee
+to find out the number of transcripts on each chromosome.</p>
 <pre class="r"><code>library(plyranges)
 my_obj %&gt;%
   group_by(seqnames) %&gt;%
@@ -812,7 +985,7 @@ ggplot(my_biotypes, aes(transcript_type, number)) +
   scale_y_log10() +
   theme(axis.title.x = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))</code></pre>
-<p><img src="figure/read_gtf.Rmd/transcript_biotypes-1.png" width="672" style="display: block; margin: auto;" /></p>
+<p><img src="figure/read_gtf.Rmd/transcript_biotypes-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 <p>
 <button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-transcript_biotypes-1">
 Past versions of transcript_biotypes-1.png
@@ -853,6 +1026,8 @@ davetang
 <p>Visualise transcripts near chr17:7661779-7687538.</p>
 <pre class="r"><code>library(Gviz)
 library(GenomicFeatures)
+# makeTxDbFromGFF() has moved from {GenomicFeatures} to {txdbmaker}
+library(txdbmaker)
 my_txdb &lt;- makeTxDbFromGFF(paste0(&quot;data/&quot;, my_gtf))
 
 my_start &lt;- 7661779 - 5000
@@ -860,7 +1035,7 @@ my_end &lt;- 7687538 + 5000
 geneTrack &lt;- GeneRegionTrack(my_txdb, chromosome=&quot;chr17&quot;, from=my_start, to=my_end)
 
 plotTracks(geneTrack, chromosome=&quot;chr17&quot;, from=my_start, to=my_end, showId=TRUE)</code></pre>
-<p><img src="figure/read_gtf.Rmd/gviz-1.png" width="672" style="display: block; margin: auto;" /></p>
+<p><img src="figure/read_gtf.Rmd/gviz-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 <p>
 <button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-gviz-1">
 Past versions of gviz-1.png
@@ -901,91 +1076,111 @@ davetang
 <br>
 <p>
 <button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
-<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span> Session information
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
 </button>
 </p>
 <div id="workflowr-sessioninfo" class="collapse">
 <pre class="r"><code>sessionInfo()</code></pre>
-<pre><code>R version 4.0.2 (2020-06-22)
-Platform: x86_64-apple-darwin17.0 (64-bit)
-Running under: macOS  10.16
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
 
 Matrix products: default
-BLAS:   /Library/Frameworks/R.framework/Versions/4.0/Resources/lib/libRblas.dylib
-LAPACK: /Library/Frameworks/R.framework/Versions/4.0/Resources/lib/libRlapack.dylib
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
 
 locale:
-[1] en_AU.UTF-8/en_AU.UTF-8/en_AU.UTF-8/C/en_AU.UTF-8/en_AU.UTF-8
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
 
 attached base packages:
- [1] grid      parallel  stats4    stats     graphics  grDevices utils    
- [8] datasets  methods   base     
+[1] grid      stats4    stats     graphics  grDevices utils     datasets 
+[8] methods   base     
 
 other attached packages:
- [1] GenomicFeatures_1.40.1 AnnotationDbi_1.50.3   Biobase_2.48.0        
- [4] Gviz_1.32.0            ggplot2_3.3.2          plyranges_1.8.0       
- [7] rtracklayer_1.48.0     GenomicRanges_1.40.0   GenomeInfoDb_1.24.2   
-[10] IRanges_2.22.2         S4Vectors_0.26.1       BiocGenerics_0.34.0   
-[13] workflowr_1.6.2       
+ [1] txdbmaker_1.9.0        GenomicFeatures_1.66.0 AnnotationDbi_1.76.1  
+ [4] Biobase_2.74.1         Gviz_1.58.0            ggplot2_4.0.5         
+ [7] plyranges_1.34.0       dplyr_1.2.1            rtracklayer_1.73.0    
+[10] GenomicRanges_1.66.0   Seqinfo_1.4.0          IRanges_2.48.0        
+[13] S4Vectors_0.52.1       BiocGenerics_0.60.1    generics_0.1.4        
+[16] workflowr_1.7.2       
 
 loaded via a namespace (and not attached):
-  [1] colorspace_2.0-0            ellipsis_0.3.1             
-  [3] rprojroot_2.0.2             biovizBase_1.36.0          
-  [5] htmlTable_2.1.0             XVector_0.28.0             
-  [7] base64enc_0.1-3             fs_1.5.0                   
-  [9] dichromat_2.0-0             rstudioapi_0.13            
- [11] farver_2.0.3                bit64_4.0.5                
- [13] xml2_1.3.2                  splines_4.0.2              
- [15] knitr_1.30                  Formula_1.2-4              
- [17] Rsamtools_2.4.0             cluster_2.1.0              
- [19] dbplyr_2.0.0                png_0.1-7                  
- [21] compiler_4.0.2              httr_1.4.2                 
- [23] backports_1.2.0             assertthat_0.2.1           
- [25] Matrix_1.2-18               lazyeval_0.2.2             
- [27] later_1.1.0.1               htmltools_0.5.0            
- [29] prettyunits_1.1.1           tools_4.0.2                
- [31] gtable_0.3.0                glue_1.4.2                 
- [33] GenomeInfoDbData_1.2.3      dplyr_1.0.2                
- [35] rappdirs_0.3.1              Rcpp_1.0.5                 
- [37] vctrs_0.3.5                 Biostrings_2.56.0          
- [39] xfun_0.19                   stringr_1.4.0              
- [41] lifecycle_0.2.0             ensembldb_2.12.1           
- [43] XML_3.99-0.5                zlibbioc_1.34.0            
- [45] scales_1.1.1                BSgenome_1.56.0            
- [47] VariantAnnotation_1.34.0    ProtGenerics_1.20.0        
- [49] hms_0.5.3                   promises_1.1.1             
- [51] SummarizedExperiment_1.18.2 AnnotationFilter_1.12.0    
- [53] RColorBrewer_1.1-2          yaml_2.2.1                 
- [55] curl_4.3                    memoise_1.1.0              
- [57] gridExtra_2.3               biomaRt_2.44.4             
- [59] rpart_4.1-15                latticeExtra_0.6-29        
- [61] stringi_1.5.3               RSQLite_2.2.1              
- [63] checkmate_2.0.0             BiocParallel_1.22.0        
- [65] rlang_0.4.9                 pkgconfig_2.0.3            
- [67] matrixStats_0.57.0          bitops_1.0-6               
- [69] evaluate_0.14               lattice_0.20-41            
- [71] purrr_0.3.4                 GenomicAlignments_1.24.0   
- [73] htmlwidgets_1.5.2           bit_4.0.4                  
- [75] tidyselect_1.1.0            magrittr_2.0.1             
- [77] R6_2.5.0                    generics_0.1.0             
- [79] Hmisc_4.4-2                 DelayedArray_0.14.1        
- [81] DBI_1.1.0                   pillar_1.4.7               
- [83] whisker_0.4                 foreign_0.8-80             
- [85] withr_2.3.0                 survival_3.2-7             
- [87] RCurl_1.98-1.2              nnet_7.3-14                
- [89] tibble_3.0.4                crayon_1.3.4               
- [91] BiocFileCache_1.12.1        rmarkdown_2.5              
- [93] jpeg_0.1-8.1                progress_1.2.2             
- [95] data.table_1.13.2           blob_1.2.1                 
- [97] git2r_0.27.1                digest_0.6.27              
- [99] httpuv_1.5.4                openssl_1.4.3              
-[101] munsell_0.5.0               askpass_1.1                </code></pre>
+  [1] RColorBrewer_1.1-3          rstudioapi_0.19.0          
+  [3] jsonlite_2.0.0              magrittr_2.0.5             
+  [5] farver_2.1.2                rmarkdown_2.32             
+  [7] fs_2.1.0                    BiocIO_1.24.0              
+  [9] vctrs_0.7.4                 memoise_2.0.1              
+ [11] Rsamtools_2.30.1            RCurl_1.98-1.20            
+ [13] base64enc_0.1-6             htmltools_0.5.9            
+ [15] S4Arrays_1.14.0             BiocBaseUtils_1.16.0       
+ [17] progress_1.2.3              curl_8.3.0                 
+ [19] SparseArray_1.14.0          Formula_1.2-6              
+ [21] sass_0.5.0                  bslib_0.12.0               
+ [23] htmlwidgets_1.6.4           httr2_1.3.0                
+ [25] cachem_1.1.0                GenomicAlignments_1.50.0   
+ [27] whisker_0.4.1               lifecycle_1.0.5            
+ [29] pkgconfig_2.0.3             Matrix_1.7-6               
+ [31] R6_2.6.1                    fastmap_1.2.0              
+ [33] MatrixGenerics_1.26.0       digest_0.6.39              
+ [35] colorspace_2.1-4            ps_1.9.3                   
+ [37] rprojroot_2.1.1             Hmisc_5.3-2                
+ [39] RSQLite_3.54.1              filelock_1.0.3             
+ [41] httr_1.4.9                  abind_1.4-8                
+ [43] compiler_4.6.2              bit64_4.8.6                
+ [45] withr_3.0.3                 htmlTable_2.5.0            
+ [47] S7_1.0.1                    backports_1.5.1            
+ [49] BiocParallel_1.48.0         DBI_1.4.0                  
+ [51] biomaRt_2.70.7              DelayedArray_0.40.0        
+ [53] rjson_0.2.23                tools_4.6.2                
+ [55] foreign_0.8-92              otel_0.3.0                 
+ [57] httpuv_1.6.17               nnet_7.3-21                
+ [59] glue_1.8.1                  restfulr_0.0.17            
+ [61] callr_3.8.0                 promises_1.5.0             
+ [63] checkmate_2.3.4             getPass_0.2-4              
+ [65] cluster_2.1.8.3             gtable_0.3.6               
+ [67] BSgenome_1.82.0             ensembldb_2.38.0           
+ [69] data.table_1.18.6.1         hms_1.1.4                  
+ [71] XVector_0.54.0              pillar_1.11.1              
+ [73] stringr_1.6.0               later_1.4.8                
+ [75] BiocFileCache_3.4.0         lattice_0.23-1             
+ [77] deldir_2.0-4                bit_4.6.0                  
+ [79] biovizBase_1.62.0           tidyselect_1.2.1           
+ [81] Biostrings_2.82.0           knitr_1.52                 
+ [83] git2r_0.36.2                gridExtra_2.3.1            
+ [85] ProtGenerics_1.46.0         SummarizedExperiment_1.44.0
+ [87] xfun_0.63                   matrixStats_1.6.0          
+ [89] stringi_1.8.9               UCSC.utils_1.10.0          
+ [91] lazyeval_0.2.3              yaml_2.3.12                
+ [93] evaluate_1.0.5              codetools_0.2-20           
+ [95] cigarillo_1.4.0             interp_1.1-6               
+ [97] tibble_3.3.1                cli_3.6.6                  
+ [99] rpart_4.1.27                processx_3.10.0            
+[101] jquerylib_0.1.4             dichromat_2.0-1            
+[103] Rcpp_1.1.2                  GenomeInfoDb_1.50.0        
+[105] dbplyr_2.6.0                png_0.1-9                  
+[107] XML_3.99-0.25               parallel_4.6.2             
+[109] blob_1.3.0                  prettyunits_1.2.0          
+[111] jpeg_0.1-12                 latticeExtra_0.6-31        
+[113] AnnotationFilter_1.38.0     bitops_1.1-0               
+[115] VariantAnnotation_1.60.1    scales_1.4.0               
+[117] crayon_1.5.3                rlang_1.3.0                
+[119] KEGGREST_1.54.0            </code></pre>
+</div>
 </div>
 
 
 <!-- Adjust MathJax settings so that all math formulae are shown using
 TeX fonts only; see
-http://docs.mathjax.org/en/latest/configuration.html.  This will make
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
 the presentation more consistent at the cost of the webpage sometimes
 taking slightly longer to load. Note that this only works because the
 footer is added to webpages before the MathJax javascript. -->
@@ -994,6 +1189,8 @@ footer is added to webpages before the MathJax javascript. -->
     "HTML-CSS": { availableFonts: ["TeX"] }
   });
 </script>
+
+
 
 
 
@@ -1021,7 +1218,7 @@ $(document).ready(function () {
 
 $(document).ready(function () {
   $('.tabset-dropdown > .nav-tabs > li').click(function () {
-    $(this).parent().toggleClass('nav-tabs-open')
+    $(this).parent().toggleClass('nav-tabs-open');
   });
 });
 </script>
