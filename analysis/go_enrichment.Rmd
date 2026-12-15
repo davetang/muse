@@ -16,19 +16,24 @@ The Gene Ontology Enrichment Analysis (GOEA) is a typical analysis carried out o
 First install the following packages, if necessary, and then load them.
 
 ```{r install_and_or_load_packages, message=FALSE, warning=FALSE}
-if (!requireNamespace("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+my_packages <- c("clusterProfiler", "GOstats", "GO.db", "org.Hs.eg.db")
 
-my_packages <- c("clusterProfiler",
-                 "GOstats",
-                 "GO.db",
-                 "org.Hs.eg.db")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
 
-to_install <- my_packages[!my_packages %in% installed.packages()]
-
-# install missing packages, if any
-if (length(to_install) > 0){
-  BiocManager::install(pkgs = to_install)
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
 }
 
 # load all packages and suppress output of sapply
@@ -216,9 +221,10 @@ Heat plot showing the enriched GO terms on the y-axis and the genes on the x-axi
 heatplot(my_test3, showCategory=10)
 ```
 
-Enrichment map organises enriched terms into a network with edges connecting overlapping gene sets.
+Enrichment map organises enriched terms into a network with edges connecting overlapping gene sets. The overlap between terms is calculated by `pairwise_termsim()` from {enrichplot}, which is required before using `emapplot()`.
 
 ```{r emapplot}
+my_test3 <- enrichplot::pairwise_termsim(my_test3)
 emapplot(my_test3, showCategory = 10)
 ```
 
@@ -271,9 +277,25 @@ dotplot(gene_list_go)
 
 We can use the `biomaRt` package for converting between different gene identifiers and in this example, we will convert Ensembl gene IDs to Entrez gene IDs.
 
-```{r load_biomart}
-if (!"biomaRt" %in% installed.packages()){
-  BiocManager::install("biomaRt")
+```{r load_biomart, message=FALSE}
+my_packages <- c("biomaRt")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
 }
 
 library("biomaRt")
