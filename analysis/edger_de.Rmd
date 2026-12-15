@@ -8,9 +8,6 @@ output:
 
 ```{r setup, include=FALSE}
 library(tidyverse)
-library(edgeR)
-library(ggrepel)
-library(pheatmap)
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
@@ -36,11 +33,34 @@ knitr::opts_chunk$set(echo = TRUE)
 
 Install using `BiocManager::install()`.
 
-```{r install_edger, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+```{r install_edger, message=FALSE}
+my_packages <- c("edgeR", "statmod", "ggrepel", "pheatmap")
 
-BiocManager::install("edgeR")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(edgeR)
+library(ggrepel)
+library(pheatmap)
 ```
 
 ## Data
@@ -49,13 +69,13 @@ Use data from [An example RNA-seq count table using nf-core/rnaseq](https://zeno
 
 ```{r gene_counts}
 my_url <- 'https://zenodo.org/records/24731121/files/rsem.merged.gene_counts.tsv?download=1'
-my_file <- 'rsem.merged.gene_counts.tsv'
+my_file <- 'data/24731121_rsem.merged.gene_counts.tsv'
 
 if(file.exists(my_file) == FALSE){
   download.file(url = my_url, destfile = my_file)
 }
 
-gene_counts <- read_tsv("rsem.merged.gene_counts.tsv", show_col_types = FALSE)
+gene_counts <- read_tsv(my_file, show_col_types = FALSE)
 head(gene_counts)
 ```
 

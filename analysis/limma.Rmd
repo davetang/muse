@@ -9,7 +9,6 @@ output:
 ```{r setup, include=FALSE}
 suppressPackageStartupMessages({
   library(tidyverse)
-  library(limma)
 })
 knitr::opts_chunk$set(echo = TRUE)
 ```
@@ -460,8 +459,32 @@ The typical limma workflow:
 
 Install {limma} if not already.
 
-```{r install_limma, eval=FALSE}
-BiocManager::install("limma")
+```{r install_limma, message=FALSE}
+my_packages <- c("limma")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(limma)
 ```
 
 ## Design Matrix

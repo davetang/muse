@@ -179,12 +179,21 @@ Error in normalize.quantiles(mat) :
 
 This is a known [issue](https://github.com/Bioconductor/bioconductor_docker/issues/22) and I can use the function if I install `preprocessCore` as per [these instructions](https://github.com/Bioconductor/bioconductor_docker/issues/22#issuecomment-1698169974).
 
-```{r install_preprocess_core, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+```{r install_preprocess_core, message=FALSE}
+if (!nzchar(system.file(package = "BiocManager"))) {
+  install.packages("BiocManager", repos = "https://cloud.r-project.org")
+}
 
-BiocManager::install("preprocessCore", configure.args = c(preprocessCore = "--disable-threading"), force= TRUE, update=TRUE, type = "source")
+if (!nzchar(system.file(package = "preprocessCore"))) {
+  BiocManager::install(
+    "preprocessCore",
+    configure.args = c(preprocessCore = "--disable-threading"),
+    type = "source", update = FALSE, ask = FALSE
+  )
+}
 ```
+
+If {preprocessCore} is already installed and you get the error above, add `force = TRUE` to `BiocManager::install()` to re-install it without threading.
 
 The `normalize.quantiles` function takes a matrix as input.
 
