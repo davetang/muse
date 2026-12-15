@@ -21,8 +21,26 @@ I had been using `map_dfr` from the [purrr package](https://purrr.tidyverse.org/
 
 I'll generate some random files to illustrate how `map_dfr` is used. I use several packages from the [Tidyverse](https://www.tidyverse.org/), so if you want to follow along, you can install them all at once by installing the **tidyverse** package.
 
-```{r tidyverse_install, eval=FALSE}
-install.packages("tidyverse")
+```{r tidyverse_install, message=FALSE}
+my_packages <- c("tidyverse", "pbapply")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 Generate some random files.

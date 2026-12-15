@@ -9,7 +9,6 @@ editor_options:
 ---
 
 ```{r setup, include=FALSE}
-library(bench)
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
@@ -17,8 +16,26 @@ The goal of the [{bench} package](https://github.com/r-lib/bench) is to benchmar
 
 You can install the release version from CRAN with:
 
-```{r install_bench, eval=FALSE}
-install.packages("bench")
+```{r install_bench, message=FALSE}
+my_packages <- c("bench")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 `bench::mark()` is used to benchmark one or a series of expressions, we feel it has a number of advantages over alternatives.
