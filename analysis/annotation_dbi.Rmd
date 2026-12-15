@@ -14,13 +14,31 @@ The [Bioconductor annotation packages](https://www.bioconductor.org/packages/rel
 
 ## Installation
 
-To begin, install the {org.Hs.eg.db} package.
+To begin, install {org.Hs.eg.db} and the other annotation packages used in this post.
 
-```{r install_org, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+```{r install_org, message=FALSE}
+my_packages <- c(
+  "org.Hs.eg.db", "org.Mm.eg.db", "reactome.db", "GO.db",
+  "TxDb.Hsapiens.UCSC.hg38.knownGene"
+)
 
-BiocManager::install("org.Hs.eg.db")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 ## Package
@@ -91,12 +109,6 @@ Using the annotation package {org.Hs.eg.db} we can easily convert different gene
 
 ## Mouse
 
-Install {org.Mm.eg.db}.
-
-```{r install_org_mm, eval=FALSE}
-BiocManager::install("org.Mm.eg.db")
-```
-
 Package info.
 
 ```{r load_org_mm}
@@ -125,12 +137,6 @@ AnnotationDbi::select(
 ## reactome.db
 
 [reactome.db](https://bioconductor.org/packages/release/data/annotation/html/reactome.db.html) is a set of annotation maps for Reactome, assembled using data from Reactome. This package has been created by a third-party developer, and is not affiliated with the Reactome team. 
-
-To begin, install the {reactome.db} package.
-
-```{r install_reactomedb, eval=FALSE}
-BiocManager::install("reactome.db")
-```
 
 Load the package.
 
@@ -189,12 +195,6 @@ AnnotationDbi::select(
 
 There are also other annotation packages, such as [GO.db](https://bioconductor.org/packages/release/data/annotation/html/GO.db.html), which contains a set of annotation maps describing the entire Gene Ontology that we can probe in the same manner.
 
-To begin, install the {GO.db} package.
-
-```{r install_godb, eval=FALSE}
-BiocManager::install("GO.db")
-```
-
 Load the package.
 
 ```{r load_godb}
@@ -221,10 +221,6 @@ AnnotationDbi::select(
 ## GenomicFeatures
 
 For genome annotation purposes, one may be interested in the gene models, which are provided in the [TxDb.Hsapiens.UCSC.hg38.knownGene](https://www.bioconductor.org/packages/release/data/annotation/html/TxDb.Hsapiens.UCSC.hg38.knownGene.html) package.
-
-```{r install_txdb, eval=FALSE}
-BiocManager::install("TxDb.Hsapiens.UCSC.hg38.knownGene")
-```
 
 Load the package.
 

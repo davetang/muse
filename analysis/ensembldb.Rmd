@@ -21,14 +21,25 @@ The `ensembldb` package can be used to retrieve genomic and protein annotations 
 To begin, install the [ensembldb](https://bioconductor.org/packages/release/bioc/html/ensembldb.html) and [AnnotationHub](https://bioconductor.org/packages/release/bioc/html/AnnotationHub.html) packages.
 
 ```{r install_ensembldb, message=FALSE, warning=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-  install.packages("BiocManager")
+my_packages <- c("ensembldb", "AnnotationHub", "Gviz")
 
-deps <- c("ensembldb", "AnnotationHub", "Gviz")
-sapply(deps, function(x){
-  if (!require(x, quietly = TRUE, character.only = TRUE))
-    BiocManager::install(x)
-})
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 
 library(ensembldb)
 library(AnnotationHub)

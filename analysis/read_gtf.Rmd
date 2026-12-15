@@ -12,6 +12,34 @@ editor_options:
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c(
+  "rtracklayer", "plyranges", "Gviz", "GenomicFeatures", "txdbmaker"
+)
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
 The [Gene Transfer Format](https://genome.ucsc.edu/FAQ/FAQformat.html#format4) (GTF) is a refinement of the [General Feature Format](https://genome.ucsc.edu/FAQ/FAQformat.html#format3) (GFF). A GFF file has nine columns:
 
 | Column  | Description |
@@ -107,6 +135,8 @@ Visualise transcripts near chr17:7661779-7687538.
 ```{r gviz, warning=FALSE, message=FALSE}
 library(Gviz)
 library(GenomicFeatures)
+# makeTxDbFromGFF() has moved from {GenomicFeatures} to {txdbmaker}
+library(txdbmaker)
 my_txdb <- makeTxDbFromGFF(paste0("data/", my_gtf))
 
 my_start <- 7661779 - 5000
