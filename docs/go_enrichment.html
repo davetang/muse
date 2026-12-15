@@ -10,27 +10,36 @@
 
 
 
-<meta name="date" content="2021-01-30" />
+<meta name="date" content="2026-12-15" />
 
 <title>Gene Ontology Enrichment Analysis</title>
 
-<script src="site_libs/header-attrs-2.6/header-attrs.js"></script>
-<script src="site_libs/jquery-1.11.3/jquery.min.js"></script>
+<script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
 <script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
 <script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
 <script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
-<script src="site_libs/jqueryui-1.11.4/jquery-ui.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
 <link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
 <script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
 <script src="site_libs/navigation-1.1/tabsets.js"></script>
 <link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
 <script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
-<link href="site_libs/font-awesome-5.1.0/css/all.css" rel="stylesheet" />
-<link href="site_libs/font-awesome-5.1.0/css/v4-shims.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
 
-<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/master/img/reproducible.png">
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
 <!-- Add a small amount of space between sections. -->
 <style type="text/css">
 div.section {
@@ -50,11 +59,6 @@ div.section {
     </style>
 
 <style type="text/css">code{white-space: pre;}</style>
-<style type="text/css">
-  pre:not([class]) {
-    background-color: white;
-  }
-</style>
 <script type="text/javascript">
 if (window.hljs) {
   hljs.configure({languages: []});
@@ -67,32 +71,7 @@ if (window.hljs) {
 
 
 
-<style type="text/css">
-h1 {
-  font-size: 34px;
-}
-h1.title {
-  font-size: 38px;
-}
-h2 {
-  font-size: 30px;
-}
-h3 {
-  font-size: 24px;
-}
-h4 {
-  font-size: 18px;
-}
-h5 {
-  font-size: 16px;
-}
-h6 {
-  font-size: 12px;
-}
-.table th:not([align]) {
-  text-align: left;
-}
-</style>
+
 
 
 
@@ -103,10 +82,6 @@ h6 {
   max-width: 940px;
   margin-left: auto;
   margin-right: auto;
-}
-code {
-  color: inherit;
-  background-color: rgba(0, 0, 0, 0.04);
 }
 img {
   max-width:100%;
@@ -123,40 +98,16 @@ button.code-folding-btn:focus {
 summary {
   display: list-item;
 }
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
 </style>
 
 
 <style type="text/css">
-/* padding for bootstrap navbar */
-body {
-  padding-top: 51px;
-  padding-bottom: 40px;
-}
-/* offset scroll position for anchor links (for fixed navbar)  */
-.section h1 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h2 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h3 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h4 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h5 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
-.section h6 {
-  padding-top: 56px;
-  margin-top: -56px;
-}
 .dropdown-submenu {
   position: relative;
 }
@@ -184,7 +135,7 @@ body {
   margin-right: -10px;
 }
 .dropdown-submenu:hover>a:after {
-  border-left-color: #ffffff;
+  border-left-color: #adb5bd;
 }
 .dropdown-submenu.pull-left {
   float: none;
@@ -196,7 +147,7 @@ body {
 }
 </style>
 
-<script>
+<script type="text/javascript">
 // manage active state of menu based on current page
 $(document).ready(function () {
   // active menu anchor
@@ -206,11 +157,28 @@ $(document).ready(function () {
     href = "index.html";
   var menuAnchor = $('a[href="' + href + '"]');
 
-  // mark it active
-  menuAnchor.parent().addClass('active');
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
 
-  // if it's got a parent navbar menu mark it active as well
-  menuAnchor.closest('li.dropdown').addClass('active');
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
 });
 </script>
 
@@ -222,13 +190,12 @@ $(document).ready(function () {
   max-height: 500px;
   min-height: 44px;
   overflow-y: auto;
-  background: white;
   border: 1px solid #ddd;
   border-radius: 4px;
 }
 
-.tabset-dropdown > .nav-tabs > li.active:before {
-  content: "";
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
   font-family: 'Glyphicons Halflings';
   display: inline-block;
   padding: 10px;
@@ -236,16 +203,9 @@ $(document).ready(function () {
 }
 
 .tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
-  content: "&#xe258;";
-  border: none;
-}
-
-.tabset-dropdown > .nav-tabs.nav-tabs-open:before {
-  content: "";
+  content: "\e258";
   font-family: 'Glyphicons Halflings';
-  display: inline-block;
-  padding: 10px;
-  border-right: 1px solid #ddd;
+  border: none;
 }
 
 .tabset-dropdown > .nav-tabs > li.active {
@@ -348,7 +308,7 @@ div.tocify {
 
 
 <!-- setup 3col/9col grid for toc_float and main content  -->
-<div class="row-fluid">
+<div class="row">
 <div class="col-xs-12 col-sm-4 col-md-3">
 <div id="TOC" class="tocify">
 </div>
@@ -362,7 +322,7 @@ div.tocify {
 <div class="navbar navbar-default  navbar-fixed-top" role="navigation">
   <div class="container">
     <div class="navbar-header">
-      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
         <span class="icon-bar"></span>
         <span class="icon-bar"></span>
         <span class="icon-bar"></span>
@@ -384,7 +344,7 @@ div.tocify {
       <ul class="nav navbar-nav navbar-right">
         <li>
   <a href="https://github.com/davetang/muse">
-    <span class="fas fa-github"></span>
+    <span class="fa fa-github"></span>
      
     Source code
   </a>
@@ -394,19 +354,21 @@ div.tocify {
   </div><!--/.container -->
 </div><!--/.navbar -->
 
-<div class="fluid-row" id="header">
+<div id="header">
 
 
 
 <h1 class="title toc-ignore">Gene Ontology Enrichment Analysis</h1>
-<h4 class="date">2021-01-30</h4>
+<h4 class="date">2026-12-15</h4>
 
 </div>
 
 
 <p>
 <button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
-<span class="glyphicon glyphicon-list" aria-hidden="true"></span> workflowr <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
 </button>
 </p>
 <div id="workflowr-report" class="collapse">
@@ -415,7 +377,9 @@ div.tocify {
 <a data-toggle="tab" href="#summary">Summary</a>
 </li>
 <li>
-<a data-toggle="tab" href="#checks"> Checks <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> </a>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
 </li>
 <li>
 <a data-toggle="tab" href="#versions">Past versions</a>
@@ -424,17 +388,27 @@ div.tocify {
 <div class="tab-content">
 <div id="summary" class="tab-pane fade in active">
 <p>
-<strong>Last updated:</strong> 2021-01-30
+<strong>Last updated:</strong> 2026-12-15
 </p>
 <p>
-<strong>Checks:</strong> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7 <span class="glyphicon glyphicon-exclamation-sign text-danger" aria-hidden="true"></span> 0
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
 </p>
 <p>
-<strong>Knit directory:</strong> <code>muse/</code> <span class="glyphicon glyphicon-question-sign" aria-hidden="true" title="This is the local directory in which the code in this file was executed."> </span>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
 </p>
 <p>
-This reproducible <a href="http://rmarkdown.rstudio.com">R Markdown</a> analysis was created with <a
-  href="https://github.com/jdblischak/workflowr">workflowr</a> (version 1.6.2). The <em>Checks</em> tab describes the reproducibility checks that were applied when the results were created. The <em>Past versions</em> tab lists the development history.
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
 </p>
 <hr>
 </div>
@@ -443,107 +417,218 @@ This reproducible <a href="http://rmarkdown.rstudio.com">R Markdown</a> analysis
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
 </p>
 </div>
-<div id="strongRMarkdownfilestronguptodate" class="panel-collapse collapse">
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
 <div class="panel-body">
-<p>Great! Since the R Markdown file has been committed to the Git repository, you know the exact version of the code that produced these results.</p>
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
 </p>
 </div>
 <div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
 <div class="panel-body">
-<p>Great job! The global environment was empty. Objects defined in the global environment can affect the analysis in your R Markdown file in unknown ways. For reproduciblity it’s best to always run the code in an empty environment.</p>
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Seed:</strong> <code>set.seed(20200712)</code> </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
 </p>
 </div>
-<div id="strongSeedstrongcodesetseed20200712code" class="panel-collapse collapse">
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
 <div class="panel-body">
-<p>The command <code>set.seed(20200712)</code> was run prior to running the code in the R Markdown file. Setting a seed ensures that any results that rely on randomness, e.g. subsampling or permutations, are reproducible.</p>
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Session information:</strong> recorded </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
 </p>
 </div>
-<div id="strongSessioninformationstrongrecorded" class="panel-collapse collapse">
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
 <div class="panel-body">
-<p>Great job! Recording the operating system, R version, and package versions is critical for reproducibility.</p>
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
 </p>
 </div>
 <div id="strongCachestrongnone" class="panel-collapse collapse">
 <div class="panel-body">
-<p>Nice! There were no cached chunks for this analysis, so you can be confident that you successfully produced the results during this run.</p>
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
 </p>
 </div>
 <div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
 <div class="panel-body">
-<p>Great job! Using relative paths to the files within your workflowr project makes it easier to run your code on other machines.</p>
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
 </div>
 </div>
 </div>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree909d43772180104cb789bf3d17cce999fb27ae36targetblank909d437a"> <span class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> <strong>Repository version:</strong> <a href="https://github.com/davetang/muse/tree/909d43772180104cb789bf3d17cce999fb27ae36" target="_blank">909d437</a> </a>
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreebdb3579e902304b02e85b49d6778702572d660d1targetblankbdb3579a">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/bdb3579e902304b02e85b49d6778702572d660d1" target="_blank">bdb3579</a>
+</a>
 </p>
 </div>
-<div id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree909d43772180104cb789bf3d17cce999fb27ae36targetblank909d437a" class="panel-collapse collapse">
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreebdb3579e902304b02e85b49d6778702572d660d1targetblankbdb3579a"
+class="panel-collapse collapse">
 <div class="panel-body">
 <p>
-Great! You are using Git for version control. Tracking code development and connecting the code version to the results is critical for reproducibility.
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
 </p>
 <p>
-The results in this page were generated with repository version <a href="https://github.com/davetang/muse/tree/909d43772180104cb789bf3d17cce999fb27ae36" target="_blank">909d437</a>. See the <em>Past versions</em> tab to see a history of the changes made to the R Markdown and HTML files.
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/bdb3579e902304b02e85b49d6778702572d660d1" target="_blank">bdb3579</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
 </p>
 <p>
-Note that you need to be careful to ensure that all relevant files for the analysis have been committed to Git prior to generating the results (you can use <code>wflow_publish</code> or <code>wflow_git_commit</code>). workflowr only checks the R Markdown file, but you know if there are other scripts or data files that it depends on. Below is the status of the Git repository when the results were generated:
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
 </p>
 <pre><code>
 Ignored files:
-    Ignored:    .DS_Store
-    Ignored:    .Rhistory
     Ignored:    .Rproj.user/
-    Ignored:    analysis/.Rhistory
+    Ignored:    r_packages_4.6.2/
 
 Untracked files:
-    Untracked:  analysis/cluster_profiler.Rmd
-    Untracked:  analysis/linear_regression.Rmd
-    Untracked:  data/gencode.v36.annotation.gtf.gz
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/msigdb.v7.5.1.hs.EZID.rds
+    Untracked:  data/msigdb.v7.5.1.hs.SYM.rds
+    Untracked:  women.json
+
+Unstaged changes:
+    Modified:   analysis/add_module_score.Rmd
+    Modified:   analysis/ambient.Rmd
+    Modified:   analysis/anndatar.Rmd
+    Modified:   analysis/annotation_dbi.Rmd
+    Modified:   analysis/annotation_hub.Rmd
+    Modified:   analysis/arrow.Rmd
+    Modified:   analysis/azimuth.Rmd
+    Modified:   analysis/biomart.Rmd
+    Modified:   analysis/biomart_homologues.Rmd
+    Modified:   analysis/biomart_rattus_norvegicus.Rmd
+    Modified:   analysis/bpcells.Rmd
+    Modified:   analysis/bpcells_vs_memory.Rmd
+    Modified:   analysis/cbioportal.Rmd
+    Modified:   analysis/celegans.Rmd
+    Modified:   analysis/cell_ontology.Rmd
+    Modified:   analysis/celldex.Rmd
+    Modified:   analysis/cellxgene_census.Rmd
+    Modified:   analysis/cross_species.Rmd
+    Modified:   analysis/curl.Rmd
+    Modified:   analysis/dbi.Rmd
+    Modified:   analysis/decontx.Rmd
+    Modified:   analysis/droplet_utils.Rmd
+    Modified:   analysis/edger_pb.Rmd
+    Modified:   analysis/ensembldb.Rmd
+    Modified:   analysis/fpc.Rmd
+    Modified:   analysis/gdc.Rmd
+    Modified:   analysis/genomic_ranges.Rmd
+    Modified:   analysis/google_trends.Rmd
+    Modified:   analysis/harmony.Rmd
+    Modified:   analysis/hdf5.Rmd
+    Modified:   analysis/miloR.Rmd
+    Modified:   analysis/mouse_gastrulation_data.Rmd
+    Modified:   analysis/pbmc20k.Rmd
+    Modified:   analysis/pbmc3k.Rmd
+    Modified:   analysis/presto.Rmd
+    Modified:   analysis/pubmedr.Rmd
+    Modified:   analysis/pwm.Rmd
+    Modified:   analysis/read_gtf.Rmd
+    Modified:   analysis/scdblfinder.Rmd
+    Modified:   analysis/sce.Rmd
+    Modified:   analysis/scrnaseq_bimodal.Rmd
+    Modified:   analysis/scrnaseq_clusters.Rmd
+    Modified:   analysis/seurat.Rmd
+    Modified:   analysis/seurat_bpcells.Rmd
+    Modified:   analysis/seurat_markers.Rmd
+    Modified:   analysis/seurat_object.Rmd
+    Modified:   analysis/seurat_rerun.Rmd
+    Modified:   analysis/seurat_save.Rmd
+    Modified:   analysis/seurat_v4_vs_v5.Rmd
+    Modified:   analysis/singler.Rmd
+    Modified:   analysis/soupx.Rmd
+    Modified:   analysis/sradb.Rmd
+    Modified:   analysis/trajectory.Rmd
+    Modified:   analysis/tss_predict.Rmd
+    Modified:   analysis/turquoise_killifish.Rmd
+    Modified:   analysis/xcell2.Rmd
+    Modified:   analysis/zellkonverter.Rmd
 
 </code></pre>
 <p>
-Note that any generated files, e.g. HTML, png, CSS, etc., are not included in this status report because it is ok for generated content to have uncommitted changes.
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
 </p>
 </div>
 </div>
@@ -552,9 +637,13 @@ Note that any generated files, e.g. HTML, png, CSS, etc., are not included in t
 <hr>
 </div>
 <div id="versions" class="tab-pane fade">
-
 <p>
-These are the previous versions of the repository in which changes were made to the R Markdown (<code>analysis/go_enrichment.Rmd</code>) and HTML (<code>docs/go_enrichment.html</code>) files. If you’ve configured a remote Git repository (see <code>?wflow_git_remote</code>), click on the hyperlinks in the table below to view the files as they were in that past version.
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/go_enrichment.Rmd</code>) and
+HTML (<code>docs/go_enrichment.html</code>) files. If you’ve configured
+a remote Git repository (see <code>?wflow_git_remote</code>), click on
+the hyperlinks in the table below to view the files as they were in that
+past version.
 </p>
 <div class="table-responsive">
 <table class="table table-condensed table-hover">
@@ -578,6 +667,40 @@ Message
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/bdb3579e902304b02e85b49d6778702572d660d1/analysis/go_enrichment.Rmd" target="_blank">bdb3579</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-15
+</td>
+<td>
+Install missing packages and run pairwise_termsim() before emapplot()
+</td>
+</tr>
+<tr>
+<td>
+html
+</td>
+<td>
+<a href="https://rawcdn.githack.com/davetang/muse/f3027db1a06a38f4c65e9a6bca597be82c868955/docs/go_enrichment.html" target="_blank">f3027db</a>
+</td>
+<td>
+davetang
+</td>
+<td>
+2021-01-30
+</td>
+<td>
+Build site.
+</td>
+</tr>
 <tr>
 <td>
 Rmd
@@ -706,42 +829,65 @@ Gene Ontology Enrichment Analysis
 </div>
 <div id="getting-started" class="section level2">
 <h2>Getting started</h2>
-<p>The Gene Ontology Enrichment Analysis (GOEA) is a typical analysis carried out on transcriptome data. Online tools for performing a GOEA include <a href="https://david.ncifcrf.gov/">DAVID</a>, <a href="https://maayanlab.cloud/Enrichr/">Enrichr</a>, and <a href="http://www.pantherdb.org/">PANTHER</a> just to name a few. While web-based tools are easy to use, it becomes tedious when you have to analyse (or re-analyse) lots of datasets. Therefore, it is preferable to use a programmatic approach and in this post we will check out some Bioconductor packages that allow to perform a GOEA.</p>
-<p>First install the following packages, if necessary, and then load them.</p>
-<pre class="r"><code>if (!requireNamespace(&quot;BiocManager&quot;, quietly = TRUE))
-    install.packages(&quot;BiocManager&quot;)
+<p>The Gene Ontology Enrichment Analysis (GOEA) is a typical analysis
+carried out on transcriptome data. Online tools for performing a GOEA
+include <a href="https://david.ncifcrf.gov/">DAVID</a>, <a
+href="https://maayanlab.cloud/Enrichr/">Enrichr</a>, and <a
+href="http://www.pantherdb.org/">PANTHER</a> just to name a few. While
+web-based tools are easy to use, it becomes tedious when you have to
+analyse (or re-analyse) lots of datasets. Therefore, it is preferable to
+use a programmatic approach and in this post we will check out some
+Bioconductor packages that allow to perform a GOEA.</p>
+<p>First install the following packages, if necessary, and then load
+them.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;clusterProfiler&quot;, &quot;GOstats&quot;, &quot;GO.db&quot;, &quot;org.Hs.eg.db&quot;)
 
-my_packages &lt;- c(&quot;clusterProfiler&quot;,
-                 &quot;GOstats&quot;,
-                 &quot;GO.db&quot;,
-                 &quot;org.Hs.eg.db&quot;)
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
 
-to_install &lt;- my_packages[!my_packages %in% installed.packages()]
-
-# install missing packages, if any
-if (length(to_install) &gt; 0){
-  BiocManager::install(pkgs = to_install)
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
 }
 
 # load all packages and suppress output of sapply
 invisible(sapply(my_packages, library, character.only = TRUE))</code></pre>
-<p>Create a positive control where the gene set are composed of genes that are all associated with <code>GO:0007411</code> (axon guidance); we will use the <code>org.Hs.eg.db</code> package to achieve this based on <a href="https://www.bioconductor.org/packages/release/bioc/vignettes/AnnotationDbi/inst/doc/IntroToAnnotationPackages.pdf">the vignette</a>.</p>
-<p>Methods that can be applied to <code>AnnotationDbi</code> objects such as <code>org.Hs.eg.db</code> include: <code>columns</code>, <code>keytypes</code>, <code>keys</code>, and <code>select</code>.</p>
-<p>Use <code>columns</code> to find out what data can be retrived using <code>select</code>.</p>
+<p>Create a positive control where the gene set are composed of genes
+that are all associated with <code>GO:0007411</code> (axon guidance); we
+will use the <code>org.Hs.eg.db</code> package to achieve this based on
+<a
+href="https://www.bioconductor.org/packages/release/bioc/vignettes/AnnotationDbi/inst/doc/IntroToAnnotationPackages.pdf">the
+vignette</a>.</p>
+<p>Methods that can be applied to <code>AnnotationDbi</code> objects
+such as <code>org.Hs.eg.db</code> include: <code>columns</code>,
+<code>keytypes</code>, <code>keys</code>, and <code>select</code>.</p>
+<p>Use <code>columns</code> to find out what data can be retrived using
+<code>select</code>.</p>
 <pre class="r"><code>columns(org.Hs.eg.db)</code></pre>
 <pre><code> [1] &quot;ACCNUM&quot;       &quot;ALIAS&quot;        &quot;ENSEMBL&quot;      &quot;ENSEMBLPROT&quot;  &quot;ENSEMBLTRANS&quot;
  [6] &quot;ENTREZID&quot;     &quot;ENZYME&quot;       &quot;EVIDENCE&quot;     &quot;EVIDENCEALL&quot;  &quot;GENENAME&quot;    
-[11] &quot;GO&quot;           &quot;GOALL&quot;        &quot;IPI&quot;          &quot;MAP&quot;          &quot;OMIM&quot;        
-[16] &quot;ONTOLOGY&quot;     &quot;ONTOLOGYALL&quot;  &quot;PATH&quot;         &quot;PFAM&quot;         &quot;PMID&quot;        
-[21] &quot;PROSITE&quot;      &quot;REFSEQ&quot;       &quot;SYMBOL&quot;       &quot;UCSCKG&quot;       &quot;UNIGENE&quot;     
+[11] &quot;GENETYPE&quot;     &quot;GO&quot;           &quot;GOALL&quot;        &quot;IPI&quot;          &quot;MAP&quot;         
+[16] &quot;OMIM&quot;         &quot;ONTOLOGY&quot;     &quot;ONTOLOGYALL&quot;  &quot;PATH&quot;         &quot;PFAM&quot;        
+[21] &quot;PMID&quot;         &quot;PROSITE&quot;      &quot;REFSEQ&quot;       &quot;SYMBOL&quot;       &quot;UCSCKG&quot;      
 [26] &quot;UNIPROT&quot;     </code></pre>
-<p>Use <code>keytypes</code> to find out what fields we can use as keys to query the database.</p>
+<p>Use <code>keytypes</code> to find out what fields we can use as keys
+to query the database.</p>
 <pre class="r"><code>keytypes(org.Hs.eg.db)</code></pre>
 <pre><code> [1] &quot;ACCNUM&quot;       &quot;ALIAS&quot;        &quot;ENSEMBL&quot;      &quot;ENSEMBLPROT&quot;  &quot;ENSEMBLTRANS&quot;
  [6] &quot;ENTREZID&quot;     &quot;ENZYME&quot;       &quot;EVIDENCE&quot;     &quot;EVIDENCEALL&quot;  &quot;GENENAME&quot;    
-[11] &quot;GO&quot;           &quot;GOALL&quot;        &quot;IPI&quot;          &quot;MAP&quot;          &quot;OMIM&quot;        
-[16] &quot;ONTOLOGY&quot;     &quot;ONTOLOGYALL&quot;  &quot;PATH&quot;         &quot;PFAM&quot;         &quot;PMID&quot;        
-[21] &quot;PROSITE&quot;      &quot;REFSEQ&quot;       &quot;SYMBOL&quot;       &quot;UCSCKG&quot;       &quot;UNIGENE&quot;     
+[11] &quot;GENETYPE&quot;     &quot;GO&quot;           &quot;GOALL&quot;        &quot;IPI&quot;          &quot;MAP&quot;         
+[16] &quot;OMIM&quot;         &quot;ONTOLOGY&quot;     &quot;ONTOLOGYALL&quot;  &quot;PATH&quot;         &quot;PFAM&quot;        
+[21] &quot;PMID&quot;         &quot;PROSITE&quot;      &quot;REFSEQ&quot;       &quot;SYMBOL&quot;       &quot;UCSCKG&quot;      
 [26] &quot;UNIPROT&quot;     </code></pre>
 <p>Select all genes with <code>GO:0007411</code>.</p>
 <pre class="r"><code>go_to_entrez &lt;- select(org.Hs.eg.db,
@@ -751,8 +897,9 @@ invisible(sapply(my_packages, library, character.only = TRUE))</code></pre>
 <pre><code>&#39;select()&#39; returned 1:many mapping between keys and columns</code></pre>
 <pre class="r"><code>axon_gene &lt;- unique(go_to_entrez$ENTREZID)
 length(axon_gene)</code></pre>
-<pre><code>[1] 205</code></pre>
-<p>Note that we can also use <code>select</code> on <code>GO.db</code> to fetch more information on <code>GO:0007411</code>.</p>
+<pre><code>[1] 149</code></pre>
+<p>Note that we can also use <code>select</code> on <code>GO.db</code>
+to fetch more information on <code>GO:0007411</code>.</p>
 <pre class="r"><code>select(GO.db,
        keys = &quot;GO:0007411&quot;,
        columns = columns(GO.db),
@@ -764,14 +911,20 @@ length(axon_gene)</code></pre>
 1 The chemotaxis process that directs the migration of an axon growth cone to a specific target site in response to a combination of attractive and repulsive cues.
   ONTOLOGY          TERM
 1       BP axon guidance</code></pre>
-<p>To perform the GOEA we need to create a gene background called the <code>universe</code> and we will use all genes with a GO term. Normally the <code>universe</code> should be the list of genes that were actually assayed in your transcriptome analysis.</p>
+<p>To perform the GOEA we need to create a gene background called the
+<code>universe</code> and we will use all genes with a GO term. Normally
+the <code>universe</code> should be the list of genes that were actually
+assayed in your transcriptome analysis.</p>
 <pre class="r"><code>all_go_terms &lt;- keys(org.Hs.eg.db, keytype = &quot;GO&quot;)
 all_go &lt;- select(org.Hs.eg.db, keys = all_go_terms, columns = c(&quot;ENTREZID&quot;, &quot;GO&quot;), keytype = &quot;GO&quot;)</code></pre>
 <pre><code>&#39;select()&#39; returned 1:many mapping between keys and columns</code></pre>
 <pre class="r"><code>universe &lt;- unique(all_go$ENTREZID)
 length(universe)</code></pre>
-<pre><code>[1] 20488</code></pre>
-<p>The function <code>hyperGTest</code> will perform the GOEA based on a set of parameters; in this example, we are testing for the over-representation of biological process (BP) terms and using a p-value cutoff of 0.001 or less.</p>
+<pre><code>[1] 20362</code></pre>
+<p>The function <code>hyperGTest</code> will perform the GOEA based on a
+set of parameters; in this example, we are testing for the
+over-representation of biological process (BP) terms and using a p-value
+cutoff of 0.001 or less.</p>
 <pre class="r"><code>params &lt;- new(&#39;GOHyperGParams&#39;,
               geneIds = axon_gene,
               universeGeneIds = universe,
@@ -785,41 +938,55 @@ length(universe)</code></pre>
 my_test &lt;- hyperGTest(params)
 my_test</code></pre>
 <pre><code>Gene to GO BP  test for over-representation 
-4723 GO BP ids tested (1069 have p &lt; 0.001)
-Selected gene set size: 205 
-    Gene universe size: 18670 
+3171 GO BP ids tested (576 have p &lt; 0.001)
+Selected gene set size: 149 
+    Gene universe size: 18196 
     Annotation package: org.Hs.eg </code></pre>
-<p>Use <code>summary</code> to get a summary of the results. The summary contains the <code>GOID</code>, <code>Pvalue</code>, <code>OddsRatio</code>, <code>ExpCount</code>, <code>Count</code>, and <code>Size</code>.</p>
+<p>Use <code>summary</code> to get a summary of the results. The summary
+contains the <code>GOID</code>, <code>Pvalue</code>,
+<code>OddsRatio</code>, <code>ExpCount</code>, <code>Count</code>, and
+<code>Size</code>.</p>
 <ul>
 <li><code>ExpCount</code> is the expected count</li>
-<li><code>Count</code> is how many instances of that term were actually observed in your gene list</li>
-<li><code>Size</code> is the number that could have been found in your gene list if every instance had turned up</li>
+<li><code>Count</code> is how many instances of that term were actually
+observed in your gene list</li>
+<li><code>Size</code> is the number that could have been found in your
+gene list if every instance had turned up</li>
 </ul>
 <pre class="r"><code>head(summary(my_test))</code></pre>
-<pre><code>      GOBPID       Pvalue OddsRatio ExpCount Count Size
-1 GO:0007409  0.00000e+00       Inf 5.138725   205  468
-2 GO:0007411  0.00000e+00       Inf 3.030530   205  276
-3 GO:0048667  0.00000e+00       Inf 6.401446   205  583
-4 GO:0061564  0.00000e+00       Inf 5.643814   205  514
-5 GO:0097485  0.00000e+00       Inf 3.041510   205  277
-6 GO:0006935 6.87054e-316       Inf 7.071237   205  644
+<pre><code>      GOBPID        Pvalue OddsRatio ExpCount Count Size
+1 GO:0007411  0.000000e+00       Inf 1.506705   149  184
+2 GO:0097485  0.000000e+00       Inf 1.514893   149  185
+3 GO:0007409 1.202821e-270       Inf 2.923335   149  357
+4 GO:0061564 1.557415e-258       Inf 3.390086   149  414
+5 GO:0048667 4.922896e-250       Inf 3.774951   149  461
+6 GO:0048812 3.681855e-239       Inf 4.348153   149  531
                                                    Term
-1                                          axonogenesis
-2                                         axon guidance
-3 cell morphogenesis involved in neuron differentiation
+1                                         axon guidance
+2                            neuron projection guidance
+3                                          axonogenesis
 4                                      axon development
-5                            neuron projection guidance
-6                                            chemotaxis</code></pre>
-<p>GO terms associated to axons are enriched as expected. Note that the <code>Count</code> and <code>Size</code> for <a href="GO:0007411" class="uri">GO:0007411</a> is not identical even though we had selected all genes associated with <a href="GO:0007411" class="uri">GO:0007411</a>. If we manually select Entrez gene IDs using <code>org.Hs.egGO</code>, we still get the same list of genes.</p>
+5 cell morphogenesis involved in neuron differentiation
+6                       neuron projection morphogenesis</code></pre>
+<p>GO terms associated to axons are enriched as expected. Note that the
+<code>Count</code> and <code>Size</code> for <a href="GO:0007411"
+class="uri">GO:0007411</a> is not identical even though we had selected
+all genes associated with <a href="GO:0007411"
+class="uri">GO:0007411</a>. If we manually select Entrez gene IDs using
+<code>org.Hs.egGO</code>, we still get the same list of genes.</p>
 <pre class="r"><code>my_df &lt;- as.data.frame(org.Hs.egGO)
 my_idx &lt;- my_df$go_id == &quot;GO:0007411&quot;
 length(unique(my_df[my_idx, &quot;gene_id&quot;])) == length(axon_gene)</code></pre>
 <pre><code>[1] TRUE</code></pre>
-<p>This is probably because genes containing GO terms that are descendants of <a href="GO:0007411" class="uri">GO:0007411</a> are also included.</p>
+<p>This is probably because genes containing GO terms that are
+descendants of <a href="GO:0007411" class="uri">GO:0007411</a> are also
+included.</p>
 </div>
 <div id="relations-in-the-gene-ontology" class="section level2">
 <h2>Relations in the Gene Ontology</h2>
-<p>Gene ontologies (GO) are structured as a directed acyclic graph with GO terms as nodes and their relationships as edges. The most commonly used relationships in GO are:</p>
+<p>Gene ontologies (GO) are structured as a directed acyclic graph with
+GO terms as nodes and their relationships as edges. The most commonly
+used relationships in GO are:</p>
 <ul>
 <li>is a</li>
 <li>part of</li>
@@ -828,31 +995,36 @@ length(unique(my_df[my_idx, &quot;gene_id&quot;])) == length(axon_gene)</code></
 <li>negatively regulates</li>
 <li>positively regulates</li>
 </ul>
-<p>Below is <a href="http://geneontology.org/docs/ontology-relations/">an example</a> of the <code>is a</code> and <code>part of</code> relationships.</p>
+<p>Below is <a
+href="http://geneontology.org/docs/ontology-relations/">an example</a>
+of the <code>is a</code> and <code>part of</code> relationships.</p>
 <p><img src="assets/diag-graph-example.gif" /></p>
-<p>We can use the <code>GOBPCHILDREN</code> <a href="https://rdrr.io/bioc/AnnotationDbi/man/Bimap.html">annotation map or Bimap</a> from the <a href="https://www.bioconductor.org/packages/release/data/annotation/manuals/GO.db/man/GO.db.pdf">GO.db package</a> to retrieve all descendants of <a href="GO:0007411" class="uri">GO:0007411</a>.</p>
+<p>We can use the <code>GOBPCHILDREN</code> <a
+href="https://rdrr.io/bioc/AnnotationDbi/man/Bimap.html">annotation map
+or Bimap</a> from the <a
+href="https://www.bioconductor.org/packages/release/data/annotation/manuals/GO.db/man/GO.db.pdf">GO.db
+package</a> to retrieve all descendants of <a href="GO:0007411"
+class="uri">GO:0007411</a>.</p>
 <pre class="r"><code>bp_children &lt;- as.list(GOBPCHILDREN)
 bp_children[[&quot;GO:0007411&quot;]]</code></pre>
-<pre><code>                 isa              part of                  isa 
+<pre><code>                is_a              part of                 is_a 
         &quot;GO:0008045&quot;         &quot;GO:0016198&quot;         &quot;GO:0021966&quot; 
-                 isa                  isa                  isa 
+                is_a                 is_a                 is_a 
         &quot;GO:0021967&quot;         &quot;GO:0021968&quot;         &quot;GO:0021969&quot; 
-                 isa                  isa                  isa 
+                is_a                 is_a                 is_a 
         &quot;GO:0021970&quot;         &quot;GO:0021971&quot;         &quot;GO:0021972&quot; 
-                 isa                  isa                  isa 
+                is_a                 is_a                 is_a 
         &quot;GO:0031290&quot;         &quot;GO:0033563&quot;         &quot;GO:0033564&quot; 
-                 isa                  isa              part of 
+                is_a                 is_a              part of 
         &quot;GO:0036514&quot;         &quot;GO:0036515&quot;         &quot;GO:0048846&quot; 
-             part of              part of                  isa 
+             part of              part of                 is_a 
         &quot;GO:0061642&quot;         &quot;GO:0061643&quot;         &quot;GO:0071678&quot; 
-                 isa                  isa                  isa 
+                is_a                 is_a                 is_a 
         &quot;GO:0071679&quot;         &quot;GO:0072499&quot;         &quot;GO:0097374&quot; 
-                 isa                  isa              part of 
+                is_a                 is_a              part of 
         &quot;GO:0097376&quot;         &quot;GO:0097492&quot;         &quot;GO:1902287&quot; 
-             part of            regulates negatively regulates 
-        &quot;GO:1902378&quot;         &quot;GO:1902667&quot;         &quot;GO:1902668&quot; 
-positively regulates              part of              part of 
-        &quot;GO:1902669&quot;         &quot;GO:1904938&quot;         &quot;GO:2001266&quot; </code></pre>
+           regulates negatively regulates positively regulates 
+        &quot;GO:1902667&quot;         &quot;GO:1902668&quot;         &quot;GO:1902669&quot; </code></pre>
 <p>We can include these GO terms in our <code>select</code> query.</p>
 <pre class="r"><code>my_keys &lt;- c(&quot;GO:0007411&quot;, bp_children[[&quot;GO:0007411&quot;]])
 
@@ -862,8 +1034,12 @@ go_to_entrez_children &lt;- select(org.Hs.eg.db,
                                 keytype = &quot;GO&quot;)</code></pre>
 <pre><code>&#39;select()&#39; returned 1:many mapping between keys and columns</code></pre>
 <pre class="r"><code>length(unique(go_to_entrez_children$ENTREZID))</code></pre>
-<pre><code>[1] 261</code></pre>
-<p>We are still missing some genes that are associated with <a href="GO:0007411" class="uri">GO:0007411</a>, which is probably due to the exclusion of descendants in the descendants of <a href="GO:0007411" class="uri">GO:0007411</a>. We need to recursively search all terms that are descendants of <a href="GO:0007411" class="uri">GO:0007411</a>.</p>
+<pre><code>[1] 179</code></pre>
+<p>We are still missing some genes that are associated with <a
+href="GO:0007411" class="uri">GO:0007411</a>, which is probably due to
+the exclusion of descendants in the descendants of <a href="GO:0007411"
+class="uri">GO:0007411</a>. We need to recursively search all terms that
+are descendants of <a href="GO:0007411" class="uri">GO:0007411</a>.</p>
 <pre class="r"><code>params &lt;- new(&#39;GOHyperGParams&#39;,
               geneIds = unique(go_to_entrez_children$ENTREZID),
               universeGeneIds = universe,
@@ -876,24 +1052,26 @@ go_to_entrez_children &lt;- select(org.Hs.eg.db,
 <pre><code>Warning in makeValidParams(.Object): removing geneIds not in universeGeneIds</code></pre>
 <pre class="r"><code>my_test2 &lt;- hyperGTest(params)
 head(summary(my_test2))</code></pre>
-<pre><code>      GOBPID Pvalue OddsRatio  ExpCount Count Size
-1 GO:0000902      0       Inf 14.399572   260 1034
-2 GO:0000904      0       Inf 10.361007   260  744
-3 GO:0006935      0       Inf  8.968399   260  644
-4 GO:0007409      0       Inf  6.517408   260  468
-5 GO:0007411      0       Inf  3.843599   260  276
-6 GO:0031175      0       Inf 13.619711   260  978
-                                            Term
-1                             cell morphogenesis
-2 cell morphogenesis involved in differentiation
-3                                     chemotaxis
-4                                   axonogenesis
-5                                  axon guidance
-6                  neuron projection development</code></pre>
+<pre><code>      GOBPID        Pvalue OddsRatio ExpCount Count Size
+1 GO:0007409  0.000000e+00       Inf 3.492306   178  357
+2 GO:0007411  0.000000e+00       Inf 1.799956   178  184
+3 GO:0097485  0.000000e+00       Inf 1.809738   178  185
+4 GO:0061564 2.238558e-312       Inf 4.049901   178  414
+5 GO:0048667 1.031703e-301       Inf 4.509672   178  461
+6 GO:0048812 3.519061e-288       Inf 5.194438   178  531
+                                                   Term
+1                                          axonogenesis
+2                                         axon guidance
+3                            neuron projection guidance
+4                                      axon development
+5 cell morphogenesis involved in neuron differentiation
+6                       neuron projection morphogenesis</code></pre>
 </div>
 <div id="clusterprofiler" class="section level2">
 <h2>clusterProfiler</h2>
-<p>The <code>enrichGO</code> function in the <code>clusterProfiler</code> package can also perform a GOEA with FDR control.</p>
+<p>The <code>enrichGO</code> function in the
+<code>clusterProfiler</code> package can also perform a GOEA with FDR
+control.</p>
 <pre class="r"><code>my_test3 &lt;- enrichGO(axon_gene,
                      org.Hs.eg.db,
                      keyType = &quot;ENTREZID&quot;,
@@ -907,39 +1085,50 @@ head(summary(my_test2))</code></pre>
                      readable = FALSE)
 
 head(data.frame(my_test3))</code></pre>
-<pre><code>                   ID                                 Description GeneRatio
-GO:0007409 GO:0007409                                axonogenesis   205/205
-GO:0007411 GO:0007411                               axon guidance   205/205
-GO:0097485 GO:0097485                  neuron projection guidance   205/205
-GO:0050770 GO:0050770                  regulation of axonogenesis    41/205
-GO:0008038 GO:0008038                          neuron recognition    27/205
-GO:0010975 GO:0010975 regulation of neuron projection development    56/205
-             BgRatio       pvalue     p.adjust       qvalue
-GO:0007409 468/18670 0.000000e+00 0.000000e+00 0.000000e+00
-GO:0007411 276/18670 0.000000e+00 0.000000e+00 0.000000e+00
-GO:0097485 277/18670 0.000000e+00 0.000000e+00 0.000000e+00
-GO:0050770 183/18670 2.592496e-42 2.143346e-39 1.300341e-39
-GO:0008038  48/18670 3.898825e-41 2.578683e-38 1.564455e-38
-GO:0010975 499/18670 1.042084e-40 5.743620e-38 3.484583e-38
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    geneID
-GO:0007409 323/474/627/655/682/1002/1400/1436/1600/1630/1796/1808/1826/1855/1942/1943/1944/1945/1946/1947/1948/1949/1969/2041/2042/2043/2044/2045/2046/2047/2048/2049/2050/2051/2115/2131/2297/2534/2549/2625/2637/2668/2674/2675/2676/2736/2737/2817/2885/2886/2887/2909/3730/3798/3800/3897/3908/3913/4009/4089/4147/4628/4684/4756/4902/4914/4917/4983/5015/5080/5290/5291/5293/5295/5335/5458/5578/5588/5594/5595/5598/5623/5649/5747/5781/5786/5800/5818/5909/5979/6091/6092/6259/6324/6387/6405/6464/6469/6477/6585/6586/6654/6708/6709/6710/6711/6712/6714/6900/7080/7143/7204/7408/7430/7436/7473/7474/7852/7869/8013/8399/8609/8633/8660/8828/8829/8851/9046/9048/9211/9252/9260/9353/9355/9369/9378/9499/9637/9638/9846/10048/10371/10381/10500/10505/10512/10678/10752/10818/11023/11127/11313/23022/23032/23114/23191/23767/23768/26999/27020/27255/30011/51332/51466/53358/54538/55715/55740/55816/56896/57408/57453/57549/57556/57731/59277/59352/64096/64221/64855/84665/85358/89780/90249/91624/91653/128434/133418/137970/151449/152330/170302/219699/220164/223117/283297/284217/284656/285220/374946/375790/389549/644168/654429/729920
-GO:0007411 323/474/627/655/682/1002/1400/1436/1600/1630/1796/1808/1826/1855/1942/1943/1944/1945/1946/1947/1948/1949/1969/2041/2042/2043/2044/2045/2046/2047/2048/2049/2050/2051/2115/2131/2297/2534/2549/2625/2637/2668/2674/2675/2676/2736/2737/2817/2885/2886/2887/2909/3730/3798/3800/3897/3908/3913/4009/4089/4147/4628/4684/4756/4902/4914/4917/4983/5015/5080/5290/5291/5293/5295/5335/5458/5578/5588/5594/5595/5598/5623/5649/5747/5781/5786/5800/5818/5909/5979/6091/6092/6259/6324/6387/6405/6464/6469/6477/6585/6586/6654/6708/6709/6710/6711/6712/6714/6900/7080/7143/7204/7408/7430/7436/7473/7474/7852/7869/8013/8399/8609/8633/8660/8828/8829/8851/9046/9048/9211/9252/9260/9353/9355/9369/9378/9499/9637/9638/9846/10048/10371/10381/10500/10505/10512/10678/10752/10818/11023/11127/11313/23022/23032/23114/23191/23767/23768/26999/27020/27255/30011/51332/51466/53358/54538/55715/55740/55816/56896/57408/57453/57549/57556/57731/59277/59352/64096/64221/64855/84665/85358/89780/90249/91624/91653/128434/133418/137970/151449/152330/170302/219699/220164/223117/283297/284217/284656/285220/374946/375790/389549/644168/654429/729920
-GO:0097485 323/474/627/655/682/1002/1400/1436/1600/1630/1796/1808/1826/1855/1942/1943/1944/1945/1946/1947/1948/1949/1969/2041/2042/2043/2044/2045/2046/2047/2048/2049/2050/2051/2115/2131/2297/2534/2549/2625/2637/2668/2674/2675/2676/2736/2737/2817/2885/2886/2887/2909/3730/3798/3800/3897/3908/3913/4009/4089/4147/4628/4684/4756/4902/4914/4917/4983/5015/5080/5290/5291/5293/5295/5335/5458/5578/5588/5594/5595/5598/5623/5649/5747/5781/5786/5800/5818/5909/5979/6091/6092/6259/6324/6387/6405/6464/6469/6477/6585/6586/6654/6708/6709/6710/6711/6712/6714/6900/7080/7143/7204/7408/7430/7436/7473/7474/7852/7869/8013/8399/8609/8633/8660/8828/8829/8851/9046/9048/9211/9252/9260/9353/9355/9369/9378/9499/9637/9638/9846/10048/10371/10381/10500/10505/10512/10678/10752/10818/11023/11127/11313/23022/23032/23114/23191/23767/23768/26999/27020/27255/30011/51332/51466/53358/54538/55715/55740/55816/56896/57408/57453/57549/57556/57731/59277/59352/64096/64221/64855/84665/85358/89780/90249/91624/91653/128434/133418/137970/151449/152330/170302/219699/220164/223117/283297/284217/284656/285220/374946/375790/389549/644168/654429/729920
-GO:0050770                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          627/1002/1600/1630/1808/1826/1942/1946/1949/2043/2045/2048/2049/2909/3897/5458/5747/5800/5979/6091/6092/6259/6387/6405/6900/7143/7473/7474/7869/8829/8851/9353/10371/10500/10505/10512/23191/57556/89780/223117/374946
-GO:0008038                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           682/1826/1949/2042/2043/2048/2049/2909/6091/6092/6900/7852/8829/8851/10371/23022/27020/27255/54538/57453/57549/64221/84665/91624/128434/133418/152330
-GO:0010975                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              627/655/1002/1400/1600/1630/1808/1826/1855/1942/1946/1948/1949/2042/2043/2045/2048/2049/2534/2625/2909/3897/4914/5458/5649/5747/5800/5979/6091/6092/6259/6324/6387/6405/6900/7143/7436/7473/7474/7852/7869/8829/8851/9353/9638/10371/10500/10505/10512/23191/27020/57556/85358/89780/223117/374946
-           Count
-GO:0007409   205
-GO:0007411   205
-GO:0097485   205
-GO:0050770    41
-GO:0008038    27
-GO:0010975    56</code></pre>
-<p>The output now includes adjusted p-values and the geneIDs that are associated with a given GO ID. Note that the full list of genes for <a href="GO:0007411" class="uri">GO:0007411</a> is 276 again.</p>
-<p>In addition to performing the GOEA, <code>clusterProfiler</code> also has some nice plotting functions.</p>
-<p>Bar plot showing each enriched GO term coloured by the adjusted p-value.</p>
+<pre><code>                   ID                                           Description
+GO:0007411 GO:0007411                                         axon guidance
+GO:0097485 GO:0097485                            neuron projection guidance
+GO:0007409 GO:0007409                                          axonogenesis
+GO:0061564 GO:0061564                                      axon development
+GO:0048667 GO:0048667 cell morphogenesis involved in neuron differentiation
+GO:0050919 GO:0050919                                   negative chemotaxis
+           GeneRatio   BgRatio RichFactor FoldEnrichment oddsRatio    zScore
+GO:0007411   149/149 184/18196  0.8097826       98.89130       Inf 121.26591
+GO:0097485   149/149 185/18196  0.8054054       98.35676       Inf 120.93436
+GO:0007409   149/149 357/18196  0.4173669       50.96919       Inf  86.63987
+GO:0061564   149/149 414/18196  0.3599034       43.95169       Inf  80.32612
+GO:0048667   149/149 461/18196  0.3232104       39.47072       Inf  76.02069
+GO:0050919    35/149  45/18196  0.7777778       94.98285  553.7675  57.35499
+                  pvalue      p.adjust        qvalue
+GO:0007411  0.000000e+00  0.000000e+00  0.000000e+00
+GO:0097485  0.000000e+00  0.000000e+00  0.000000e+00
+GO:0007409 1.202821e-270 9.233655e-268 6.157599e-268
+GO:0061564 1.557415e-258 8.966818e-256 5.979654e-256
+GO:0048667 4.922896e-250 2.267486e-247 1.512106e-247
+GO:0050919  3.695199e-66  1.418341e-63  9.458413e-64
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                geneID
+GO:0007411 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+GO:0097485 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+GO:0007409 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+GO:0061564 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+GO:0048667 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+GO:0050919                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         1946/2045/6091/6092/6259/6405/6585/6586/7474/7869/8482/8633/9037/9353/9723/10371/10500/10501/10505/10507/10509/10512/23767/54437/54910/55558/56920/57556/57715/59352/64218/64221/80031/91584/223117
+           Count SetSize DESize UniverseSize
+GO:0007411   149     184    149        18196
+GO:0097485   149     185    149        18196
+GO:0007409   149     357    149        18196
+GO:0061564   149     414    149        18196
+GO:0048667   149     461    149        18196
+GO:0050919    35      45    149        18196</code></pre>
+<p>The output now includes adjusted p-values and the geneIDs that are
+associated with a given GO ID. Note that the full list of genes for <a
+href="GO:0007411" class="uri">GO:0007411</a> is 276 again.</p>
+<p>In addition to performing the GOEA, <code>clusterProfiler</code> also
+has some nice plotting functions.</p>
+<p>Bar plot showing each enriched GO term coloured by the adjusted
+p-value.</p>
 <pre class="r"><code>barplot(my_test3, showCategory=10)</code></pre>
-<p><img src="figure/go_enrichment.Rmd/barplot-1.png" width="672" style="display: block; margin: auto;" /></p>
+<p><img src="figure/go_enrichment.Rmd/barplot-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 <p>
 <button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-barplot-1">
 Past versions of barplot-1.png
@@ -977,9 +1166,12 @@ davetang
 </table>
 </div>
 </div>
-<p>Dot plot showing each enriched GO term with associated statistics.</p>
+<p>Dot plot showing each enriched GO term with associated
+statistics.</p>
 <pre class="r"><code>dotplot(my_test3, showCategory=10)</code></pre>
-<p><img src="figure/go_enrichment.Rmd/dotplot-1.png" width="672" style="display: block; margin: auto;" /></p>
+<pre><code>Warning in (function (..., palette = NULL, aesthetics = &quot;fill&quot;, guide =
+&quot;colourbar&quot;, : log-10 transformation introduced infinite values.</code></pre>
+<p><img src="figure/go_enrichment.Rmd/dotplot-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 <p>
 <button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-dotplot-1">
 Past versions of dotplot-1.png
@@ -1017,9 +1209,10 @@ davetang
 </table>
 </div>
 </div>
-<p>Heat plot showing the enriched GO terms on the y-axis and the genes on the x-axis. Genes with the associated GO term are highlighted.</p>
+<p>Heat plot showing the enriched GO terms on the y-axis and the genes
+on the x-axis. Genes with the associated GO term are highlighted.</p>
 <pre class="r"><code>heatplot(my_test3, showCategory=10)</code></pre>
-<p><img src="figure/go_enrichment.Rmd/heatplot-1.png" width="672" style="display: block; margin: auto;" /></p>
+<p><img src="figure/go_enrichment.Rmd/heatplot-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 <p>
 <button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-heatplot-1">
 Past versions of heatplot-1.png
@@ -1057,9 +1250,15 @@ davetang
 </table>
 </div>
 </div>
-<p>Enrichment map organises enriched terms into a network with edges connecting overlapping gene sets.</p>
-<pre class="r"><code>emapplot(my_test3, showCategory = 10)</code></pre>
-<p><img src="figure/go_enrichment.Rmd/emapplot-1.png" width="672" style="display: block; margin: auto;" /></p>
+<p>Enrichment map organises enriched terms into a network with edges
+connecting overlapping gene sets. The overlap between terms is
+calculated by <code>pairwise_termsim()</code> from {enrichplot}, which
+is required before using <code>emapplot()</code>.</p>
+<pre class="r"><code>my_test3 &lt;- enrichplot::pairwise_termsim(my_test3)
+emapplot(my_test3, showCategory = 10)</code></pre>
+<pre><code>Warning in (function (..., palette = NULL, aesthetics = &quot;colour&quot;, guide =
+&quot;colourbar&quot;, : log-10 transformation introduced infinite values.</code></pre>
+<p><img src="figure/go_enrichment.Rmd/emapplot-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
 <p>
 <button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-emapplot-1">
 Past versions of emapplot-1.png
@@ -1097,11 +1296,10 @@ davetang
 </table>
 </div>
 </div>
-<p><code>goplot</code> shows the gene ontology graph with the enriched GO terms highlighted.</p>
+<p><code>goplot</code> shows the gene ontology graph with the enriched
+GO terms highlighted.</p>
 <pre class="r"><code>goplot(my_test3)</code></pre>
-<pre><code>Warning: ggrepel: 1 unlabeled data points (too many overlaps). Consider
-increasing max.overlaps</code></pre>
-<p><img src="figure/go_enrichment.Rmd/goplot-1.png" width="1152" style="display: block; margin: auto;" /></p>
+<p><img src="figure/go_enrichment.Rmd/goplot-1.png" alt="" width="1152" style="display: block; margin: auto;" /></p>
 <p>
 <button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-goplot-1">
 Past versions of goplot-1.png
@@ -1126,6 +1324,17 @@ Date
 <tbody>
 <tr>
 <td>
+<a href="https://github.com/davetang/muse/blob/f3027db1a06a38f4c65e9a6bca597be82c868955/docs/figure/go_enrichment.Rmd/goplot-1.png" target="_blank">f3027db</a>
+</td>
+<td>
+davetang
+</td>
+<td>
+2021-01-30
+</td>
+</tr>
+<tr>
+<td>
 <a href="https://github.com/davetang/muse/blob/22ec29060370022735132381a6095c2fe838bccf/docs/figure/go_enrichment.Rmd/goplot-1.png" target="_blank">22ec290</a>
 </td>
 <td>
@@ -1139,7 +1348,9 @@ davetang
 </table>
 </div>
 </div>
-<p>Another nice feature of <code>clusterProfiler</code> is that you can plot multiple gene lists together. We can create another gene list using genes associated with <code>GO:0010975</code> to demonstrate.</p>
+<p>Another nice feature of <code>clusterProfiler</code> is that you can
+plot multiple gene lists together. We can create another gene list using
+genes associated with <code>GO:0010975</code> to demonstrate.</p>
 <pre class="r"><code>go_to_entrez &lt;- select(org.Hs.eg.db,
                        keys = &quot;GO:0010975&quot;,
                        columns = &quot;ENTREZID&quot;,
@@ -1164,47 +1375,113 @@ gene_list_go &lt;- compareCluster(geneCluster = my_gene_list,
                                readable = FALSE)
 
 head(as.data.frame(gene_list_go))</code></pre>
-<pre><code>  Cluster         ID                                 Description GeneRatio
-1    axon GO:0007409                                axonogenesis   205/205
-2    axon GO:0007411                               axon guidance   205/205
-3    axon GO:0097485                  neuron projection guidance   205/205
-4    axon GO:0050770                  regulation of axonogenesis    41/205
-5    axon GO:0008038                          neuron recognition    27/205
-6    axon GO:0010975 regulation of neuron projection development    56/205
-    BgRatio       pvalue     p.adjust       qvalue
-1 468/18670 0.000000e+00 0.000000e+00 0.000000e+00
-2 276/18670 0.000000e+00 0.000000e+00 0.000000e+00
-3 277/18670 0.000000e+00 0.000000e+00 0.000000e+00
-4 183/18670 2.592496e-42 2.143346e-39 1.300341e-39
-5  48/18670 3.898825e-41 2.578683e-38 1.564455e-38
-6 499/18670 1.042084e-40 5.743620e-38 3.484583e-38
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           geneID
-1 323/474/627/655/682/1002/1400/1436/1600/1630/1796/1808/1826/1855/1942/1943/1944/1945/1946/1947/1948/1949/1969/2041/2042/2043/2044/2045/2046/2047/2048/2049/2050/2051/2115/2131/2297/2534/2549/2625/2637/2668/2674/2675/2676/2736/2737/2817/2885/2886/2887/2909/3730/3798/3800/3897/3908/3913/4009/4089/4147/4628/4684/4756/4902/4914/4917/4983/5015/5080/5290/5291/5293/5295/5335/5458/5578/5588/5594/5595/5598/5623/5649/5747/5781/5786/5800/5818/5909/5979/6091/6092/6259/6324/6387/6405/6464/6469/6477/6585/6586/6654/6708/6709/6710/6711/6712/6714/6900/7080/7143/7204/7408/7430/7436/7473/7474/7852/7869/8013/8399/8609/8633/8660/8828/8829/8851/9046/9048/9211/9252/9260/9353/9355/9369/9378/9499/9637/9638/9846/10048/10371/10381/10500/10505/10512/10678/10752/10818/11023/11127/11313/23022/23032/23114/23191/23767/23768/26999/27020/27255/30011/51332/51466/53358/54538/55715/55740/55816/56896/57408/57453/57549/57556/57731/59277/59352/64096/64221/64855/84665/85358/89780/90249/91624/91653/128434/133418/137970/151449/152330/170302/219699/220164/223117/283297/284217/284656/285220/374946/375790/389549/644168/654429/729920
-2 323/474/627/655/682/1002/1400/1436/1600/1630/1796/1808/1826/1855/1942/1943/1944/1945/1946/1947/1948/1949/1969/2041/2042/2043/2044/2045/2046/2047/2048/2049/2050/2051/2115/2131/2297/2534/2549/2625/2637/2668/2674/2675/2676/2736/2737/2817/2885/2886/2887/2909/3730/3798/3800/3897/3908/3913/4009/4089/4147/4628/4684/4756/4902/4914/4917/4983/5015/5080/5290/5291/5293/5295/5335/5458/5578/5588/5594/5595/5598/5623/5649/5747/5781/5786/5800/5818/5909/5979/6091/6092/6259/6324/6387/6405/6464/6469/6477/6585/6586/6654/6708/6709/6710/6711/6712/6714/6900/7080/7143/7204/7408/7430/7436/7473/7474/7852/7869/8013/8399/8609/8633/8660/8828/8829/8851/9046/9048/9211/9252/9260/9353/9355/9369/9378/9499/9637/9638/9846/10048/10371/10381/10500/10505/10512/10678/10752/10818/11023/11127/11313/23022/23032/23114/23191/23767/23768/26999/27020/27255/30011/51332/51466/53358/54538/55715/55740/55816/56896/57408/57453/57549/57556/57731/59277/59352/64096/64221/64855/84665/85358/89780/90249/91624/91653/128434/133418/137970/151449/152330/170302/219699/220164/223117/283297/284217/284656/285220/374946/375790/389549/644168/654429/729920
-3 323/474/627/655/682/1002/1400/1436/1600/1630/1796/1808/1826/1855/1942/1943/1944/1945/1946/1947/1948/1949/1969/2041/2042/2043/2044/2045/2046/2047/2048/2049/2050/2051/2115/2131/2297/2534/2549/2625/2637/2668/2674/2675/2676/2736/2737/2817/2885/2886/2887/2909/3730/3798/3800/3897/3908/3913/4009/4089/4147/4628/4684/4756/4902/4914/4917/4983/5015/5080/5290/5291/5293/5295/5335/5458/5578/5588/5594/5595/5598/5623/5649/5747/5781/5786/5800/5818/5909/5979/6091/6092/6259/6324/6387/6405/6464/6469/6477/6585/6586/6654/6708/6709/6710/6711/6712/6714/6900/7080/7143/7204/7408/7430/7436/7473/7474/7852/7869/8013/8399/8609/8633/8660/8828/8829/8851/9046/9048/9211/9252/9260/9353/9355/9369/9378/9499/9637/9638/9846/10048/10371/10381/10500/10505/10512/10678/10752/10818/11023/11127/11313/23022/23032/23114/23191/23767/23768/26999/27020/27255/30011/51332/51466/53358/54538/55715/55740/55816/56896/57408/57453/57549/57556/57731/59277/59352/64096/64221/64855/84665/85358/89780/90249/91624/91653/128434/133418/137970/151449/152330/170302/219699/220164/223117/283297/284217/284656/285220/374946/375790/389549/644168/654429/729920
-4                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          627/1002/1600/1630/1808/1826/1942/1946/1949/2043/2045/2048/2049/2909/3897/5458/5747/5800/5979/6091/6092/6259/6387/6405/6900/7143/7473/7474/7869/8829/8851/9353/10371/10500/10505/10512/23191/57556/89780/223117/374946
-5                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           682/1826/1949/2042/2043/2048/2049/2909/6091/6092/6900/7852/8829/8851/10371/23022/27020/27255/54538/57453/57549/64221/84665/91624/128434/133418/152330
-6                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              627/655/1002/1400/1600/1630/1808/1826/1855/1942/1946/1948/1949/2042/2043/2045/2048/2049/2534/2625/2909/3897/4914/5458/5649/5747/5800/5979/6091/6092/6259/6324/6387/6405/6900/7143/7436/7473/7474/7852/7869/8829/8851/9353/9638/10371/10500/10505/10512/23191/27020/57556/85358/89780/223117/374946
-  Count
-1   205
-2   205
-3   205
-4    41
-5    27
-6    56</code></pre>
+<pre><code>  Cluster         ID                                           Description
+1    axon GO:0007411                                         axon guidance
+2    axon GO:0097485                            neuron projection guidance
+3    axon GO:0007409                                          axonogenesis
+4    axon GO:0061564                                      axon development
+5    axon GO:0048667 cell morphogenesis involved in neuron differentiation
+6    axon GO:0050919                                   negative chemotaxis
+  GeneRatio   BgRatio RichFactor FoldEnrichment oddsRatio    zScore
+1   149/149 184/18196  0.8097826       98.89130       Inf 121.26591
+2   149/149 185/18196  0.8054054       98.35676       Inf 120.93436
+3   149/149 357/18196  0.4173669       50.96919       Inf  86.63987
+4   149/149 414/18196  0.3599034       43.95169       Inf  80.32612
+5   149/149 461/18196  0.3232104       39.47072       Inf  76.02069
+6    35/149  45/18196  0.7777778       94.98285  553.7675  57.35499
+         pvalue      p.adjust        qvalue
+1  0.000000e+00  0.000000e+00  0.000000e+00
+2  0.000000e+00  0.000000e+00  0.000000e+00
+3 1.202821e-270 9.233655e-268 6.157599e-268
+4 1.557415e-258 8.966818e-256 5.979654e-256
+5 4.922896e-250 2.267486e-247 1.512106e-247
+6  3.695199e-66  1.418341e-63  9.458413e-64
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       geneID
+1 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+2 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+3 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+4 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+5 627/682/1272/1436/1605/1630/1826/1889/1906/1908/1909/1942/1943/1944/1945/1946/1947/1948/1949/2042/2043/2044/2045/2046/2047/2048/2049/2051/2534/2676/2736/2909/3730/3897/4756/4851/4853/4854/4897/4914/4917/4983/5015/5458/5511/5588/5649/5747/5754/5794/5795/5800/5818/5979/6091/6092/6259/6324/6387/6405/6469/6477/6585/6586/6654/6900/7143/7204/7408/7474/7869/8399/8482/8609/8633/8828/8829/8851/8941/8997/9037/9211/9252/9353/9369/9378/9499/9637/9638/9723/10178/10371/10381/10500/10501/10505/10507/10509/10512/10857/11313/23022/23032/23077/23114/23191/23767/25894/26011/26999/27020/27255/51466/53942/54437/54538/54910/55558/55701/55714/55740/56896/56920/57451/57453/57549/57556/57589/57715/59277/59352/64218/64221/80031/84665/85449/91584/91624/91653/115557/133418/137970/152330/153478/223117/256158/284656/285220/374946
+6                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         1946/2045/6091/6092/6259/6405/6585/6586/7474/7869/8482/8633/9037/9353/9723/10371/10500/10501/10505/10507/10509/10512/23767/54437/54910/55558/56920/57556/57715/59352/64218/64221/80031/91584/223117
+  Count SetSize DESize UniverseSize
+1   149     184    149        18196
+2   149     185    149        18196
+3   149     357    149        18196
+4   149     414    149        18196
+5   149     461    149        18196
+6    35      45    149        18196</code></pre>
 <p>Dot plot with enriched GO terms by gene list.</p>
 <pre class="r"><code>dotplot(gene_list_go)</code></pre>
-<p><img src="figure/go_enrichment.Rmd/dotplot_gene_list-1.png" width="672" style="display: block; margin: auto;" /></p>
+<pre><code>Warning in (function (..., palette = NULL, aesthetics = &quot;fill&quot;, guide =
+&quot;colourbar&quot;, : log-10 transformation introduced infinite values.</code></pre>
+<p><img src="figure/go_enrichment.Rmd/dotplot_gene_list-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p>
+<button type="button" class="btn btn-default btn-xs btn-workflowr btn-workflowr-fig" data-toggle="collapse" data-target="#fig-dotplot_gene_list-1">
+Past versions of dotplot_gene_list-1.png
+</button>
+</p>
+<div id="fig-dotplot_gene_list-1" class="collapse">
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<a href="https://github.com/davetang/muse/blob/f3027db1a06a38f4c65e9a6bca597be82c868955/docs/figure/go_enrichment.Rmd/dotplot_gene_list-1.png" target="_blank">f3027db</a>
+</td>
+<td>
+davetang
+</td>
+<td>
+2021-01-30
+</td>
+</tr>
+</tbody>
+</table>
 </div>
-<div id="what-if-my-gene-list-ids-are-not-entrez-gene-ids" class="section level2">
+</div>
+</div>
+<div id="what-if-my-gene-list-ids-are-not-entrez-gene-ids"
+class="section level2">
 <h2>What if my gene list IDs are not Entrez gene IDs?</h2>
-<p>We can use the <code>biomaRt</code> package for converting between different gene identifiers and in this example, we will convert Ensembl gene IDs to Entrez gene IDs.</p>
-<pre class="r"><code>if (!&quot;biomaRt&quot; %in% installed.packages()){
-  BiocManager::install(&quot;biomaRt&quot;)
+<p>We can use the <code>biomaRt</code> package for converting between
+different gene identifiers and in this example, we will convert Ensembl
+gene IDs to Entrez gene IDs.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;biomaRt&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
 }
 
 library(&quot;biomaRt&quot;)</code></pre>
-<p>We will fetch every Ensembl gene ID and randomly select 10 IDs to convert into Entrez gene IDs.</p>
+<p>We will fetch every Ensembl gene ID and randomly select 10 IDs to
+convert into Entrez gene IDs.</p>
 <pre class="r"><code>ensembl &lt;- useMart(&quot;ensembl&quot;, dataset=&quot;hsapiens_gene_ensembl&quot;)
  
 my_chr &lt;- c(1:22, &#39;M&#39;, &#39;X&#39;, &#39;Y&#39;)
@@ -1215,12 +1492,12 @@ my_ensembl_gene &lt;- getBM(attributes = &#39;ensembl_gene_id&#39;,
  
 head(my_ensembl_gene)</code></pre>
 <pre><code>  ensembl_gene_id
-1 ENSG00000223972
-2 ENSG00000227232
-3 ENSG00000278267
-4 ENSG00000243485
-5 ENSG00000284332
-6 ENSG00000237613</code></pre>
+1 ENSG00000284616
+2 ENSG00000260972
+3 ENSG00000229280
+4 ENSG00000232596
+5 ENSG00000231510
+6 ENSG00000272235</code></pre>
 <p>Select 10 Ensembl gene IDs.</p>
 <pre class="r"><code>set.seed(1984)
 to_convert &lt;- sample(x = my_ensembl_gene$ensembl_gene_id, size = 10, replace = FALSE)</code></pre>
@@ -1232,17 +1509,18 @@ to_convert &lt;- sample(x = my_ensembl_gene$ensembl_gene_id, size = 10, replace 
 
 to_entrez</code></pre>
 <pre><code>   ensembl_gene_id entrezgene_id
-1  ENSG00000124568          6568
-2  ENSG00000131400          9476
-3  ENSG00000212191            NA
-4  ENSG00000225315            NA
-5  ENSG00000228658            NA
-6  ENSG00000256659     101927694
-7  ENSG00000257890            NA
-8  ENSG00000267552            NA
-9  ENSG00000280344            NA
-10 ENSG00000281133            NA</code></pre>
-<p>Note that not all Ensembl IDs have Entrez IDs. We can find out how many Ensembl IDs do not have Entrez IDs.</p>
+1  ENSG00000120055         79946
+2  ENSG00000149428         10525
+3  ENSG00000233471            NA
+4  ENSG00000234388            NA
+5  ENSG00000272822            NA
+6  ENSG00000277878            NA
+7  ENSG00000295124            NA
+8  ENSG00000303334            NA
+9  ENSG00000307836            NA
+10 ENSG00000309306            NA</code></pre>
+<p>Note that not all Ensembl IDs have Entrez IDs. We can find out how
+many Ensembl IDs do not have Entrez IDs.</p>
 <pre class="r"><code>my_entrez_gene &lt;- getBM(attributes = c(&#39;ensembl_gene_id&#39;, &#39;entrezgene_id&#39;),
                         filters = &#39;ensembl_gene_id&#39;,
                         values = my_ensembl_gene,
@@ -1251,85 +1529,103 @@ to_entrez</code></pre>
 table(is.na(my_entrez_gene$entrezgene_id))</code></pre>
 <pre><code>
 FALSE  TRUE 
-25628 35099 </code></pre>
-<p>35099 out of 60727 Ensembl gene IDs do not have corresponding Entrez gene IDs. To learn more about the missing Entrez ID values from the Ensembl conversion see <a href="https://www.biostars.org/p/16505/">this useful post</a> on BioStars.</p>
+30858 51041 </code></pre>
+<p>51041 out of 81899 Ensembl gene IDs do not have corresponding Entrez
+gene IDs. To learn more about the missing Entrez ID values from the
+Ensembl conversion see <a href="https://www.biostars.org/p/16505/">this
+useful post</a> on BioStars.</p>
 <br>
 <p>
 <button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
-<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span> Session information
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
 </button>
 </p>
 <div id="workflowr-sessioninfo" class="collapse">
 <pre class="r"><code>sessionInfo()</code></pre>
-<pre><code>R version 4.0.3 (2020-10-10)
-Platform: x86_64-apple-darwin17.0 (64-bit)
-Running under: macOS Big Sur 10.16
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
 
 Matrix products: default
-BLAS:   /Library/Frameworks/R.framework/Versions/4.0/Resources/lib/libRblas.dylib
-LAPACK: /Library/Frameworks/R.framework/Versions/4.0/Resources/lib/libRlapack.dylib
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
 
 locale:
-[1] en_AU.UTF-8/en_AU.UTF-8/en_AU.UTF-8/C/en_AU.UTF-8/en_AU.UTF-8
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
 
 attached base packages:
-[1] stats4    parallel  stats     graphics  grDevices utils     datasets 
-[8] methods   base     
+[1] stats4    stats     graphics  grDevices utils     datasets  methods  
+[8] base     
 
 other attached packages:
- [1] biomaRt_2.44.4         org.Hs.eg.db_3.11.4    GO.db_3.11.4          
- [4] GOstats_2.54.0         graph_1.66.0           Category_2.54.0       
- [7] Matrix_1.3-2           AnnotationDbi_1.50.3   IRanges_2.22.2        
-[10] S4Vectors_0.26.1       Biobase_2.48.0         BiocGenerics_0.34.0   
-[13] clusterProfiler_3.16.1 workflowr_1.6.2       
+ [1] biomaRt_2.70.7         org.Hs.eg.db_3.24.6    GO.db_3.24.0          
+ [4] GOstats_2.80.0         graph_1.92.0           Category_2.80.0       
+ [7] Matrix_1.7-6           AnnotationDbi_1.76.1   IRanges_2.48.0        
+[10] S4Vectors_0.52.1       Biobase_2.74.1         BiocGenerics_0.60.1   
+[13] generics_0.1.4         clusterProfiler_4.22.1 workflowr_1.7.2       
 
 loaded via a namespace (and not attached):
-  [1] fgsea_1.14.0           colorspace_2.0-0       ellipsis_0.3.1        
-  [4] ggridges_0.5.3         rprojroot_2.0.2        qvalue_2.20.0         
-  [7] fs_1.5.0               rstudioapi_0.13        farver_2.0.3          
- [10] urltools_1.7.3         graphlayouts_0.7.1     ggrepel_0.9.1         
- [13] bit64_4.0.5            scatterpie_0.1.5       xml2_1.3.2            
- [16] splines_4.0.3          cachem_1.0.1           GOSemSim_2.14.2       
- [19] knitr_1.31             polyclip_1.10-0        jsonlite_1.7.2        
- [22] annotate_1.66.0        dbplyr_2.0.0           ggforce_0.3.2         
- [25] BiocManager_1.30.10    compiler_4.0.3         httr_1.4.2            
- [28] rvcheck_0.1.8          assertthat_0.2.1       fastmap_1.1.0         
- [31] later_1.1.0.1          tweenr_1.0.1           htmltools_0.5.1.1     
- [34] prettyunits_1.1.1      tools_4.0.3            igraph_1.2.6          
- [37] gtable_0.3.0           glue_1.4.2             reshape2_1.4.4        
- [40] DO.db_2.9              dplyr_1.0.3            rappdirs_0.3.2        
- [43] fastmatch_1.1-0        Rcpp_1.0.6             enrichplot_1.8.1      
- [46] vctrs_0.3.6            ggraph_2.0.4           xfun_0.20             
- [49] stringr_1.4.0          lifecycle_0.2.0        XML_3.99-0.5          
- [52] DOSE_3.14.0            europepmc_0.4          MASS_7.3-53           
- [55] scales_1.1.1           tidygraph_1.2.0        hms_1.0.0             
- [58] promises_1.1.1         RBGL_1.64.0            RColorBrewer_1.1-2    
- [61] curl_4.3               yaml_2.2.1             memoise_2.0.0         
- [64] gridExtra_2.3          ggplot2_3.3.3          downloader_0.4        
- [67] triebeard_0.3.0        stringi_1.5.3          RSQLite_2.2.3         
- [70] highr_0.8              genefilter_1.70.0      BiocParallel_1.22.0   
- [73] rlang_0.4.10           pkgconfig_2.0.3        bitops_1.0-6          
- [76] evaluate_0.14          lattice_0.20-41        purrr_0.3.4           
- [79] labeling_0.4.2         cowplot_1.1.1          bit_4.0.4             
- [82] tidyselect_1.1.0       AnnotationForge_1.30.1 GSEABase_1.50.1       
- [85] plyr_1.8.6             magrittr_2.0.1         R6_2.5.0              
- [88] generics_0.1.0         DBI_1.1.1              withr_2.4.1           
- [91] pillar_1.4.7           whisker_0.4            survival_3.2-7        
- [94] RCurl_1.98-1.2         tibble_3.0.5           crayon_1.3.4          
- [97] BiocFileCache_1.12.1   rmarkdown_2.6          viridis_0.5.1         
-[100] progress_1.2.2         grid_4.0.3             data.table_1.13.6     
-[103] Rgraphviz_2.32.0       blob_1.2.1             git2r_0.28.0          
-[106] digest_0.6.27          xtable_1.8-4           tidyr_1.1.2           
-[109] httpuv_1.5.5           gridGraphics_0.5-1     openssl_1.4.3         
-[112] munsell_0.5.0          viridisLite_0.3.0      ggplotify_0.0.5       
-[115] askpass_1.1           </code></pre>
+  [1] RColorBrewer_1.1-3      rstudioapi_0.19.0       jsonlite_2.0.0         
+  [4] tidydr_0.0.7            magrittr_2.0.5          ggtangle_0.1.6         
+  [7] farver_2.1.2            rmarkdown_2.32          fs_2.1.0               
+ [10] vctrs_0.7.4             ggarchery_0.4.4         memoise_2.0.1          
+ [13] RCurl_1.98-1.20         ggtree_4.4.0            progress_1.2.3         
+ [16] htmltools_0.5.9         BiocBaseUtils_1.16.0    curl_8.3.0             
+ [19] gridGraphics_0.5-1      sass_0.5.0              bslib_0.12.0           
+ [22] htmlwidgets_1.6.4       plyr_1.8.9              httr2_1.3.0            
+ [25] cachem_1.1.0            whisker_0.4.1           igraph_2.3.4           
+ [28] lifecycle_1.0.5         pkgconfig_2.0.3         R6_2.6.1               
+ [31] fastmap_1.2.0           gson_0.2.2              MatrixGenerics_1.26.0  
+ [34] digest_0.6.39           treelayout_0.1.2        aplot_0.3.2            
+ [37] enrichplot_2.0.0        ggnewscale_0.5.2        patchwork_1.3.2        
+ [40] aisdk_1.4.12            ps_1.9.3                rprojroot_2.1.1        
+ [43] RSQLite_3.54.1          filelock_1.0.3          labeling_0.4.3         
+ [46] httr_1.4.9              polyclip_1.10-7         compiler_4.6.2         
+ [49] bit64_4.8.6             fontquiver_0.2.1        withr_3.0.3            
+ [52] S7_1.0.1                DBI_1.4.0               ggforce_0.6.0          
+ [55] MASS_7.3-66             tools_4.6.2             otel_0.3.0             
+ [58] ape_5.8-1               scatterpie_0.2.6        httpuv_1.6.17          
+ [61] glue_1.8.1              callr_3.8.0             nlme_3.1-171           
+ [64] GOSemSim_2.40.0         promises_1.5.0          grid_4.6.2             
+ [67] getPass_0.2-4           cluster_2.1.8.3         reshape2_1.4.5         
+ [70] gtable_0.3.6            tidyr_1.3.2             hms_1.1.4              
+ [73] xml2_1.6.0              XVector_0.54.0          ggrepel_0.9.8          
+ [76] pillar_1.11.1           stringr_1.6.0           yulab.utils_0.2.7      
+ [79] genefilter_1.96.0       later_1.4.8             splines_4.6.2          
+ [82] dplyr_1.2.1             tweenr_2.0.3            BiocFileCache_3.4.0    
+ [85] treeio_1.38.0           lattice_0.23-1          survival_3.8-12        
+ [88] bit_4.6.0               annotate_1.92.0         RBGL_1.90.0            
+ [91] tidyselect_1.2.1        fontLiberation_0.1.0    Biostrings_2.82.0      
+ [94] knitr_1.52              git2r_0.36.2            fontBitstreamVera_0.1.1
+ [97] Seqinfo_1.4.0           xfun_0.63               matrixStats_1.6.0      
+[100] stringi_1.8.9           lazyeval_0.2.3          ggfun_0.2.3            
+[103] yaml_2.3.12             evaluate_1.0.5          gdtools_0.6.0          
+[106] tibble_3.3.1            qvalue_2.46.0           Rgraphviz_2.58.0       
+[109] ggplotify_0.1.4         cli_3.6.6               xtable_1.8-8           
+[112] systemfonts_1.3.6       processx_3.10.0         jquerylib_0.1.4        
+[115] Rcpp_1.1.2              dbplyr_2.6.0            png_0.1-9              
+[118] XML_3.99-0.25           parallel_4.6.2          ggplot2_4.0.5          
+[121] blob_1.3.0              prettyunits_1.2.0       DOSE_4.8.0             
+[124] bitops_1.1-0            AnnotationForge_1.56.1  tidytree_0.5.0         
+[127] GSEABase_1.75.0         ggiraph_0.9.9           enrichit_0.2.8         
+[130] scales_1.4.0            purrr_1.2.2             crayon_1.5.3           
+[133] rlang_1.3.0             KEGGREST_1.54.0        </code></pre>
 </div>
 </div>
 
 
 <!-- Adjust MathJax settings so that all math formulae are shown using
 TeX fonts only; see
-http://docs.mathjax.org/en/latest/configuration.html.  This will make
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
 the presentation more consistent at the cost of the webpage sometimes
 taking slightly longer to load. Note that this only works because the
 footer is added to webpages before the MathJax javascript. -->
@@ -1369,7 +1665,7 @@ $(document).ready(function () {
 
 $(document).ready(function () {
   $('.tabset-dropdown > .nav-tabs > li').click(function () {
-    $(this).parent().toggleClass('nav-tabs-open')
+    $(this).parent().toggleClass('nav-tabs-open');
   });
 });
 </script>
@@ -1378,6 +1674,9 @@ $(document).ready(function () {
 
 <script>
 $(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
 
     // move toc-ignore selectors from section div to header
     $('div.section.toc-ignore')
