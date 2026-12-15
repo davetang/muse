@@ -25,11 +25,25 @@ Besides inspecting the individual genes that are up- or down-regulated, you wish
 First install [fgsea](https://bioconductor.org/packages/release/bioc/html/fgsea.html).
 
 ```{r install_fgsea, message=FALSE, warning=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-  install.packages("BiocManager")
+my_packages <- c("fgsea")
 
-if (!require("fgsea", quietly = TRUE))
-  BiocManager::install("fgsea")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 
 library(fgsea)
 ```
@@ -57,24 +71,29 @@ examplePathways[1]
 
 The gene ranks are also packaged with `fgsea` but we will re-generate the ranks based on the [author's code](https://github.com/ctlab/fgsea/blob/master/inst/gen_gene_ranks.R) to see how the ranks were created. Several other Bioconductor packages are required to generate the ranks. The Reactome database is also installed here for later use.
 
-```{r install_bioc}
-bioc_pac <- c("GEOquery", "limma", "org.Mm.eg.db", "reactome.db")
-cran_pac <- c("data.table", "pheatmap")
+```{r install_bioc, message=FALSE}
+my_packages <- c(
+  "GEOquery", "limma", "org.Mm.eg.db", "reactome.db", "data.table",
+  "pheatmap"
+)
 
-install_pac <- function(x, repo){
-  if (!require(x, quietly = TRUE, character.only = TRUE)){
-    if(repo == "bioc"){
-      BiocManager::install(x, character.only = TRUE)
-    } else if (repo == "cran"){
-      install.packages(x, character.only = TRUE)
-    } else {
-      stop("Unknown repo")
-    }
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
   }
 }
-
-sapply(bioc_pac, install_pac, repo = "bioc")
-sapply(cran_pac, install_pac, repo = "cran")
 ```
 
 Load packages.
@@ -90,8 +109,10 @@ source("https://raw.githubusercontent.com/assaron/r-utils/master/R/exprs.R")
 
 The example gene ranks were created using [mouse microarray data](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE14308), which we can download using `getGEO` from the `GEOquery` package.
 
+Since {GEOquery} 2.82.0 (Bioconductor 3.24), `getGEO()` returns a `SummarizedExperiment` by default. The code below uses functions for an `ExpressionSet`, such as `pData()` and `exprs()`, so ask for an `ExpressionSet`.
+
 ```{r download_gse14308}
-gse14308 <- getGEO("GSE14308")[[1]]
+gse14308 <- getGEO("GSE14308", returnType = "ExpressionSet")[[1]]
 ```
 
 Conditions (are extracted from the title and) are added to the phenotypic data.
