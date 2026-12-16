@@ -15,8 +15,31 @@ knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
 
 BPCells is an [R package](https://github.com/bnprks/BPCells) that allows for computationally efficient single-cell analysis. It utilizes bit-packing compression to store counts matrices on disk and C++ code to cache operations. 
 
-```{r install_bpcells, eval=FALSE}
-remotes::install_github("bnprks/BPCells/r")
+```{r install_bpcells, message=FALSE}
+my_packages <- c("remotes")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+
+# install {BPCells} from GitHub, if it is missing
+if (!is_installed("BPCells")) {
+  remotes::install_github("bnprks/BPCells/r", upgrade = "never")
+}
 ```
 
 ## Getting started

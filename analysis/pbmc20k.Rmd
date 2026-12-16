@@ -11,6 +11,44 @@ knitr::opts_chunk$set(echo = TRUE)
 # https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
 knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
 library(tidyverse)
+```
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c(
+  "remotes", "Seurat", "harmony", "SingleR", "celldex", "patchwork", "hdf5r"
+)
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+
+# install {BPCells} from GitHub, if it is missing
+if (!is_installed("BPCells")) {
+  remotes::install_github("bnprks/BPCells/r", upgrade = "never")
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
 library(patchwork)
 library(harmony)
 library(Seurat)
@@ -20,6 +58,29 @@ library(celldex)
 ```
 
 ## Data
+
+Download the 10x Genomics PBMC 5k datasets from four donors.
+
+```{r download_pbmc5k}
+# download the PBMC 5k datasets from four donors if they are not already available
+# the files are large, so allow more time than the default 60 seconds
+options(timeout = max(600, getOption("timeout")))
+
+pbmc5k_ids <- paste0("5k_Human_Donor", 1:4, "_PBMC_3p_gem-x")
+pbmc5k_urls <- paste0(
+  "https://cf.10xgenomics.com/samples/cell-exp/9.0.0/",
+  pbmc5k_ids, "_", pbmc5k_ids, "/",
+  pbmc5k_ids, "_", pbmc5k_ids, "_count_sample_filtered_feature_bc_matrix.h5"
+)
+
+for (my_url in pbmc5k_urls) {
+  my_file <- file.path("data", basename(my_url))
+  if (!file.exists(my_file)) {
+    dir.create("data", showWarnings = FALSE)
+    download.file(url = my_url, destfile = my_file, mode = "wb")
+  }
+}
+```
 
 Read HDF5 file paths into a list.
 
@@ -153,7 +214,10 @@ fixed_PrepDR5 <- function(object, features = NULL, layer = 'scale.data', verbose
   return(data.use)
 }
 
-assignInNamespace('PrepDR5', fixed_PrepDR5, 'Seurat')
+# Seurat 6 handles BPCells matrices in PrepDR5(), so the fix is only needed for older versions
+if (packageVersion("Seurat") < "6.0.0") {
+  assignInNamespace('PrepDR5', fixed_PrepDR5, 'Seurat')
+}
 
 seurat_wf_v4 <- function(seurat_obj, scale_factor = 1e4, num_features = 2000, num_pcs = 30, cluster_res = 0.5, debug_flag = FALSE){
   

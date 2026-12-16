@@ -15,8 +15,31 @@ knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
 
 BPCells is an [R package](https://github.com/bnprks/BPCells) that allows for computationally efficient single-cell analysis. It utilizes bit-packing compression to store counts matrices on disk and C++ code to cache operations. 
 
-```{r install_bpcells, eval=FALSE}
-remotes::install_github("bnprks/BPCells/r")
+```{r install_bpcells, message=FALSE}
+my_packages <- c("remotes", "Seurat", "hdf5r")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+
+# install {BPCells} from GitHub, if it is missing
+if (!is_installed("BPCells")) {
+  remotes::install_github("bnprks/BPCells/r", upgrade = "never")
+}
 ```
 
 ```{r load_libraries}
@@ -24,14 +47,29 @@ suppressPackageStartupMessages(library(BPCells))
 suppressPackageStartupMessages(library(Seurat))
 ```
 
-# PBMC3k
+# PBMC 5k
 
-Download the Peripheral Blood Mononuclear Cells (PBMCs) 2,700 cells dataset.
+Download the 10x Genomics Peripheral Blood Mononuclear Cells (PBMCs) 5k dataset from donor 1.
 
-```{r download_pbmc3k, eval=FALSE}
-mkdir -p data/pbmc3k && cd data/pbmc3k
-wget -c https://s3-us-west-2.amazonaws.com/10x.files/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz
-tar -xzf pbmc3k_filtered_gene_bc_matrices.tar.gz
+```{r download_pbmc5k}
+# download the PBMC 5k dataset from donor 1 if it is not already available
+# the files are large, so allow more time than the default 60 seconds
+options(timeout = max(600, getOption("timeout")))
+
+pbmc5k_ids <- paste0("5k_Human_Donor", 1, "_PBMC_3p_gem-x")
+pbmc5k_urls <- paste0(
+  "https://cf.10xgenomics.com/samples/cell-exp/9.0.0/",
+  pbmc5k_ids, "_", pbmc5k_ids, "/",
+  pbmc5k_ids, "_", pbmc5k_ids, "_count_sample_filtered_feature_bc_matrix.h5"
+)
+
+for (my_url in pbmc5k_urls) {
+  my_file <- file.path("data", basename(my_url))
+  if (!file.exists(my_file)) {
+    dir.create("data", showWarnings = FALSE)
+    download.file(url = my_url, destfile = my_file, mode = "wb")
+  }
+}
 ```
 
 Create Seurat object.
@@ -120,7 +158,10 @@ fixed_PrepDR5 <- function(object, features = NULL, layer = 'scale.data', verbose
   return(data.use)
 }
 
-assignInNamespace('PrepDR5', fixed_PrepDR5, 'Seurat')
+# Seurat 6 handles BPCells matrices in PrepDR5(), so the fix is only needed for older versions
+if (packageVersion("Seurat") < "6.0.0") {
+  assignInNamespace('PrepDR5', fixed_PrepDR5, 'Seurat')
+}
 
 seurat_workflow <- function(obj, debug_flag = FALSE){
   obj <- NormalizeData(obj, normalization.method = "LogNormalize", verbose = debug_flag)
