@@ -54,6 +54,33 @@ If you ever need to compare the cell sets across Cell Ranger versions on the *sa
 
 ## Packages
 
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c(
+  "DropletUtils", "S4Vectors", "BiocParallel", "ComplexHeatmap", "Seurat",
+  "tictoc", "hdf5r"
+)
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
 ```{r packages, message=FALSE, warning=FALSE}
 suppressPackageStartupMessages({
   library(DropletUtils)
@@ -78,6 +105,25 @@ bpp <- MulticoreParam(workers = 4, RNGseed = 1984)
 ## Loading the 10x data
 
 Both matrices come from the same Cell Ranger run. The raw matrix contains every barcode that received at least one UMI; the filtered matrix is Cell Ranger's call of which of those barcodes correspond to real cells.
+
+```{r download_h5}
+# download the raw and filtered matrices from 10x Genomics if they are not already available
+# the files are large, so allow more time than the default 60 seconds
+options(timeout = max(600, getOption("timeout")))
+
+h5_urls <- paste0(
+  "https://cf.10xgenomics.com/samples/cell-exp/7.0.1/SC3pv3_GEX_Human_PBMC/SC3pv3_GEX_Human_PBMC_",
+  c("raw", "filtered"), "_feature_bc_matrix.h5"
+)
+
+for (my_url in h5_urls) {
+  my_file <- file.path("data", basename(my_url))
+  if (!file.exists(my_file)) {
+    dir.create("data", showWarnings = FALSE)
+    download.file(url = my_url, destfile = my_file, mode = "wb")
+  }
+}
+```
 
 ```{r load_h5}
 raw      <- Seurat::Read10X_h5("data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5")
