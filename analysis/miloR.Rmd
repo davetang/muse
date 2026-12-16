@@ -22,18 +22,29 @@ knitr::opts_chunk$set(echo = TRUE)
 
 Install Bioconductor packages using `BiocManager::install()`.
 
-```{r install_dependencies, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+```{r install_dependencies, message=FALSE}
+my_packages <- c(
+  "SingleCellExperiment", "scran", "scater", "miloR",
+  "MouseGastrulationData", "dplyr", "ggplot2", "patchwork"
+)
 
-BiocManager::install("SingleCellExperiment")
-BiocManager::install("scran")
-BiocManager::install("scater")
-BiocManager::install("miloR")
-BiocManager::install("MouseGastrulationData")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
 
-install.packages('dplyr')
-install.packages('patchwork')
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 Load libraries.
@@ -320,13 +331,15 @@ purrr::map_int(n_dists, nrow) -> b
 all(a == b)
 ```
 
-Most significant neighbourhood is that is composed of cells entirely in one stage.
+Get the cells in the most significant neighbourhood and count the cells from each stage. Several neighbourhoods can have the same `SpatialFDR`, so ties are broken by the unadjusted `PValue`.
 
 ```{r most_signif_neighbour}
 da_results |>
-  dplyr::slice_min(order_by = SpatialFDR, n = 1) |>
-  rownames() |>
-  as.numeric() -> most_signif_nhood
+  dplyr::arrange(SpatialFDR, PValue) |>
+  dplyr::slice_head(n = 1) |>
+  dplyr::pull(Nhood) -> most_signif_nhood
+
+most_signif_nhood
 
 n_dists[[most_signif_nhood]] |>
   rownames() -> most_signif_nhood_cells

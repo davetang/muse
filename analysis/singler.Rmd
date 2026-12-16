@@ -18,16 +18,29 @@ knitr::opts_chunk$set(echo = TRUE)
 
 Install [SingleR](https://www.bioconductor.org/packages/release/bioc/html/SingleR.html).
 
-```{r install_packages, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+```{r install_packages, message=FALSE}
+my_packages <- c(
+  "SingleR", "celldex", "scRNAseq", "scuttle", "scran", "Seurat", "viridis",
+  "pheatmap"
+)
 
-BiocManager::install("SingleR")
-BiocManager::install("scRNAseq")
-BiocManager::install("scuttle")
-BiocManager::install("scran")
-install.packages("viridis")
-install.packages("pheatmap")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 ## Vignette
@@ -147,7 +160,27 @@ plotMarkerHeatmap(pred.grun, sceG, label="beta")
 
 ## pbmc3k
 
-pbmc3k.
+Download the PBMC 3k dataset.
+
+```{r download_pbmc3k}
+# download and extract the data only if it is not already available
+pbmc3k_dir <- "data/pbmc3k"
+pbmc3k_tar <- file.path(pbmc3k_dir, "pbmc3k_filtered_gene_bc_matrices.tar.gz")
+
+if (!dir.exists(file.path(pbmc3k_dir, "filtered_gene_bc_matrices", "hg19"))) {
+  dir.create(pbmc3k_dir, recursive = TRUE, showWarnings = FALSE)
+  if (!file.exists(pbmc3k_tar)) {
+    download.file(
+      url = "https://s3-us-west-2.amazonaws.com/10x.files/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz",
+      destfile = pbmc3k_tar,
+      mode = "wb"
+    )
+  }
+  untar(pbmc3k_tar, exdir = pbmc3k_dir)
+}
+```
+
+Create the Seurat object.
 
 ```{r pbmc3k}
 suppressPackageStartupMessages(library(Seurat))
