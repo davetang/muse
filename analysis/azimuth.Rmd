@@ -9,8 +9,6 @@ output:
 ```{r load_libraries, include=FALSE}
 suppressPackageStartupMessages({
   library(tidyverse)
-  library(Seurat)
-  library(Azimuth)
 })
 ```
 
@@ -31,11 +29,38 @@ Azimuth provides a reference and a query cell is placed individually on this ref
 
 Install as per the [official instructions](https://github.com/satijalab/azimuth#installation).
 
-```{r install_azimuth, eval=FALSE}
-if (!requireNamespace('remotes', quietly = TRUE)) {
-  install.packages('remotes')
+```{r install_azimuth, message=FALSE}
+my_packages <- c("remotes", "Seurat")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
 }
-remotes::install_github('satijalab/azimuth', ref = 'master')
+
+# install {Azimuth} from GitHub, if it is missing
+if (!is_installed("Azimuth")) {
+  remotes::install_github("satijalab/azimuth", ref = "master", upgrade = "never")
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(Seurat)
+library(Azimuth)
 ```
 
 ## Azimuth reference
@@ -51,9 +76,24 @@ An Azimuth model holds two files:
 * `ref.Rds`, a Seurat object carrying the reference cells, their labels and a **precomputed** dimensional reduction
 * `idx.annoy`, an approximate nearest neighbor index over that reduction.
 
+Download the two files from Zenodo into `data/azimuth_pbmc/`, if they are not already there.
+
 ```{r azimuth_model}
 azimuth_model <- paste0("data/azimuth_pbmc/")
-stopifnot(dir.exists(azimuth_model))
+options(timeout = max(600, getOption("timeout")))
+dir.create(azimuth_model, recursive = TRUE, showWarnings = FALSE)
+
+for (my_file in c("ref.Rds", "idx.annoy")) {
+  my_path <- file.path(azimuth_model, my_file)
+  if (!file.exists(my_path)) {
+    download.file(
+      url = paste0("https://zenodo.org/records/4546839/files/", my_file, "?download=1"),
+      destfile = my_path,
+      mode = "wb"
+    )
+  }
+}
+stopifnot(file.exists(file.path(azimuth_model, c("ref.Rds", "idx.annoy"))))
 ```
 
 `RunAzimuth()` calls `Azimuth:::LoadReference()` internally; we will call the same function directly. It accepts a local directory or a URL, and returns a list of two Seurat objects:

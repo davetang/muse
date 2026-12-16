@@ -28,26 +28,48 @@ Install from the [R-universe platform](https://ropensci.org/r-universe/). If ins
 
 In addition you must have at least `cmake` v3.21. Install the {tiledbsoma} dependency first, since this takes some time to compile and install, it's better to fail first.
 
-```{r install_tiledbsoma, eval=FALSE}
-install.packages(
-  'tiledbsoma',
-  repos = c('https://tiledb-inc.r-universe.dev', 'https://cloud.r-project.org')
-)
+```{r install_tiledbsoma, message=FALSE}
+if (!nzchar(system.file(package = "tiledbsoma"))) {
+  install.packages(
+    "tiledbsoma",
+    repos = c("https://tiledb-inc.r-universe.dev", "https://cloud.r-project.org")
+  )
+}
 ```
 
 Now install {cellxgene.census}, which should be a breeze now.
 
-```{r install_cellxgene_census, eval=FALSE}
-install.packages(
-  "cellxgene.census",
-  repos=c('https://chanzuckerberg.r-universe.dev', 'https://cloud.r-project.org')
-)
+```{r install_cellxgene_census, message=FALSE}
+if (!nzchar(system.file(package = "cellxgene.census"))) {
+  install.packages(
+    "cellxgene.census",
+    repos = c("https://chanzuckerberg.r-universe.dev", "https://cloud.r-project.org")
+  )
+}
 ```
 
 Now install {Seurat}.
 
-```{r install_seurat, eval=FALSE}
-install.packages("Seurat")
+```{r install_seurat, message=FALSE}
+my_packages <- c("Seurat", "dplyr", "ggplot2")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 ## Querying the metadata
@@ -133,17 +155,19 @@ Use `get_seurat()` to perform the same type of filtering but returning a Seurat 
 * `var_column_names` — character vector indicating the columns to select for gene metadata.
 * `var_value_filter` — expression with selection conditions to fetch genes meeting a criteria.
 
-```{r get_seurat, eval=FALSE}
+```{r get_seurat}
 suppressPackageStartupMessages(library("Seurat"))
 
-seurat_obj <- get_seurat(
-  census, "Homo sapiens",
-  obs_column_names = c("cell_type", "tissue_general", "disease", "sex"),
-  var_value_filter = "feature_id %in% c('ENSG00000161798', 'ENSG00000188229')",
-  obs_value_filter = "cell_type == 'B cell' & tissue_general == 'lung' & disease == 'COVID-19'"
-)
-
-saveRDS(object = seurat_obj, file = "data/lung_bcell.rds")
+# query the census only if the Seurat object has not been saved yet
+if (!file.exists("data/lung_bcell.rds")) {
+  seurat_obj <- get_seurat(
+    census, "Homo sapiens",
+    obs_column_names = c("cell_type", "tissue_general", "disease", "sex"),
+    var_value_filter = "feature_id %in% c('ENSG00000161798', 'ENSG00000188229')",
+    obs_value_filter = "cell_type == 'B cell' & tissue_general == 'lung' & disease == 'COVID-19'"
+  )
+  saveRDS(object = seurat_obj, file = "data/lung_bcell.rds")
+}
 ```
 
 Seurat object.

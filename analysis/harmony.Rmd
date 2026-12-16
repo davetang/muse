@@ -75,24 +75,33 @@ From `?harmony_options`:
 
 ## Dependencies
 
-Make sure {glmGamPoi} is installed for much faster estimation.
+Install the dependencies. {glmGamPoi} is included for much faster estimation.
 
-```{r install_glm_gam_poi}
-installed.packages() |>
-  row.names() -> installed_packages
+```{r install_glm_gam_poi, message=FALSE}
+my_packages <- c("glmGamPoi", "harmony", "Seurat", "patchwork", "hdf5r")
 
-if(!'glmGamPoi' %in% installed_packages){
-  BiocManager::install('glmGamPoi')
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
 }
 ```
 
 ## Quickstart
 
 Following the [quickstart tutorial](https://htmlpreview.github.io/?https://github.com/immunogenomics/harmony/blob/master/doc/quickstart.html).
-
-```{r install_harmony, eval=FALSE}
-install.packages("harmony")
-```
 
 Load required packages.
 
@@ -405,7 +414,30 @@ p1 + p2
 
 ### Mix of Jurkat and 293t
 
-[Downloaded](https://github.com/davetang/benchmark/tree/main/data/10x) Jurkat, 293t, and mixture cells.
+Download the [Jurkat](https://www.10xgenomics.com/datasets/jurkat-cells-1-standard-1-1-0), [293T](https://www.10xgenomics.com/datasets/293-t-cells-1-standard-1-1-0), and [50%:50% Jurkat:293T mixture](https://www.10xgenomics.com/datasets/50-percent-50-percent-jurkat-293-t-cell-mixture-1-standard-1-1-0) datasets from 10x Genomics, if they are not already available.
+
+```{r download_jurkat_293t}
+# each archive contains filtered_matrices_mex/hg19/
+options(timeout = max(600, getOption("timeout")))
+tenx_base <- "https://cf.10xgenomics.com/samples/cell-exp/1.1.0/"
+tenx_archives <- c(
+  jurkat = "jurkat/jurkat_filtered_gene_bc_matrices.tar.gz",
+  "293t" = "293t/293t_filtered_gene_bc_matrices.tar.gz",
+  jurkat_293t = "jurkat:293t_50:50/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz"
+)
+
+for (my_name in names(tenx_archives)) {
+  my_dir <- file.path("data", my_name)
+  if (!dir.exists(file.path(my_dir, "filtered_matrices_mex", "hg19"))) {
+    dir.create(my_dir, recursive = TRUE, showWarnings = FALSE)
+    my_tar <- file.path(my_dir, basename(tenx_archives[[my_name]]))
+    if (!file.exists(my_tar)) {
+      download.file(url = paste0(tenx_base, tenx_archives[[my_name]]), destfile = my_tar, mode = "wb")
+    }
+    untar(my_tar, exdir = my_dir)
+  }
+}
+```
 
 ```{r from_10x_filtered, message=FALSE, warning=FALSE}
 jurkat <- Seurat::Read10X("data/jurkat/filtered_matrices_mex/hg19/")
@@ -462,6 +494,29 @@ FeaturePlot(
 ```
 
 ### PBMCs from 4 donors
+
+Download the 10x Genomics PBMC 5k datasets from four donors.
+
+```{r download_pbmc5k}
+# download the PBMC 5k datasets from four donors if they are not already available
+# the files are large, so allow more time than the default 60 seconds
+options(timeout = max(600, getOption("timeout")))
+
+pbmc5k_ids <- paste0("5k_Human_Donor", 1:4, "_PBMC_3p_gem-x")
+pbmc5k_urls <- paste0(
+  "https://cf.10xgenomics.com/samples/cell-exp/9.0.0/",
+  pbmc5k_ids, "_", pbmc5k_ids, "/",
+  pbmc5k_ids, "_", pbmc5k_ids, "_count_sample_filtered_feature_bc_matrix.h5"
+)
+
+for (my_url in pbmc5k_urls) {
+  my_file <- file.path("data", basename(my_url))
+  if (!file.exists(my_file)) {
+    dir.create("data", showWarnings = FALSE)
+    download.file(url = my_url, destfile = my_file, mode = "wb")
+  }
+}
+```
 
 Read HDF5 files into a list.
 

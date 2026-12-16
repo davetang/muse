@@ -19,22 +19,28 @@ The AnnData format is the standard container for single-cell genomics data in th
 
 ## Installation
 
-Install from Bioconductor.
+Install {anndataR}. The other packages are optional dependencies for reading/writing `.h5ad` files and converting to other formats.
 
-```{r install_anndatar, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+```{r install_anndatar, message=FALSE}
+my_packages <- c("anndataR", "rhdf5", "SingleCellExperiment", "Seurat")
 
-BiocManager::install("anndataR")
-```
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
 
-Optional dependencies for reading/writing `.h5ad` files and converting to other formats.
-
-```{r install_optional, eval=FALSE}
-BiocManager::install("rhdf5")
-BiocManager::install("SingleCellExperiment")
-install.packages("Seurat")
-install.packages("SeuratObject")
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 ## Package
@@ -247,6 +253,15 @@ dim(adata_hv)
 ## Reading h5ad files
 
 anndataR reads (and writes) `.h5ad` files using Bioconductor's {rhdf5} package natively, without requiring Python.
+
+```{r download_h5ad}
+pbmc3k_url <- "https://davetang.org/file/pbmc3k/pbmc3k.h5ad"
+pbmc3k_file <- file.path("data", basename(pbmc3k_url))
+if (!file.exists(pbmc3k_file)) {
+  dir.create("data", showWarnings = FALSE)
+  download.file(url = pbmc3k_url, destfile = pbmc3k_file, mode = "wb")
+}
+```
 
 ```{r read_h5ad}
 pbmc3k <- read_h5ad("data/pbmc3k.h5ad")
