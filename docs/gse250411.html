@@ -1,0 +1,2780 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-17" />
+
+<title>Single-cell differential expression without biological replicates</title>
+
+<script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Single-cell differential expression without
+biological replicates</h1>
+<h4 class="date">2026-12-17</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-17
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreef5fc63c86dcb08c7185545bfd7214799d7521343targetblankf5fc63ca">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/f5fc63c86dcb08c7185545bfd7214799d7521343" target="_blank">f5fc63c</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreef5fc63c86dcb08c7185545bfd7214799d7521343targetblankf5fc63ca"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/f5fc63c86dcb08c7185545bfd7214799d7521343" target="_blank">f5fc63c</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/aucc.Rmd
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/bioc_scrnaseq.Rmd
+    Untracked:  analysis/cell_ranger_2026.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/likelihood.Rmd
+    Untracked:  analysis/modelling.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/cellranger.sh
+    Untracked:  script/download_gse250411.sh
+    Untracked:  script/run_cellranger.sh
+    Untracked:  women.json
+
+Unstaged changes:
+    Modified:   script/run_rstudio.sh
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/gse250411.Rmd</code>) and HTML
+(<code>docs/gse250411.html</code>) files. If you’ve configured a remote
+Git repository (see <code>?wflow_git_remote</code>), click on the
+hyperlinks in the table below to view the files as they were in that
+past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/f5fc63c86dcb08c7185545bfd7214799d7521343/analysis/gse250411.Rmd" target="_blank">f5fc63c</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-17
+</td>
+<td>
+Single-cell differential expression without biological replicates
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<div id="what-would-convince-you-that-a-gene-differs"
+class="section level2">
+<h2>What would convince you that a gene differs?</h2>
+<p>Imagine that a colleague has profiled blood from two brothers. One
+has a rare genetic disorder. One gene accounts for <strong>over ten
+times the share of captured RNA</strong> in the affected brother’s
+monocytes, yet a smaller proportion of his monocytes have any detectable
+RNA from that gene. Can both observations be true?</p>
+<p>We will meet that gene, <strong>HBB</strong>, in the data below. We
+will follow it from a count matrix down to one particular barcode. Along
+the way we will compare it with <strong>RETN</strong> and
+<strong>LYZ</strong>, two genes for which the averages tell quite
+different stories.</p>
+<p>By the end you should be able to take a gene from the results table,
+explain how the cells differ, check how sensitive the answer is to the
+cells you sampled, and decide what you would want to verify in an
+independent experiment.</p>
+<div id="meet-the-two-samples" class="section level3">
+<h3>Meet the two samples</h3>
+<p>The investigators who deposited <a
+href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE250411">GSE250411</a>
+profiled peripheral blood mononuclear cells (PBMCs) from fraternal twin
+brothers. PBMCs include lymphocytes such as T and B cells, as well as
+monocytes. Both samples are recorded as untreated in the <a
+href="https://ftp.ncbi.nlm.nih.gov/geo/series/GSE250nnn/GSE250411/matrix/GSE250411_series_matrix.txt.gz">GEO
+sample metadata</a>.</p>
+<table>
+<colgroup>
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Name in this notebook</th>
+<th align="left">GEO sample</th>
+<th align="left">File prefix</th>
+<th align="left">Donor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>control</code></td>
+<td align="left"><a
+href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7978791">GSM7978791</a></td>
+<td align="left">P2</td>
+<td align="left">Healthy brother</td>
+</tr>
+<tr class="even">
+<td align="left"><code>disease</code></td>
+<td align="left"><a
+href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7978790">GSM7978790</a></td>
+<td align="left">P1</td>
+<td align="left">Brother with an IARS1 disorder</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://www.ncbi.nlm.nih.gov/gene/3376">IARS1</a> encodes an
+enzyme that attaches the amino acid isoleucine to its transfer RNA, a
+step in protein synthesis. Why look at monocytes? The GEO study
+description highlights pathways involved in engulfing and breaking down
+material. Related work by <a
+href="https://pmc.ncbi.nlm.nih.gov/articles/PMC13584253/">Zhou and
+colleagues</a> investigated macrophage function in the lung. Circulating
+monocytes are an accessible population in which to ask whether related
+RNA patterns are visible. These samples contain blood cells. We cannot
+measure the ability of lung macrophages to clear material from these
+data.</p>
+</div>
+<div id="count-the-donors-before-counting-the-cells"
+class="section level3">
+<h3>Count the donors before counting the cells</h3>
+<p>Suppose we split each tube of blood into ten tubes and sequenced them
+separately. We could learn how consistent the measurements are across
+tubes. How many people with the disorder have we studied? Still one.</p>
+<p>Cells from one person share genetic background, exposures and sample
+handling. Treating thousands of those cells as independent observations
+of the effect of disease is <strong>pseudoreplication</strong>. The
+Wilcoxon rank-sum test compares the ranks of expression values in two
+groups. If we give it one row per cell and assume that all cells are
+independent, it can give a very small P value for a difference specific
+to these two people. Adjusting those P values for the number of genes
+tested would leave the replication problem in place. <a
+href="https://www.nature.com/articles/s41467-021-25960-2">Squair et
+al.</a> demonstrate the consequences using data with biological
+replicates.</p>
+<p>For a study with multiple donors, a common approach is to sum counts
+for each cell type in each donor and compare donors. Each sum is a
+<strong>pseudobulk</strong> profile. The <a
+href="https://bioconductor.org/books/3.22/OSCA.multisample/multi-sample-comparisons.html">Bioconductor
+multi-sample guide</a> walks through that design. Here we can still
+calculate the two profiles. With just one in each group we have no way
+to tell how much healthy people normally differ from one another, or how
+much patients differ.</p>
+<p>I will use <strong>effect sizes</strong> to describe the differences
+we observed. Read <code>disease minus control</code> throughout as
+<em>the affected brother minus his healthy brother</em>. Even a
+difference that survives every check below could be specific to this
+pair.</p>
+</div>
+</div>
+<div id="get-from-the-geo-files-to-a-cell" class="section level2">
+<h2>Get from the GEO files to a cell</h2>
+<div id="set-up-the-project" class="section level3">
+<h3>Set up the project</h3>
+<p>Open <code>muse.Rproj</code> in RStudio and run the chunks in order.
+The setup chunk makes paths relative to the project root, as in
+workflowr. In the <strong>Terminal</strong> tab, run the following
+command once. The script downloads the <a
+href="https://ftp.ncbi.nlm.nih.gov/geo/series/GSE250nnn/GSE250411/suppl/GSE250411_RAW.tar">GEO
+archive</a>, checks six files and puts them in
+<code>data/GSE250411/control</code> and
+<code>data/GSE250411/disease</code>. It skips files that already pass
+verification.</p>
+<pre class="sh"><code>./script/download_gse250411.sh</code></pre>
+<p>Run the remaining chunks in <strong>R</strong>. This first one
+installs only missing packages. You will also need internet access when
+we retrieve pathway definitions near the end.</p>
+<pre class="r"><code>required_packages &lt;- c(&quot;Seurat&quot;, &quot;Matrix&quot;, &quot;edgeR&quot;, &quot;ggplot2&quot;)
+missing_packages &lt;- setdiff(required_packages, rownames(installed.packages()))
+
+if (length(missing_packages) &gt; 0) {
+  if (!requireNamespace(&quot;BiocManager&quot;, quietly = TRUE)) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+}</code></pre>
+<p><a
+href="https://satijalab.org/seurat/articles/get_started">Seurat</a>
+manages cells, genes and their annotations. Matrix lets us work
+efficiently with many zeros, ggplot2 draws the figures and <a
+href="https://bioconductor.org/packages/release/bioc/html/edgeR.html">edgeR</a>
+normalises the two pseudobulk libraries. I set a seed so that random
+choices can be repeated. Small differences in cluster boundaries between
+software versions can change the last few cells in a group.</p>
+<pre class="r"><code>library(Seurat)
+library(Matrix)
+library(ggplot2)
+seed &lt;- 20200712L
+set.seed(seed)
+groups &lt;- c(&quot;control&quot;, &quot;disease&quot;)
+colours &lt;- c(control = &quot;#007C83&quot;, disease = &quot;#B94B30&quot;)
+theme_set(theme_minimal(base_size = 12))
+sapply(c(required_packages, &quot;SeuratObject&quot;), function(x) as.character(packageVersion(x)))</code></pre>
+<pre><code>      Seurat       Matrix        edgeR      ggplot2 SeuratObject 
+     &quot;6.0.1&quot;      &quot;1.7.6&quot;      &quot;5.0.0&quot;      &quot;4.0.5&quot;      &quot;5.4.0&quot; </code></pre>
+</div>
+<div id="what-does-an-entry-in-the-matrix-mean" class="section level3">
+<h3>What does an entry in the matrix mean?</h3>
+<p>In this 10x 5′ experiment, a <strong>cell barcode</strong> links
+reads from the same droplet. A <strong>unique molecular
+identifier</strong> (UMI) tags a captured molecule, helping the software
+count multiple copies made during amplification only once. A count of
+three for RETN means three distinct UMIs were assigned to RETN for that
+barcode. We do not know how many RETN molecules the original cell
+contained. Only a fraction of its RNA was captured and sequenced. A zero
+therefore means <em>undetected</em>.</p>
+<p>Each folder contains <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/9.0/analysis/cr-outputs-mex-matrices">three
+10x files</a>. <code>features.tsv.gz</code> identifies rows,
+<code>barcodes.tsv.gz</code> identifies columns and
+<code>matrix.mtx.gz</code> records the non-zero entries. Barcode
+sequences can be reused between libraries. Giving the directories names
+makes <code>Read10X()</code> add a sample prefix to each barcode.</p>
+<pre class="r"><code>paths &lt;- setNames(file.path(&quot;data&quot;, &quot;GSE250411&quot;, groups), groups)
+if (!all(dir.exists(paths))) stop(&quot;Run ./script/download_gse250411.sh first.&quot;)
+counts &lt;- Read10X(data.dir = paths)</code></pre>
+<pre><code>Using Matrix::readMM(); install R.utils for faster reading.
+Using Matrix::readMM(); install R.utils for faster reading.</code></pre>
+<pre class="r"><code>condition &lt;- factor(sub(&quot;_.*&quot;, &quot;&quot;, colnames(counts)), levels = groups)
+stopifnot(nrow(counts) == 36601L, !anyDuplicated(colnames(counts)),
+          !anyNA(condition), all(table(condition) == c(11468, 13400)))
+pbmc &lt;- CreateSeuratObject(counts, project = &quot;GSE250411&quot;)
+pbmc$condition &lt;- condition
+rm(counts)
+pbmc</code></pre>
+<pre><code>An object of class Seurat 
+36601 features across 24868 samples within 1 assay 
+Active assay: RNA (36601 features, 0 variable features)
+ 1 layer present: counts</code></pre>
+<p>The checks above catch an unexpected matrix size, duplicate names and
+unrecognised sample prefixes. The word <em>samples</em> in some versions
+of Seurat’s printed summary refers to columns, which here are barcodes.
+They cannot tell us whether the two tubes were labelled correctly. That
+is why we kept the GEO accession table.</p>
+<p>The next helper reads one layer of the RNA assay. We will use
+<code>counts</code> for the measured UMIs and, after normalisation,
+<code>data</code> for expression on a common scale. In both layers, rows
+are genes and columns are barcodes. The helper accommodates the
+different ways Seurat versions 4 and 5 store these layers.</p>
+<pre class="r"><code># Keep the RNA assay in one layer throughout, including in Seurat v5.
+rna &lt;- function(object, layer) {
+  if (packageVersion(&quot;SeuratObject&quot;) &gt;= &quot;5.0.0&quot;) {
+    SeuratObject::LayerData(object, assay = &quot;RNA&quot;, layer = layer)
+  } else {
+    GetAssayData(object, assay = &quot;RNA&quot;, slot = layer)
+  }
+}</code></pre>
+<p>Let’s inspect the first three barcodes in each library. This small
+slice is safe to display as a regular matrix. Keeping the full matrix
+sparse saves storing hundreds of millions of zeros.</p>
+<pre class="r"><code>preview_ids &lt;- unlist(lapply(split(colnames(pbmc), pbmc$condition), head, 3),
+                      use.names = FALSE)
+preview_genes &lt;- c(&quot;CD3D&quot;, &quot;MS4A1&quot;, &quot;LYZ&quot;, &quot;CD14&quot;, &quot;RETN&quot;, &quot;HBB&quot;)
+preview &lt;- as.matrix(rna(pbmc, &quot;counts&quot;)[preview_genes, preview_ids])
+pbmc_meta &lt;- pbmc[[]][preview_ids, ]
+data.frame(sample = pbmc_meta$condition, total_UMIs = pbmc_meta$nCount_RNA, t(preview))</code></pre>
+<pre><code>                            sample total_UMIs CD3D MS4A1 LYZ CD14 RETN HBB
+control_AAACCTGAGACAATAC-1 control       4027    0     0   0    0    0   0
+control_AAACCTGAGAGGTTGC-1 control       5048    3     0   0    0    0   0
+control_AAACCTGAGATGTGTA-1 control       5283    0     6   0    0    0   0
+disease_AAACCTGAGACTGGGT-1 disease       6189    0    22   0    0    0   0
+disease_AAACCTGAGCCATCGC-1 disease      10873    4     7   0    0    0   0
+disease_AAACCTGAGCCTATGT-1 disease       3249    6     0   0    0    0   0</code></pre>
+<p>Each displayed row is now a barcode because we transposed the slice
+with <code>t()</code>. The total includes <strong>all</strong> genes,
+including the ones we did not print. A cell with zeros for all six
+examples can still have a substantial library.</p>
+</div>
+</div>
+<div id="which-barcodes-should-we-keep" class="section level2">
+<h2>Which barcodes should we keep?</h2>
+<p>A droplet can contain a damaged cell, multiple cells, or RNA released
+by other cells. We first look for unusual combinations of three
+measurements. The <a
+href="https://bioconductor.org/books/3.23/OSCA.basic/quality-control.html">Bioconductor
+quality control chapter</a> explains how these measurements can behave
+in different tissues.</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Quantity</th>
+<th align="left">What we count for a barcode</th>
+<th align="left">What might explain an unusual value?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>nCount_RNA</code></td>
+<td align="left">Total UMIs across all genes</td>
+<td align="left">Cell size, RNA content, capture efficiency or
+sequencing depth</td>
+</tr>
+<tr class="even">
+<td align="left"><code>nFeature_RNA</code></td>
+<td align="left">Genes with at least one UMI</td>
+<td align="left">Few genes in a damaged cell, or many in a droplet
+containing two cells</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>mito</code></td>
+<td align="left">Percentage of UMIs from genes beginning with
+<code>MT-</code></td>
+<td align="left">Loss of cytoplasmic RNA can increase the mitochondrial
+fraction. Metabolism also varies by cell type.</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>pbmc$mito &lt;- PercentageFeatureSet(pbmc, pattern = &quot;^MT-&quot;)
+qc &lt;- pbmc[[]]
+aggregate(cbind(nCount_RNA, nFeature_RNA, mito) ~ condition, qc, median)</code></pre>
+<pre><code>  condition nCount_RNA nFeature_RNA     mito
+1   control       4837         1684 3.713355
+2   disease       4758         1682 3.805786</code></pre>
+<pre class="r"><code>table(qc$condition)</code></pre>
+<pre><code>
+control disease 
+  11468   13400 </code></pre>
+<p>Read the line inside each box as the median. The box contains the
+middle half of the observations. Points beyond the whiskers invite
+inspection. The plotting convention does not decide which cells to
+remove.</p>
+<pre class="r"><code>metrics &lt;- c(&quot;nCount_RNA&quot;, &quot;nFeature_RNA&quot;, &quot;mito&quot;)
+qc_long &lt;- stack(qc[metrics])
+qc_long$sample &lt;- rep(qc$condition, length(metrics))
+levels(qc_long$ind) &lt;- c(&quot;UMIs&quot;, &quot;Genes detected&quot;, &quot;Mitochondrial RNA (%)&quot;)
+ggplot(qc_long, aes(sample, values, fill = sample)) +
+  geom_boxplot(outlier.size = 0.25, outlier.alpha = 0.2) +
+  facet_wrap(~ind, scales = &quot;free_y&quot;) +
+  scale_fill_manual(values = colours, guide = &quot;none&quot;) +
+  labs(x = NULL, y = NULL)</code></pre>
+<p><img src="figure/gse250411.Rmd/qc_plot-1.png" alt="" width="880" style="display: block; margin: auto;" /></p>
+<div id="flag-unusual-cells-and-count-the-cost" class="section level3">
+<h3>Flag unusual cells and count the cost</h3>
+<p>For this blood dataset I start with a minimum of 300 detected genes
+and a mitochondrial fraction below 15%. These are choices for this
+example. Applying them unchanged to a tissue with very different RNA
+content could remove an entire population.</p>
+<p>For the high end of the gene count distribution I use a threshold
+that adapts to each sample. I take the logarithm to compress the long
+right tail. I then ask how far a typical cell lies from the median. The
+<strong>median absolute deviation</strong> (MAD) starts with the
+distance of every observation from that median and takes the median
+distance. <a
+href="https://stat.ethz.ch/R-manual/R-devel/library/stats/html/mad.html">R’s
+<code>mad()</code></a> also applies a scale factor of about 1.48 by
+default. Extreme values have less influence on this measure than on a
+standard deviation. Here I flag cells above the median plus three scaled
+MADs, then convert the cut-off back to a number of genes so we can read
+it.</p>
+<p>A <strong>doublet</strong> occurs when two cells receive one barcode.
+A T cell and a B cell in the same droplet might leave evidence of both
+lineages. I flag barcodes with detections for at least two genes in each
+of at least two panels. A little free RNA can produce false alarms, and
+two T cells together may look like one T cell. This is a limited screen.
+For a dedicated method, see <a
+href="https://bioconductor.org/packages/release/bioc/vignettes/scDblFinder/inst/doc/scDblFinder.html">scDblFinder</a>.</p>
+<pre class="r"><code>lineages &lt;- list(T = c(&quot;CD3D&quot;, &quot;CD3E&quot;, &quot;TRAC&quot;),
+                 B = c(&quot;CD79A&quot;, &quot;MS4A1&quot;, &quot;CD79B&quot;),
+                 myeloid = c(&quot;CD14&quot;, &quot;LST1&quot;, &quot;LYZ&quot;))
+hits &lt;- sapply(lineages, function(g) {
+  Matrix::colSums(rna(pbmc, &quot;counts&quot;)[g, ] &gt; 0) &gt;= 2
+})
+qc$mixed &lt;- rowSums(hits) &gt;= 2
+high_limit &lt;- tapply(qc$nFeature_RNA, qc$condition, function(n) {
+  x &lt;- log(n)
+  exp(median(x) + 3 * mad(x))
+})
+qc$high &lt;- qc$nFeature_RNA &gt; high_limit[as.character(qc$condition)]
+qc$low &lt;- qc$nFeature_RNA &lt; 300 | qc$mito &gt;= 15
+qc$keep &lt;- !qc$low &amp; !qc$high &amp; !qc$mixed
+flags &lt;- aggregate(cbind(low, high, mixed, keep) ~ condition, qc, sum)
+flags$upper_genes &lt;- round(high_limit[as.character(flags$condition)])
+flags$retained_pct &lt;- round(100 * flags$keep / as.numeric(table(qc$condition)), 1)
+knitr::kable(flags)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">condition</th>
+<th align="right">low</th>
+<th align="right">high</th>
+<th align="right">mixed</th>
+<th align="right">keep</th>
+<th align="right">upper_genes</th>
+<th align="right">retained_pct</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">control</td>
+<td align="right">131</td>
+<td align="right">200</td>
+<td align="right">557</td>
+<td align="right">10656</td>
+<td align="right">3449</td>
+<td align="right">92.9</td>
+</tr>
+<tr class="even">
+<td align="left">disease</td>
+<td align="right">136</td>
+<td align="right">237</td>
+<td align="right">941</td>
+<td align="right">12217</td>
+<td align="right">3841</td>
+<td align="right">91.2</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>pbmc &lt;- subset(pbmc, cells = rownames(qc)[qc$keep])</code></pre>
+<p>Read the last column as the percentage of the original barcodes
+retained. One barcode can trigger several flags, so adding the flag
+counts would overestimate the number discarded. If retention were very
+different between libraries, I would check which cell types were lost
+before comparing their frequencies.</p>
+</div>
+</div>
+<div id="find-comparable-cells-in-the-two-samples"
+class="section level2">
+<h2>Find comparable cells in the two samples</h2>
+<div id="put-the-expression-values-on-a-common-scale"
+class="section level3">
+<h3>Put the expression values on a common scale</h3>
+<p>Suppose two cells each have five UMIs for the same gene. The first
+has 1,000 UMIs altogether and the second has 5,000. The gene accounts
+for five times as much of the first cell’s captured RNA. Seurat’s <a
+href="https://satijalab.org/seurat/reference/normalizedata">LogNormalize</a>
+divides by the total for that cell and multiplies by 10,000. We then
+take the natural logarithm after adding one. Adding one keeps zeros at
+zero and the logarithm compresses the range of abundant genes.</p>
+<pre class="r"><code>total &lt;- c(1000, 5000)
+per_10000 &lt;- 5 / total * 10000
+data.frame(gene_UMIs = 5, total, per_10000, log_expression = log1p(per_10000))</code></pre>
+<pre><code>  gene_UMIs total per_10000 log_expression
+1         5  1000        50       3.931826
+2         5  5000        10       2.397895</code></pre>
+<p>This is a measure of <em>relative</em> expression. If every
+transcript in a cell doubled, these proportions could stay exactly the
+same. We also cannot recover a molecule that went undetected by
+rescaling a zero.</p>
+<pre class="r"><code>pbmc &lt;- NormalizeData(pbmc, scale.factor = 1e4, verbose = FALSE)
+pbmc &lt;- FindVariableFeatures(pbmc, nfeatures = 2000, verbose = FALSE)
+pbmc &lt;- ScaleData(pbmc, features = VariableFeatures(pbmc), verbose = FALSE)</code></pre>
+</div>
+<div id="from-many-genes-to-groups-of-cells" class="section level3">
+<h3>From many genes to groups of cells</h3>
+<p>We will use the same procedure for both brothers, pooling the cells
+for clustering and keeping the sample labels. Removing a systematic
+donor difference by batch correction could erase the very contrast we
+want to inspect. Leaving it in also means a technical difference could
+affect the clusters. We will check which groups both samples contribute
+to.</p>
+<ol style="list-style-type: decimal">
+<li><strong>Choose variable genes.</strong> The 2,000 genes selected
+above vary more across cells than expected at their average expression.
+Seurat centres and scales them so a few highly expressed genes do not
+dominate by size alone. This selection is only for finding structure. We
+return to all genes for the comparison.</li>
+<li><strong>Summarise correlated genes.</strong> A T cell may express
+several components of the same receptor complex together. Principal
+component analysis (PCA) summarises such coordinated variation with
+weighted combinations of genes. Each cell receives a score on each
+component.</li>
+<li><strong>Find neighbours and clusters.</strong> Cells with similar
+scores on the first 20 components become neighbours. Seurat builds a
+graph that gives weight to shared neighbours and looks for groups with
+many connections inside the group. Increasing <code>resolution</code>
+generally gives smaller groups.</li>
+<li><strong>Make a map.</strong> Uniform Manifold Approximation and
+Projection (UMAP) places the cells in two dimensions to help us inspect
+neighbourhoods. We cluster using the graph from PCA. Moving points
+around on the picture would not redefine those clusters.</li>
+</ol>
+<p>The choices of 20 components and resolution 0.5 are starting points.
+If changing them slightly splits a population, check the markers in each
+new group before treating them as distinct cell types.</p>
+<pre class="r"><code>pbmc &lt;- RunPCA(pbmc, npcs = 30, seed.use = seed, verbose = FALSE)
+pbmc &lt;- FindNeighbors(pbmc, dims = 1:20, verbose = FALSE)
+pbmc &lt;- FindClusters(pbmc, resolution = 0.5, random.seed = seed, verbose = FALSE)
+pbmc &lt;- RunUMAP(pbmc, umap.method = &quot;uwot&quot;, metric = &quot;cosine&quot;,
+                dims = 1:20, seed.use = seed, verbose = FALSE)
+table(pbmc$seurat_clusters, pbmc$condition)</code></pre>
+<pre><code>    
+     control disease
+  0     2708    2470
+  1     1200    1352
+  2      958    1510
+  3     1310    1033
+  4     1277     953
+  5      603    1047
+  6      513     985
+  7      406     946
+  8      624     720
+  9      404     239
+  10     204     295
+  11     167     254
+  12      83      86
+  13      36      99
+  14      68      50
+  15      22      46
+  16      28      30
+  17       7      49
+  18      18      32
+  19      20      21</code></pre>
+<p>Each row represents a cluster. A large cluster found almost
+exclusively in one sample deserves attention. It could reflect a
+changing cell state, a population missing from the other sample, or a
+technical difference. A zero in this table gives us no cells in which to
+measure expression for that group.</p>
+<p>The <a
+href="https://satijalab.org/seurat/articles/pbmc3k_tutorial.html">Seurat
+PBMC walkthrough</a> explains the individual functions. The <a
+href="https://www.sc-best-practices.org/preprocessing-visualization/dimensionality-reduction/">guide
+to dimensionality reduction</a> discusses why distances between distant
+UMAP islands can be misleading.</p>
+</div>
+<div id="give-the-clusters-provisional-names" class="section level3">
+<h3>Give the clusters provisional names</h3>
+<p>GEO supplies no cell-type labels for these matrices. We need to
+decide what we will mean by a CD14+ monocyte. I start with marker panels
+adapted from the Seurat walkthrough. A marker is a gene whose expression
+helps identify a population. Several agreeing markers are more
+informative than a single positive or negative count. For example, LYZ
+is shared by several myeloid populations.</p>
+<pre class="r"><code>panels &lt;- list(
+  &quot;CD14+ monocytes&quot; = c(&quot;CD14&quot;, &quot;LYZ&quot;, &quot;S100A8&quot;, &quot;S100A9&quot;, &quot;VCAN&quot;),
+  &quot;FCGR3A+ monocytes&quot; = c(&quot;FCGR3A&quot;, &quot;MS4A7&quot;, &quot;LST1&quot;, &quot;LILRB1&quot;),
+  &quot;T cells&quot; = c(&quot;CD3D&quot;, &quot;CD3E&quot;, &quot;TRAC&quot;),
+  &quot;NK cells&quot; = c(&quot;GNLY&quot;, &quot;KLRD1&quot;, &quot;NKG7&quot;),
+  &quot;B cells&quot; = c(&quot;CD79A&quot;, &quot;MS4A1&quot;, &quot;CD79B&quot;),
+  &quot;Plasma cells&quot; = c(&quot;MZB1&quot;, &quot;JCHAIN&quot;, &quot;SDC1&quot;),
+  &quot;Dendritic cells&quot; = c(&quot;FCER1A&quot;, &quot;CD1C&quot;, &quot;CLEC10A&quot;),
+  &quot;pDCs&quot; = c(&quot;CLEC4C&quot;, &quot;LILRA4&quot;, &quot;IL3RA&quot;),
+  &quot;Platelets&quot; = c(&quot;PPBP&quot;, &quot;PF4&quot;, &quot;GP9&quot;),
+  &quot;Erythroid&quot; = c(&quot;HBB&quot;, &quot;HBA1&quot;, &quot;HBA2&quot;)
+)</code></pre>
+<p>How do we turn the panels into labels? For each gene, take the
+average log-normalised expression in each cluster. Subtract the mean of
+those cluster averages and divide by their standard deviation. The
+result is a <strong>Z score</strong>. A value of +2 means this cluster
+is two standard deviations above the average cluster for that gene. Each
+cluster gets equal weight here, even a small one. A gene with no
+variation contributes zero.</p>
+<p>Now average the Z scores in each panel. I assign the highest scoring
+panel unless it scores below 0.5. I also flag clusters with strong
+natural killer (NK) and B-cell or monocyte signals as Mixed. These
+cut-offs are transparent rules of thumb. The scores are neither
+probabilities nor measures of statistical significance.</p>
+<pre class="r"><code>markers &lt;- unique(unlist(panels))
+x &lt;- rna(pbmc, &quot;data&quot;)[markers, ]
+by_cluster &lt;- split(colnames(pbmc), pbmc$seurat_clusters)
+means &lt;- sapply(by_cluster, function(ids) Matrix::rowMeans(x[, ids, drop = FALSE]))
+z &lt;- scale(t(means))
+z[!is.finite(z)] &lt;- 0
+scores &lt;- sapply(panels, function(g) rowMeans(z[, g, drop = FALSE]))
+labels &lt;- colnames(scores)[max.col(scores, ties.method = &quot;first&quot;)]
+labels[apply(scores, 1, max) &lt; 0.5] &lt;- &quot;Unassigned&quot;
+# Flag clusters with both strong NK and B-cell or monocyte scores.
+mixed_nk &lt;- scores[, &quot;NK cells&quot;] &gt; 1 &amp;
+  pmax(scores[, &quot;B cells&quot;], scores[, &quot;CD14+ monocytes&quot;]) &gt; 1
+labels[mixed_nk] &lt;- &quot;Mixed&quot;
+names(labels) &lt;- rownames(scores)
+data.frame(cluster = names(labels), label = labels, cells = lengths(by_cluster))</code></pre>
+<pre><code>   cluster             label cells
+0        0           T cells  5178
+1        1           B cells  2552
+2        2   CD14+ monocytes  2468
+3        3           T cells  2343
+4        4          NK cells  2230
+5        5           T cells  1650
+6        6           T cells  1498
+7        7           B cells  1352
+8        8           T cells  1344
+9        9           T cells   643
+10      10         Platelets   499
+11      11 FCGR3A+ monocytes   421
+12      12          NK cells   169
+13      13   Dendritic cells   135
+14      14          NK cells   118
+15      15              pDCs    68
+16      16             Mixed    58
+17      17      Plasma cells    56
+18      18             Mixed    50
+19      19         Erythroid    41</code></pre>
+<p><strong>Read down a column</strong> in the heatmap to see where a
+gene is relatively high. Then read across a row. Do CD14, VCAN and the
+S100 genes rise together? Does a different row show more FCGR3A and
+MS4A7? Check CD3D and MS4A1 for unexpected T- and B-cell signals. The
+pDC label refers to plasmacytoid dendritic cells. Averaging over a
+cluster can hide mixtures, so this is a first check of the labels.</p>
+<pre class="r"><code>marker_data &lt;- as.data.frame(as.table(z), responseName = &quot;score&quot;)
+names(marker_data) &lt;- c(&quot;cluster&quot;, &quot;gene&quot;, &quot;score&quot;)
+cluster_names &lt;- paste(names(labels), labels)
+ggplot(marker_data, aes(gene, cluster, fill = score)) +
+  geom_tile() +
+  scale_fill_gradient2(low = &quot;#21668E&quot;, high = &quot;#B94B30&quot;, midpoint = 0) +
+  scale_y_discrete(labels = setNames(cluster_names, names(labels))) +
+  theme(axis.text.x = element_text(angle = 65, hjust = 1)) +
+  labs(x = NULL, y = NULL, fill = &quot;Marker Z&quot;)</code></pre>
+<p><img src="figure/gse250411.Rmd/marker_plot-1.png" alt="" width="1100" style="display: block; margin: auto;" /></p>
+<p>A cell assigned to the CD14+ group need not have a detectable CD14
+UMI. The label describes its cluster. Selecting only individual cells
+with a CD14 count would preferentially select cells in which we captured
+more RNA. For more on marker specificity and reference-based
+alternatives, see <a
+href="https://www.sc-best-practices.org/cellular-structure/annotation/">Single-cell
+best practices on annotation</a>.</p>
+<pre class="r"><code>pbmc$cell_type &lt;- unname(labels[as.character(pbmc$seurat_clusters)])
+composition &lt;- table(pbmc$cell_type, pbmc$condition)
+composition</code></pre>
+<pre><code>                   
+                    control disease
+  B cells              1606    2298
+  CD14+ monocytes       958    1510
+  Dendritic cells        36      99
+  Erythroid              20      21
+  FCGR3A+ monocytes     167     254
+  Mixed                  46      62
+  NK cells             1428    1089
+  pDCs                   22      46
+  Plasma cells            7      49
+  Platelets             204     295
+  T cells              6162    6494</code></pre>
+<pre class="r"><code>round(100 * prop.table(composition, margin = 2), 1)</code></pre>
+<pre><code>                   
+                    control disease
+  B cells              15.1    18.8
+  CD14+ monocytes       9.0    12.4
+  Dendritic cells       0.3     0.8
+  Erythroid             0.2     0.2
+  FCGR3A+ monocytes     1.6     2.1
+  Mixed                 0.4     0.5
+  NK cells             13.4     8.9
+  pDCs                  0.2     0.4
+  Plasma cells          0.1     0.4
+  Platelets             1.9     2.4
+  T cells              57.8    53.2</code></pre>
+<pre class="r"><code>umap &lt;- data.frame(Embeddings(pbmc, &quot;umap&quot;), pbmc[[]])
+names(umap)[1:2] &lt;- c(&quot;UMAP1&quot;, &quot;UMAP2&quot;)
+ggplot(umap, aes(UMAP1, UMAP2, colour = cell_type)) +
+  geom_point(size = 0.25, alpha = 0.65) +
+  facet_wrap(~condition) +
+  guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1))) +
+  labs(colour = NULL) + theme(panel.grid = element_blank())</code></pre>
+<p><img src="figure/gse250411.Rmd/embedding-1.png" alt="" width="1100" style="display: block; margin: auto;" /></p>
+<p>Both panels use the same map. Use the counts and column percentages
+above to judge abundance, since many points overlap. CD14+ monocytes
+represent <strong>9%</strong> of retained control cells and
+<strong>12.4%</strong> of retained cells from the affected brother.
+These are frequencies among recovered cells. Isolation and filtering can
+also change those frequencies.</p>
+<p><strong>Why separate cell types?</strong> Imagine that only monocytes
+express a gene, with ten molecules per monocyte. In a group of 100
+cells, ten monocytes would contribute 100 molecules and twenty would
+contribute 200. The whole sample signal doubled even though expression
+per monocyte was unchanged. Comparing like cells removes this particular
+source of confusion. A shift between different states within monocytes
+could still affect the result.</p>
+</div>
+</div>
+<div id="zoom-in-on-cd14-monocytes" class="section level2">
+<h2>Zoom in on CD14+ monocytes</h2>
+<p>I retain every cell in a cluster labelled CD14+ monocytes and check
+the markers separately in the two brothers. I require 100 cells in each
+sample as a practical guard against very small subsets. This number has
+no bearing on biological replication. If the check fails, go back to the
+marker heatmap and the sample counts.</p>
+<pre class="r"><code>target &lt;- &quot;CD14+ monocytes&quot;
+ids &lt;- colnames(pbmc)[pbmc$cell_type == target]
+meta &lt;- pbmc[[]][ids, ]
+stopifnot(all(table(meta$condition) &gt;= 100))
+raw &lt;- rna(pbmc, &quot;counts&quot;)[, ids, drop = FALSE]
+expr &lt;- rna(pbmc, &quot;data&quot;)[, ids, drop = FALSE]
+stopifnot(identical(colnames(raw), rownames(meta)), identical(dimnames(raw), dimnames(expr)))
+cells &lt;- split(seq_along(ids), meta$condition)
+lengths(cells)</code></pre>
+<pre><code>control disease 
+    958    1510 </code></pre>
+<pre class="r"><code>aggregate(cbind(nCount_RNA, nFeature_RNA, mito) ~ condition, meta, median)</code></pre>
+<pre><code>  condition nCount_RNA nFeature_RNA     mito
+1   control       3743       1568.5 2.593114
+2   disease       2832       1277.5 2.388308</code></pre>
+<pre class="r"><code>check &lt;- c(&quot;CD14&quot;, &quot;LYZ&quot;, &quot;VCAN&quot;, &quot;FCGR3A&quot;, &quot;NKG7&quot;, &quot;CD3D&quot;, &quot;MS4A1&quot;)
+round(sapply(cells, function(i) 100 * Matrix::rowMeans(raw[check, i] &gt; 0)), 1)</code></pre>
+<pre><code>       control disease
+CD14      71.3    65.8
+LYZ       99.2    98.7
+VCAN      86.3    83.6
+FCGR3A     9.3     8.5
+NKG7       8.7     8.5
+CD3D       1.6     2.1
+MS4A1      0.7     1.3</code></pre>
+<p>The last table reports the percentage of cells with at least one UMI
+for each marker. Look for frequent LYZ and VCAN detections,
+comparatively few T- or B-cell markers and a similar broad identity in
+each sample. This checks consistency with the panels we used to choose
+the cells. Since we used LYZ in annotation, a LYZ contrast deserves
+extra caution.</p>
+<div id="did-we-capture-comparable-amounts-of-rna"
+class="section level3">
+<h3>Did we capture comparable amounts of RNA?</h3>
+<p>Across all PBMCs the median UMI counts looked similar. Among these
+monocytes they are <strong>3743</strong> in the control and
+<strong>2832</strong> in the affected brother. Plot the distribution
+before deciding how to interpret zeros.</p>
+<pre class="r"><code>ggplot(meta, aes(nCount_RNA, colour = condition)) +
+  stat_ecdf(linewidth = 1) +
+  geom_hline(yintercept = 0.5, linetype = 2, colour = &quot;grey50&quot;) +
+  scale_colour_manual(values = colours) +
+  labs(x = &quot;Total UMIs per monocyte&quot;, y = &quot;Fraction at or below this count&quot;,
+       colour = NULL)</code></pre>
+<p><img src="figure/gse250411.Rmd/monocyte_depth-1.png" alt="" width="880" style="display: block; margin: auto;" /></p>
+<p>To read this cumulative plot, start at 0.5 on the vertical axis,
+follow the dashed line and read down from each curve. You have just
+recovered the two medians. A curve further left reaches the same
+fraction with fewer UMIs.</p>
+<p>Why might that matter for a rare transcript? Imagine a gene
+contributes one molecule per 1,000 captured molecules <strong>on
+average</strong> in both samples. Under a simple model where each
+capture is an independent draw with the same probability, the
+probability of missing it once is 0.999. Missing it in every one of
+1,000 draws has probability <code>0.999^1000</code>.</p>
+<pre class="r"><code>depth &lt;- c(1000, 3000, 5000)
+data.frame(UMIs = depth, chance_of_detection_pct = round(100 * (1 - 0.999^depth), 1))</code></pre>
+<pre><code>  UMIs chance_of_detection_pct
+1 1000                    63.2
+2 3000                    95.0
+3 5000                    99.3</code></pre>
+<p>The detection probability rises from about 63% to over 99% with no
+change in the assumed RNA fraction. This illustration deliberately holds
+the cells identical. Real cells differ in size, state and RNA capture.
+Total UMIs give a useful proxy for how much we observed, without telling
+us which of those causes dominates. See <a
+href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12502395/">Gilis et
+al. on differential detection</a> for the relationship between
+expression and detection in replicated studies.</p>
+</div>
+</div>
+<div id="three-ways-to-describe-a-change" class="section level2">
+<h2>Three ways to describe a change</h2>
+<div id="how-much-of-the-samples-rna-belongs-to-the-gene"
+class="section level3">
+<h3>1. How much of the sample’s RNA belongs to the gene?</h3>
+<p>For each gene I add the original UMIs over the selected cells,
+separately for each brother. Adding the log-normalised values would give
+a different quantity. In a pseudobulk sum, a cell with many captured
+molecules can contribute more than a cell with few. Later, each cell
+will have one vote in the detection percentage.</p>
+<p>Even if the brothers had identical cells, we would expect more counts
+from the larger sample. Dividing a gene’s count by all UMIs in the
+sample and multiplying by one million gives <strong>counts per
+million</strong> (CPM). But imagine that just a few abundant genes
+become much more abundant. They take up more of the total and other
+genes can appear to fall in relative abundance.</p>
+<p><a href="https://doi.org/10.1186/gb-2010-11-3-r25">Robinson and
+Oshlack</a> proposed the <strong>trimmed mean of M-values</strong> (TMM)
+to estimate a scaling factor for each library. The M-values are the log
+ratios between libraries. The method trims extreme ratios and genes at
+the extremes of abundance, then takes a weighted average of the
+remaining ratios. The idea is that the majority of the genes used to set
+the scale should be relatively stable or have balanced changes in the
+two directions. If most transcripts change together, the data alone
+cannot establish an absolute change in RNA per cell.</p>
+<pre class="r"><code>make_bulk &lt;- function(mat, index) {
+  sums &lt;- vapply(index, function(i) Matrix::rowSums(mat[, i, drop = FALSE]),
+                 numeric(nrow(mat)))
+  rownames(sums) &lt;- rownames(mat)
+  edgeR::calcNormFactors(edgeR::DGEList(sums), method = &quot;TMM&quot;)
+}
+
+bulk &lt;- make_bulk(raw, cells)</code></pre>
+<pre><code>calcNormFactors has been renamed to normLibSizes</code></pre>
+<pre class="r"><code>with(bulk$samples, data.frame(sample = groups, cells = lengths(cells),
+                             UMIs = lib.size, TMM = norm.factors,
+                             effective_size = lib.size * norm.factors, row.names = NULL))</code></pre>
+<pre><code>   sample cells    UMIs       TMM effective_size
+1 control   958 4014292 1.0077012        4045207
+2 disease  1510 4707166 0.9923576        4671192</code></pre>
+<p>The <em>effective library size</em> is the denominator edgeR uses for
+the adjusted CPM. In the RETN table below, read across each row from the
+number of cells with a detection to the total number of UMIs for RETN.
+Check that dividing that sum by the effective size and multiplying by a
+million gives the adjusted CPM.</p>
+<pre class="r"><code>adjusted_cpm &lt;- edgeR::cpm(bulk)
+data.frame(sample = groups,
+           detected_cells = sapply(cells, function(i) sum(raw[&quot;RETN&quot;, i] &gt; 0)),
+           RETN_UMIs = bulk$counts[&quot;RETN&quot;, ],
+           RETN_CPM = round(adjusted_cpm[&quot;RETN&quot;, ], 1), row.names = NULL)</code></pre>
+<pre><code>   sample detected_cells RETN_UMIs RETN_CPM
+1 control            304       578    142.9
+2 disease           1168      3918    838.8</code></pre>
+<p>To compare samples I subtract the control log2 CPM from the disease
+log2 CPM. Subtracting logarithms is the same as taking the logarithm of
+a ratio. A log2 fold change of +1 means twice as much, 0 means the same
+and −1 means half as much. Raise 2 to the power of the log2 fold change
+to return to a ratio.</p>
+<p>What if a gene has zero counts in one sample? The logarithm of zero
+is undefined. I use <a
+href="https://bioconductor.org/packages/release/bioc/manuals/edgeR/man/edgeR.pdf">edgeR’s
+<code>cpm</code> function</a> with <code>prior.count = 2</code>. It adds
+a small amount scaled to each library size when taking logs. This pulls
+ratios based on a few counts towards one. It explains why the answer can
+differ slightly from dividing the two CPM values we calculated before
+adding the prior count.</p>
+<pre class="r"><code>bulk_fc &lt;- function(y) {
+  log_cpm &lt;- edgeR::cpm(y, log = TRUE, prior.count = 2)
+  log_cpm[, &quot;disease&quot;] - log_cpm[, &quot;control&quot;]
+}
+fc &lt;- bulk_fc(bulk)
+c(log2FC = unname(fc[&quot;RETN&quot;]), ratio = unname(2^fc[&quot;RETN&quot;]))</code></pre>
+<pre><code>  log2FC    ratio 
+2.549562 5.854564 </code></pre>
+</div>
+<div id="how-widespread-is-detection-and-how-high-are-positive-values"
+class="section level3">
+<h3>2. How widespread is detection and how high are positive
+values?</h3>
+<p>If detection rises from 20% to 30%, the difference is <strong>10
+percentage points</strong>. The relative increase is 50%. I report
+percentage points (<code>pp</code>) because they are easy to compare
+across genes and still work when the control percentage is zero.</p>
+<p>For cells with a detection I also calculate the mean of the
+log-normalised expression. Undetected cells have a log-normalised value
+of zero, so we can sum the whole row and divide by the number of
+detected cells. If no cell has a detection the mean is undefined and we
+record <code>NA</code>. This conditional mean can change simply because
+the cells crossing the detection threshold changed. It is not a direct
+measure of transcription rate.</p>
+<pre class="r"><code>detected &lt;- sapply(cells, function(i) Matrix::rowSums(raw[, i] &gt; 0))
+pct &lt;- 100 * sweep(detected, 2, lengths(cells), &quot;/&quot;)
+positive &lt;- sapply(cells, function(i) Matrix::rowSums(expr[, i])) / detected
+positive[detected == 0] &lt;- NA_real_
+round(pct[c(&quot;RETN&quot;, &quot;LYZ&quot;, &quot;HBB&quot;), ], 1)</code></pre>
+<pre><code>     control disease
+RETN    31.7    77.4
+LYZ     99.2    98.7
+HBB      8.9     1.7</code></pre>
+<p><strong>Which genes should we inspect?</strong></p>
+<p>I keep genes detected in at least 5% of <strong>either</strong>
+sample’s monocytes. That is at least 48 control cells or 76 cells from
+the affected brother. Requiring 5% in both would discard genes seen in
+just one sample. Lowering the threshold would admit more genes limited
+to rare states, along with more ratios driven by small counts. It has no
+role in estimating the library sizes above.</p>
+<pre class="r"><code>keep &lt;- pmax(pct[, &quot;control&quot;], pct[, &quot;disease&quot;]) &gt;= 5
+genes &lt;- rownames(raw)[keep]
+effects &lt;- data.frame(
+  row.names = genes, gene = genes, log2FC = fc[genes],
+  pct_control = pct[genes, &quot;control&quot;], pct_disease = pct[genes, &quot;disease&quot;],
+  delta_pp = pct[genes, &quot;disease&quot;] - pct[genes, &quot;control&quot;],
+  positive_control = positive[genes, &quot;control&quot;],
+  positive_disease = positive[genes, &quot;disease&quot;]
+)
+nrow(effects)</code></pre>
+<pre><code>[1] 7009</code></pre>
+<p>Our three examples let us see the distinction. <a
+href="https://www.ncbi.nlm.nih.gov/gene/56729">RETN</a> encodes
+resistin, <a href="https://www.ncbi.nlm.nih.gov/gene/4069">LYZ</a>
+encodes lysozyme and <a
+href="https://www.ncbi.nlm.nih.gov/gene/3043">HBB</a> encodes the beta
+subunit of haemoglobin.</p>
+<pre class="r"><code>examples &lt;- intersect(c(&quot;RETN&quot;, &quot;LYZ&quot;, &quot;HBB&quot;), genes)
+knitr::kable(effects[examples, ], row.names = FALSE, digits = 2,
+             col.names = c(&quot;Gene&quot;, &quot;log2FC&quot;, &quot;Control %&quot;, &quot;Disease %&quot;, &quot;Change (pp)&quot;,
+                           &quot;Control positive mean&quot;, &quot;Disease positive mean&quot;))</code></pre>
+<table>
+<colgroup>
+<col width="5%" />
+<col width="7%" />
+<col width="11%" />
+<col width="11%" />
+<col width="13%" />
+<col width="25%" />
+<col width="25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Gene</th>
+<th align="right">log2FC</th>
+<th align="right">Control %</th>
+<th align="right">Disease %</th>
+<th align="right">Change (pp)</th>
+<th align="right">Control positive mean</th>
+<th align="right">Disease positive mean</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">RETN</td>
+<td align="right">2.55</td>
+<td align="right">31.73</td>
+<td align="right">77.35</td>
+<td align="right">45.62</td>
+<td align="right">1.62</td>
+<td align="right">2.32</td>
+</tr>
+<tr class="even">
+<td align="left">LYZ</td>
+<td align="right">-0.69</td>
+<td align="right">99.16</td>
+<td align="right">98.68</td>
+<td align="right">-0.49</td>
+<td align="right">4.41</td>
+<td align="right">3.95</td>
+</tr>
+<tr class="odd">
+<td align="left">HBB</td>
+<td align="right">3.67</td>
+<td align="right">8.87</td>
+<td align="right">1.72</td>
+<td align="right">-7.15</td>
+<td align="right">1.41</td>
+<td align="right">1.71</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>RETN</strong> is detected in more cells of the affected
+brother. Its mean among positive cells is higher too.</li>
+<li><strong>LYZ</strong> is detected in almost every cell in both
+samples. The smaller positive mean in the affected brother tells us
+something the detection percentages alone miss.</li>
+<li><strong>HBB</strong> has a large positive fold change and a negative
+detection difference. Hold on to this apparent contradiction. What
+distribution of counts could produce it?</li>
+</ul>
+</div>
+<div id="how-do-the-distributions-differ" class="section level3">
+<h3>3. How do the distributions differ?</h3>
+<p><strong>How often does one cell outrank another?</strong></p>
+<p>Pick one monocyte from each brother and compare their log-normalised
+expression for a gene. Give the affected brother’s cell one point if its
+value is higher, half a point if tied and zero if lower. Average over
+every possible pair. This is the <strong>area under the receiver
+operating characteristic curve</strong> (AUROC), also called AUC.</p>
+<p>Here are two control values and two disease values. Try scoring the
+four comparisons before running the code.</p>
+<pre class="r"><code>pairs &lt;- expand.grid(control = c(0, 2), disease = c(0, 3))
+pairs$points &lt;- with(pairs, (disease &gt; control) + 0.5 * (disease == control))
+pairs</code></pre>
+<pre><code>  control disease points
+1       0       0    0.5
+2       2       0    0.0
+3       0       3    1.0
+4       2       3    1.0</code></pre>
+<pre class="r"><code>mean(pairs$points)</code></pre>
+<pre><code>[1] 0.625</code></pre>
+<p>Two wins and a tie give 2.5 points out of four, or 0.625. A score
+near one favours the affected brother. A score near zero favours the
+control. A score of 0.5 gives no directional preference. With many
+zeros, many pairs will tie, keeping the score close to 0.5 even when the
+few positive cells differ considerably.</p>
+<p>The shortcut in the next function sorts both groups together and
+gives tied observations their average rank. With <code>n1</code> disease
+cells, the lowest possible rank sum is <code>1 + 2 + ... + n1</code>.
+Every time one of those cells outranks a control cell, the sum goes up
+by one. Subtracting the minimum gives the Mann–Whitney U statistic.
+Dividing by the number of pairs recovers the average score. We use this
+<a href="https://pubmed.ncbi.nlm.nih.gov/7063747/">probability
+interpretation of AUROC</a> without computing a Wilcoxon P value.</p>
+<p><strong>Could the distributions differ even with an AUROC of
+0.5?</strong></p>
+<p>Consider two control values of 1 and two disease values of 0 and 2.
+Both means are 1. One disease value always loses and the other always
+wins. The AUROC is exactly 0.5, yet the distributions have no values in
+common.</p>
+<p>A complementary measure is the <strong>first Wasserstein
+distance</strong>. For two equally sized groups, sort each group and
+match the smallest values, then the next smallest, and so on. Average
+the absolute gaps. For this example the gaps are both 1. For unequal
+group sizes we can calculate the same distance as the <a
+href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.wasserstein_distance.html">area
+between the two cumulative curves</a>.</p>
+<p>The function walks along the pooled expression values from low to
+high. At a disease cell it adds <code>1/n1</code> to the difference in
+cumulative fractions. At a control cell it subtracts <code>1/n0</code>.
+Between consecutive values the gap stays constant, so the area of that
+strip is the absolute gap times the width. Ties have zero width. The
+total is an unsigned distance in the units of the input, here natural
+log expression after normalisation.</p>
+<pre class="r"><code>compare_cells &lt;- function(values, disease) {
+  n1 &lt;- sum(disease)
+  n0 &lt;- length(values) - n1
+  u &lt;- sum(rank(values, ties.method = &quot;average&quot;)[disease]) - n1 * (n1 + 1) / 2
+  ord &lt;- order(values)
+  gap &lt;- cumsum(ifelse(disease[ord], 1 / n1, -1 / n0))
+  # Tied observations contribute zero width.
+  area &lt;- sum(abs(head(gap, -1)) * diff(values[ord]))
+  c(auc = u / (n1 * n0), wasserstein = area)
+}</code></pre>
+<pre class="r"><code>two_groups &lt;- c(FALSE, FALSE, TRUE, TRUE)
+compare_cells(c(0, 2, 0, 3), two_groups)</code></pre>
+<pre><code>        auc wasserstein 
+      0.625       0.500 </code></pre>
+<pre class="r"><code>compare_cells(c(1, 1, 0, 2), two_groups)</code></pre>
+<pre><code>        auc wasserstein 
+        0.5         1.0 </code></pre>
+<pre class="r"><code>stopifnot(isTRUE(all.equal(unname(compare_cells(c(1, 1, 0, 2), two_groups)), c(0.5, 1))))</code></pre>
+<p>Now apply both measures to every retained gene, keeping the same
+order of cells in the expression matrix and the sample labels. We
+include the zeros. The table is sorted by distance so the first row has
+the largest overall distributional difference on this scale.</p>
+<pre class="r"><code># Check the direction, tied zeros and unequal group sizes.
+test_group &lt;- c(FALSE, FALSE, TRUE, TRUE, TRUE)
+stopifnot(isTRUE(all.equal(unname(compare_cells(rep(0, 5), test_group)), c(0.5, 0))),
+          isTRUE(all.equal(unname(compare_cells(as.numeric(test_group), test_group)), c(1, 1))))
+
+# Only the selected genes in this cell type are converted to a dense matrix.
+distances &lt;- t(apply(as.matrix(expr[genes, ]), 1, compare_cells,
+                     disease = meta$condition == &quot;disease&quot;))
+stopifnot(identical(rownames(distances), effects$gene))
+effects &lt;- cbind(effects, distances)
+by_distance &lt;- effects[order(-effects$wasserstein), ]
+knitr::kable(head(by_distance[c(&quot;gene&quot;, &quot;log2FC&quot;, &quot;delta_pp&quot;, &quot;auc&quot;, &quot;wasserstein&quot;)], 10),
+             digits = 3, row.names = FALSE)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">gene</th>
+<th align="right">log2FC</th>
+<th align="right">delta_pp</th>
+<th align="right">auc</th>
+<th align="right">wasserstein</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">RETN</td>
+<td align="right">2.550</td>
+<td align="right">45.618</td>
+<td align="right">0.800</td>
+<td align="right">1.278</td>
+</tr>
+<tr class="even">
+<td align="left">STXBP2</td>
+<td align="right">1.242</td>
+<td align="right">11.751</td>
+<td align="right">0.749</td>
+<td align="right">0.829</td>
+</tr>
+<tr class="odd">
+<td align="left">LSP1</td>
+<td align="right">0.909</td>
+<td align="right">6.180</td>
+<td align="right">0.718</td>
+<td align="right">0.564</td>
+</tr>
+<tr class="even">
+<td align="left">IFITM3</td>
+<td align="right">0.750</td>
+<td align="right">11.155</td>
+<td align="right">0.633</td>
+<td align="right">0.506</td>
+</tr>
+<tr class="odd">
+<td align="left">HLA-DPA1</td>
+<td align="right">-0.709</td>
+<td align="right">-19.098</td>
+<td align="right">0.379</td>
+<td align="right">0.499</td>
+</tr>
+<tr class="even">
+<td align="left">CALHM6</td>
+<td align="right">3.941</td>
+<td align="right">28.438</td>
+<td align="right">0.646</td>
+<td align="right">0.477</td>
+</tr>
+<tr class="odd">
+<td align="left">LYZ</td>
+<td align="right">-0.695</td>
+<td align="right">-0.489</td>
+<td align="right">0.245</td>
+<td align="right">0.474</td>
+</tr>
+<tr class="even">
+<td align="left">HLA-DRA</td>
+<td align="right">-0.567</td>
+<td align="right">-10.803</td>
+<td align="right">0.380</td>
+<td align="right">0.454</td>
+</tr>
+<tr class="odd">
+<td align="left">HLA-DPB1</td>
+<td align="right">-0.777</td>
+<td align="right">-17.865</td>
+<td align="right">0.389</td>
+<td align="right">0.450</td>
+</tr>
+<tr class="even">
+<td align="left">EEF2</td>
+<td align="right">-0.432</td>
+<td align="right">-12.024</td>
+<td align="right">0.382</td>
+<td align="right">0.390</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="read-the-plots-together" class="section level3">
+<h3>Read the plots together</h3>
+<p>In the scatter plot each point is a gene. Moving to the right means
+detection is more frequent in the affected brother. Moving up means
+higher relative RNA abundance in his pseudobulk profile. Colour encodes
+the probability of outranking a control cell, with grey near 0.5.</p>
+<pre class="r"><code>ggplot(effects, aes(delta_pp, log2FC, colour = auc)) +
+  geom_hline(yintercept = 0, colour = &quot;grey70&quot;) +
+  geom_vline(xintercept = 0, colour = &quot;grey70&quot;) +
+  geom_point(alpha = 0.65, size = 1.3) +
+  geom_text(data = effects[examples, ], aes(label = gene), colour = &quot;#162D42&quot;,
+            nudge_y = 0.24, fontface = &quot;bold&quot;, size = 3.5) +
+  scale_colour_gradient2(low = colours[1], mid = &quot;#999999&quot;, high = colours[2],
+                         midpoint = 0.5, name = &quot;AUROC&quot;) +
+  labs(x = &quot;Detection difference (percentage points)&quot;, y = &quot;Pseudobulk log2 fold change&quot;,
+       title = &quot;CD14+ monocytes&quot;, subtitle = &quot;Positive differences indicate higher values in the affected brother&quot;)</code></pre>
+<p><img src="figure/gse250411.Rmd/effect_plot-1.png" alt="" width="880" style="display: block; margin: auto;" /></p>
+<p>Look in the upper left for HBB. The two axes disagree. Now compare
+the cumulative curves for our examples. The height at zero gives the
+fraction of cells <strong>without</strong> a detection. If a curve stays
+lower at a given expression value, a larger fraction of that sample’s
+cells lie above that value. The Wasserstein distance adds up the area
+between the lines, even if they cross.</p>
+<pre class="r"><code>show_genes &lt;- examples
+example_data &lt;- do.call(rbind, lapply(show_genes, function(g) {
+  data.frame(gene = g, condition = meta$condition, value = as.numeric(expr[g, ]))
+}))
+ggplot(example_data, aes(value, colour = condition)) +
+  stat_ecdf(geom = &quot;step&quot;, linewidth = 0.9) +
+  facet_wrap(~gene, scales = &quot;free_x&quot;) +
+  theme(legend.position = &quot;bottom&quot;) +
+  scale_colour_manual(values = colours) +
+  labs(x = &quot;log(1 + UMIs per 10,000)&quot;, y = &quot;Cumulative fraction&quot;, colour = NULL)</code></pre>
+<p><img src="figure/gse250411.Rmd/ecdf-1.png" alt="" width="1100" style="display: block; margin: auto;" /></p>
+<p>For RETN the separation is visible at zero. For LYZ the curves
+separate mostly among the positive cells. For HBB the very top of the
+distribution matters. A single cell is a tiny step on this plot, so we
+will inspect the original counts as well.</p>
+</div>
+</div>
+<div id="would-another-sample-of-cells-tell-the-same-story"
+class="section level2">
+<h2>Would another sample of cells tell the same story?</h2>
+<p>We have more monocytes from one brother and lower median UMI counts
+in that sample. To separate these two issues I repeat the comparison
+under two sampling rules. Each rule uses the same number of cells per
+brother.</p>
+<ul>
+<li><strong>Equal cell numbers.</strong> Draw the same number from each
+sample at random. This retains each brother’s original mix of low- and
+high-UMI cells on average.</li>
+<li><strong>Equal cell numbers with similar UMI counts.</strong> Pool
+the cells and divide them into ten groups by total UMIs. These groups
+are called deciles. Within each group draw the same number from each
+brother. Matching within a range makes the depth distributions more
+alike, though the counts within a range can still differ.</li>
+</ul>
+<div id="decide-how-many-cells-to-draw" class="section level3">
+<h3>Decide how many cells to draw</h3>
+<p>If one range contains 50 control cells and 100 disease cells, we
+could draw 50 from each. But then the same 50 control cells would appear
+every time. I use 80% of the smaller group, or 40 from each in this
+example. The 80% is a practical choice to leave some variation in both
+samples.</p>
+<pre class="r"><code>breaks &lt;- unique(quantile(meta$nCount_RNA, seq(0, 1, by = 0.1)))
+bins &lt;- cut(meta$nCount_RNA, breaks, include.lowest = TRUE)
+bin_counts &lt;- table(bins, meta$condition)
+take &lt;- floor(0.8 * apply(bin_counts, 1, min))
+cbind(bin_counts, per_sample = take)</code></pre>
+<pre><code>                    control disease per_sample
+[504,1.1e+03]            67     180         53
+(1.1e+03,1.68e+03]       63     184         50
+(1.68e+03,2.2e+03]       85     162         68
+(2.2e+03,2.69e+03]       75     171         60
+(2.69e+03,3.16e+03]      85     162         68
+(3.16e+03,3.67e+03]      90     157         72
+(3.67e+03,4.32e+03]      87     159         69
+(4.32e+03,5.07e+03]     123     124         98
+(5.07e+03,6.36e+03]     120     127         96
+(6.36e+03,1.33e+04]     163      84         67</code></pre>
+<pre class="r"><code>stopifnot(sum(take) &gt;= 50)</code></pre>
+<p>Adding the last column gives <strong>701 cells per brother</strong>
+per draw. Within each draw we sample without replacement so a cell is
+never counted twice. Across draws we deliberately reuse cells. This is
+subsampling. The 50 draws do not turn either brother into 50 donors.</p>
+<pre class="r"><code>draw_cells &lt;- function(i) {
+  pool &lt;- split(i, bins[i])
+  unlist(Map(function(v, n) v[sample.int(length(v), n)], pool, take),
+         use.names = FALSE)
+}
+
+set.seed(seed)
+subsets &lt;- replicate(50, lapply(cells, draw_cells), simplify = FALSE)
+equal_subsets &lt;- replicate(50, lapply(cells, function(i) sample(i, sum(take))),
+                           simplify = FALSE)
+stopifnot(all(vapply(subsets, function(s) {
+  all(lengths(s) == sum(take)) &amp;&amp;
+    all(table(bins[s$control]) == take) &amp;&amp; all(table(bins[s$disease]) == take)
+}, logical(1))))</code></pre>
+</div>
+<div id="check-that-matching-did-what-we-intended"
+class="section level3">
+<h3>Check that matching did what we intended</h3>
+<p>The two right-hand columns below show the median UMI count in each
+sample, averaged over the 50 draws. The gap should narrow after
+matching. Taking fewer cells alone has little reason to remove the
+gap.</p>
+<pre class="r"><code>draw_depth &lt;- function(draw) {
+  vapply(draw, function(i) median(meta$nCount_RNA[i]), numeric(1))
+}
+depth_check &lt;- rbind(
+  &quot;All cells&quot; = draw_depth(cells),
+  &quot;Equal numbers&quot; = rowMeans(sapply(equal_subsets, draw_depth)),
+  &quot;Matched by UMIs&quot; = rowMeans(sapply(subsets, draw_depth))
+)
+knitr::kable(depth_check, digits = 0)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">control</th>
+<th align="right">disease</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">All cells</td>
+<td align="right">3743</td>
+<td align="right">2832</td>
+</tr>
+<tr class="even">
+<td align="left">Equal numbers</td>
+<td align="right">3765</td>
+<td align="right">2833</td>
+</tr>
+<tr class="odd">
+<td align="left">Matched by UMIs</td>
+<td align="right">3535</td>
+<td align="right">3521</td>
+</tr>
+</tbody>
+</table>
+<p>We can now ask how much the <strong>detection difference</strong>
+changes. Keep the original list of genes fixed. Changing the filter in
+each draw would change which genes we were comparing. For each gene,
+summarise the 50 differences by their median.</p>
+<pre class="r"><code>binary &lt;- raw[genes, ] &gt; 0
+detection_gap &lt;- function(i) {
+  100 * (Matrix::rowMeans(binary[, i$disease, drop = FALSE]) -
+         Matrix::rowMeans(binary[, i$control, drop = FALSE]))
+}
+equal_pp &lt;- apply(sapply(equal_subsets, detection_gap), 1, median)
+matched_pp &lt;- apply(sapply(subsets, detection_gap), 1, median)
+stopifnot(identical(names(matched_pp), effects$gene),
+          identical(names(equal_pp), effects$gene))
+effects$matched_delta_pp &lt;- matched_pp
+pp &lt;- cbind(all_cells = effects$delta_pp, equal_numbers = equal_pp,
+            matched_UMIs = matched_pp)
+knitr::kable(rbind(pp[examples, ], &quot;Median across genes&quot; = apply(pp, 2, median)),
+             digits = 2)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">all_cells</th>
+<th align="right">equal_numbers</th>
+<th align="right">matched_UMIs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">RETN</td>
+<td align="right">45.62</td>
+<td align="right">45.65</td>
+<td align="right">49.07</td>
+</tr>
+<tr class="even">
+<td align="left">LYZ</td>
+<td align="right">-0.49</td>
+<td align="right">-0.57</td>
+<td align="right">0.00</td>
+</tr>
+<tr class="odd">
+<td align="left">HBB</td>
+<td align="right">-7.15</td>
+<td align="right">-7.28</td>
+<td align="right">-6.99</td>
+</tr>
+<tr class="even">
+<td align="left">Median across genes</td>
+<td align="right">-3.18</td>
+<td align="right">-3.14</td>
+<td align="right">-0.43</td>
+</tr>
+</tbody>
+</table>
+<p>Read the bottom row first. The median gap changes from -3.18
+percentage points using all cells to -3.14 after equalising cell
+numbers. After matching total UMIs it is -0.43 points. This shift
+towards zero suggests that differences in the amount of captured RNA
+contribute to the broad pattern of fewer detections in the affected
+brother. RETN behaves differently. Its gap remains large and positive
+even in the matched comparison.</p>
+<p>Matching is a sensitivity check. A biologically larger or more active
+cell can contain more RNA. By selecting cells of similar depth we may
+remove part of the biology too. I keep both the full and matched
+estimates.</p>
+</div>
+<div id="how-stable-is-the-fold-change" class="section level3">
+<h3>How stable is the fold change?</h3>
+<p>I sum raw counts again and recalculate the TMM factors in every
+matched draw. Each row of <code>draws</code> is one gene. Its 50 columns
+answer what we would have seen with different subsets of these same
+cells.</p>
+<pre class="r"><code>pseudobulk_fc &lt;- function(mat, index) bulk_fc(make_bulk(mat, index))
+draws &lt;- sapply(subsets, function(i) pseudobulk_fc(raw, i)[genes])</code></pre>
+<pre><code>calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes</code></pre>
+<pre class="r"><code>stopifnot(identical(rownames(draws), effects$gene))
+interval &lt;- t(apply(draws, 1, quantile, probs = c(0.1, 0.5, 0.9)))
+effects$matched_p10 &lt;- interval[, 1]
+effects$matched_median &lt;- interval[, 2]
+effects$matched_p90 &lt;- interval[, 3]
+effects$sign_agreement &lt;- rowMeans(sign(draws) == sign(effects$log2FC))</code></pre>
+<p>The dot shows the original fold change. The line covers the middle
+80% of the matched estimates, from the 10th to the 90th percentile. A
+line crossing zero is a reason to check why the direction changes.
+<code>sign_agreement</code> records the fraction of draws with the same
+sign as the full estimate. A value of 1 means all 50 agreed. This gives
+us <strong>no confidence interval across people</strong>. Even perfect
+agreement could reflect a difference in sample handling.</p>
+<pre class="r"><code>largest &lt;- head(effects[order(-abs(effects$log2FC)), ], 15)
+ggplot(largest, aes(y = reorder(gene, log2FC))) +
+  geom_vline(xintercept = 0, colour = &quot;grey70&quot;) +
+  geom_segment(aes(x = matched_p10, xend = matched_p90, yend = reorder(gene, log2FC)),
+               linewidth = 1.5, colour = &quot;#007C83&quot;) +
+  geom_point(aes(x = log2FC), colour = &quot;#B94B30&quot;, size = 2.5) +
+  labs(y = NULL, x = &quot;Disease versus control log2 fold change&quot;)</code></pre>
+<p><img src="figure/gse250411.Rmd/stability_plot-1.png" alt="" width="880" style="display: block; margin: auto;" /></p>
+</div>
+</div>
+<div id="how-can-a-single-barcode-change-the-conclusion"
+class="section level2">
+<h2>How can a single barcode change the conclusion?</h2>
+<div id="go-back-to-the-counts" class="section level3">
+<h3>Go back to the counts</h3>
+<p>For each example I find the barcode contributing the most UMIs for
+that gene in the affected brother. I then leave out just that barcode,
+recompute the two library sizes and normalisation factors, and compare
+the estimates. The barcode can differ between genes. The full dataset
+stays intact.</p>
+<pre class="r"><code>influence &lt;- do.call(rbind, lapply(examples, function(g) {
+  values &lt;- raw[g, cells$disease]
+  reduced &lt;- cells
+  reduced$disease &lt;- cells$disease[-which.max(values)]
+  data.frame(gene = g, largest = max(values), total = sum(values),
+             top_percent = 100 * max(values) / sum(values),
+             full = effects[g, &quot;log2FC&quot;],
+             leave_one_out = pseudobulk_fc(raw, reduced)[g])
+}))</code></pre>
+<pre><code>calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes</code></pre>
+<pre class="r"><code>knitr::kable(influence, row.names = FALSE, digits = 2)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">gene</th>
+<th align="right">largest</th>
+<th align="right">total</th>
+<th align="right">top_percent</th>
+<th align="right">full</th>
+<th align="right">leave_one_out</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">RETN</td>
+<td align="right">17</td>
+<td align="right">3918</td>
+<td align="right">0.43</td>
+<td align="right">2.55</td>
+<td align="right">2.54</td>
+</tr>
+<tr class="even">
+<td align="left">LYZ</td>
+<td align="right">128</td>
+<td align="right">27592</td>
+<td align="right">0.46</td>
+<td align="right">-0.69</td>
+<td align="right">-0.70</td>
+</tr>
+<tr class="odd">
+<td align="left">HBB</td>
+<td align="right">1349</td>
+<td align="right">1374</td>
+<td align="right">98.18</td>
+<td align="right">3.67</td>
+<td align="right">-2.00</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>knitr::kable(effects[examples, c(&quot;gene&quot;, &quot;delta_pp&quot;, &quot;matched_delta_pp&quot;,
+                                &quot;auc&quot;, &quot;sign_agreement&quot;)], row.names = FALSE, digits = 3)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">gene</th>
+<th align="right">delta_pp</th>
+<th align="right">matched_delta_pp</th>
+<th align="right">auc</th>
+<th align="right">sign_agreement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">RETN</td>
+<td align="right">45.618</td>
+<td align="right">49.073</td>
+<td align="right">0.800</td>
+<td align="right">1.00</td>
+</tr>
+<tr class="even">
+<td align="left">LYZ</td>
+<td align="right">-0.489</td>
+<td align="right">0.000</td>
+<td align="right">0.245</td>
+<td align="right">1.00</td>
+</tr>
+<tr class="odd">
+<td align="left">HBB</td>
+<td align="right">-7.151</td>
+<td align="right">-6.990</td>
+<td align="right">0.464</td>
+<td align="right">0.38</td>
+</tr>
+</tbody>
+</table>
+<p>In the first table, <code>largest</code> is one barcode’s count for
+the gene and <code>total</code> is the sum of that gene’s UMIs across
+the affected brother’s monocytes. The denominator here is one gene
+across many cells. Next we turn the question around. What fraction of
+the RNA <strong>within that one barcode</strong> is HBB?</p>
+<pre class="r"><code>hbb_counts &lt;- raw[&quot;HBB&quot;, cells$disease]
+peak &lt;- cells$disease[which.max(hbb_counts)]
+inspect &lt;- c(&quot;HBB&quot;, &quot;HBA1&quot;, &quot;HBA2&quot;, &quot;CD14&quot;, &quot;LYZ&quot;, &quot;VCAN&quot;, &quot;S100A8&quot;, &quot;S100A9&quot;)
+profile &lt;- data.frame(
+  gene = inspect,
+  UMIs = as.numeric(raw[inspect, peak]),
+  percent_of_barcode = 100 * as.numeric(raw[inspect, peak]) / meta$nCount_RNA[peak]
+)
+knitr::kable(profile, digits = 2)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">gene</th>
+<th align="right">UMIs</th>
+<th align="right">percent_of_barcode</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">HBB</td>
+<td align="right">1349</td>
+<td align="right">36.15</td>
+</tr>
+<tr class="even">
+<td align="left">HBA1</td>
+<td align="right">9</td>
+<td align="right">0.24</td>
+</tr>
+<tr class="odd">
+<td align="left">HBA2</td>
+<td align="right">14</td>
+<td align="right">0.38</td>
+</tr>
+<tr class="even">
+<td align="left">CD14</td>
+<td align="right">4</td>
+<td align="right">0.11</td>
+</tr>
+<tr class="odd">
+<td align="left">LYZ</td>
+<td align="right">15</td>
+<td align="right">0.40</td>
+</tr>
+<tr class="even">
+<td align="left">VCAN</td>
+<td align="right">6</td>
+<td align="right">0.16</td>
+</tr>
+<tr class="odd">
+<td align="left">S100A8</td>
+<td align="right">88</td>
+<td align="right">2.36</td>
+</tr>
+<tr class="even">
+<td align="left">S100A9</td>
+<td align="right">61</td>
+<td align="right">1.63</td>
+</tr>
+</tbody>
+</table>
+<p>That barcode accounts for <strong>98.2%</strong> of all HBB counts in
+this sample’s monocytes. HBB in turn accounts for <strong>36.1%</strong>
+of all its UMIs. It also contains myeloid markers. This combination
+warrants investigation. Was there a second cell in the droplet? Was
+there free RNA from lysed red cells? Was the cell assigned to the wrong
+cluster? The <a
+href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7763177/">SoupX paper</a>
+explains how haemoglobin transcripts can appear in other cell types. The
+count profile alone cannot identify the cause.</p>
+</div>
+<div id="why-is-the-line-for-hbb-so-wide" class="section level3">
+<h3>Why is the line for HBB so wide?</h3>
+<p>We saved the cell indices for each draw. This lets us ask a more
+precise question than whether the sign changed. What happened in the
+draws that included this barcode compared with the ones that missed
+it?</p>
+<pre class="r"><code>included &lt;- vapply(subsets, function(i) peak %in% i$disease, logical(1))
+hbb_draws &lt;- data.frame(
+  draw = seq_along(subsets), log2FC = draws[&quot;HBB&quot;, ],
+  peak_barcode = ifelse(included, &quot;Included&quot;, &quot;Absent&quot;)
+)
+ggplot(hbb_draws, aes(draw, log2FC, colour = peak_barcode)) +
+  geom_hline(yintercept = 0, colour = &quot;grey55&quot;, linetype = 2) +
+  geom_point(size = 2.6) +
+  scale_colour_manual(values = c(Absent = &quot;#4D6482&quot;, Included = &quot;#AE4B20&quot;)) +
+  labs(x = &quot;Matched draw&quot;, y = &quot;HBB log2 fold change&quot;,
+       colour = &quot;Largest contributor&quot;)</code></pre>
+<p><img src="figure/gse250411.Rmd/hbb_draws-1.png" alt="" width="880" style="display: block; margin: auto;" /></p>
+<p>Each point is one draw. The horizontal position just identifies the
+draw. The barcode appeared in 19 of the 50 draws. Compare that plot with
+the leave-one-out table. Removing one barcode changes the HBB log2 fold
+change from 3.67 to -2. The two bands show why a median alone can
+mislead. If the barcode happens to enter slightly more than half the
+draws the median can be positive. With another draw sequence it could be
+negative. The important observation is the dependence on one barcode. I
+would flag this result and report both estimates. Automatically deleting
+cells because they change a result would favour whichever conclusion we
+wanted to see.</p>
+</div>
+<div id="which-gene-would-you-follow-up" class="section level3">
+<h3>Which gene would you follow up?</h3>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Gene</th>
+<th align="left">What the measurements show in this pair</th>
+<th align="left">What I would check next</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">RETN</td>
+<td align="left">Both detection and relative abundance are higher in the
+affected brother. The direction survives matching and leaving out the
+largest contributor.</td>
+<td align="left">Does the difference recur in independent donors and
+within comparable monocyte states?</td>
+</tr>
+<tr class="even">
+<td align="left">LYZ</td>
+<td align="left">Most cells in both samples have a detection. Expression
+among those cells differs.</td>
+<td align="left">Does the result persist with an annotation that does
+not use LYZ?</td>
+</tr>
+<tr class="odd">
+<td align="left">HBB</td>
+<td align="left">Most of the affected sample’s HBB signal depends on a
+single barcode.</td>
+<td align="left">Review its cell identity, doublet evidence and
+background RNA before proposing a monocyte mechanism.</td>
+</tr>
+</tbody>
+</table>
+<p>These genes illustrate different patterns chosen after inspecting the
+data. An independent study would be needed to evaluate them as a
+signature.</p>
+</div>
+</div>
+<div id="do-genes-in-the-same-pathway-move-together"
+class="section level2">
+<h2>Do genes in the same pathway move together?</h2>
+<p>The <a
+href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE250411">GEO
+study summary</a> mentions phagosomes, lysosomes, cholesterol and fatty
+acid metabolism. Phagosomes are compartments that enclose engulfed
+material. Lysosomes contain enzymes that help break it down. A pathway
+can involve dozens of genes. We can ask whether its members tend to
+appear together towards one end of our ranked list.</p>
+<p>I use six sets from the <a
+href="https://maayanlab.cloud/Enrichr/geneSetLibrary?mode=text&amp;libraryName=KEGG_2021_Human">Enrichr
+KEGG 2021 Human library</a>. Each line of this tab-separated file gives
+a pathway name, a description field and gene symbols. We download the
+definitions only. No expression data leave this R session. The printed
+checksum identifies the file used in this run. <a
+href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4987924/">Enrichr</a>
+provides the membership lists. We calculate our own descriptive
+summary.</p>
+<pre class="r"><code>gmt_url &lt;- paste0(&quot;https://maayanlab.cloud/Enrichr/geneSetLibrary&quot;,
+                  &quot;?mode=text&amp;libraryName=KEGG_2021_Human&quot;)
+gmt &lt;- tempfile(fileext = &quot;.gmt&quot;)
+download.file(gmt_url, gmt, mode = &quot;wb&quot;, quiet = TRUE)
+unname(tools::md5sum(gmt))</code></pre>
+<pre><code>[1] &quot;c3551d68425f44f23284d36d7f26d7f1&quot;</code></pre>
+<pre class="r"><code>sets &lt;- strsplit(readLines(gmt, warn = FALSE), &quot;\t&quot;, fixed = TRUE)
+pathways &lt;- setNames(lapply(sets, function(x) unique(x[-c(1, 2)])),
+                     vapply(sets, `[`, character(1), 1))
+focus &lt;- c(&quot;Phagosome&quot;, &quot;Lysosome&quot;, &quot;Cholesterol metabolism&quot;,
+           &quot;Fatty acid biosynthesis&quot;, &quot;Fatty acid elongation&quot;, &quot;Fatty acid degradation&quot;)
+stopifnot(all(focus %in% names(pathways)))</code></pre>
+<div id="read-the-ranks" class="section level3">
+<h3>Read the ranks</h3>
+<p>Rank all retained genes from the most negative to the most positive
+log2 fold change. Place each rank at the centre of its percentile
+interval. For five genes the percentiles would be 10, 30, 50, 70 and 90.
+A pathway containing the last two would have a mean percentile of 80. A
+pathway containing the first and last would average 50 even though both
+genes changed substantially.</p>
+<p>I require at least five represented genes for a score. The comparison
+set is the genes that passed the detection filter in these monocytes.
+For the matched column, rank each gene’s median fold change across
+draws. The final column lists up to three members with the largest
+<em>absolute</em> full-data changes, which can point in opposite
+directions.</p>
+<pre class="r"><code>mean_percentile &lt;- function(fc, panel) {
+  percentiles &lt;- 100 * (rank(fc) - 0.5) / length(fc)
+  if (length(panel) &lt; 5) return(NA_real_)
+  mean(percentiles[panel])
+}
+pathway_results &lt;- do.call(rbind, lapply(focus, function(term) {
+  members &lt;- pathways[[term]]
+  idx &lt;- which(effects$gene %in% members)
+  top &lt;- head(idx[order(-abs(effects$log2FC[idx]))], 3)
+  data.frame(pathway = term, represented = length(idx), total = length(members),
+             full = mean_percentile(effects$log2FC, idx),
+             matched = mean_percentile(effects$matched_median, idx),
+             largest_changes = paste(effects$gene[top], collapse = &quot;, &quot;))
+}))
+knitr::kable(pathway_results, digits = 1)</code></pre>
+<table>
+<colgroup>
+<col width="28%" />
+<col width="14%" />
+<col width="7%" />
+<col width="5%" />
+<col width="9%" />
+<col width="34%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">pathway</th>
+<th align="right">represented</th>
+<th align="right">total</th>
+<th align="right">full</th>
+<th align="right">matched</th>
+<th align="left">largest_changes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Phagosome</td>
+<td align="right">92</td>
+<td align="right">152</td>
+<td align="right">48.3</td>
+<td align="right">50.0</td>
+<td align="left">HLA-DPB1, HLA-DPA1, HLA-DQA2</td>
+</tr>
+<tr class="even">
+<td align="left">Lysosome</td>
+<td align="right">91</td>
+<td align="right">128</td>
+<td align="right">51.4</td>
+<td align="right">50.9</td>
+<td align="left">LIPA, ACP5, AP4E1</td>
+</tr>
+<tr class="odd">
+<td align="left">Cholesterol metabolism</td>
+<td align="right">22</td>
+<td align="right">50</td>
+<td align="right">41.3</td>
+<td align="right">43.4</td>
+<td align="left">LIPA, ABCA1, TSPO</td>
+</tr>
+<tr class="even">
+<td align="left">Fatty acid biosynthesis</td>
+<td align="right">5</td>
+<td align="right">18</td>
+<td align="right">61.7</td>
+<td align="right">57.9</td>
+<td align="left">ACSL3, ACSL1, ACSL4</td>
+</tr>
+<tr class="odd">
+<td align="left">Fatty acid elongation</td>
+<td align="right">11</td>
+<td align="right">27</td>
+<td align="right">31.1</td>
+<td align="right">38.4</td>
+<td align="left">HSD17B12, HADHB, HADHA</td>
+</tr>
+<tr class="even">
+<td align="left">Fatty acid degradation</td>
+<td align="right">21</td>
+<td align="right">43</td>
+<td align="right">47.4</td>
+<td align="right">53.0</td>
+<td align="left">ACOX1, ACADM, ACSL3</td>
+</tr>
+</tbody>
+</table>
+<p>Read <code>represented</code> alongside <code>total</code>. A score
+based on five of eighteen genes says little about the other thirteen.
+The phagosome and lysosome scores sit near 50 after matching in my run.
+To see what their averages hide, inspect the directions of individual
+changes.</p>
+<pre class="r"><code>members &lt;- do.call(rbind, lapply(c(&quot;Phagosome&quot;, &quot;Lysosome&quot;), function(term) {
+  rows &lt;- effects$gene %in% pathways[[term]]
+  data.frame(pathway = term, effects[rows, c(&quot;gene&quot;, &quot;log2FC&quot;, &quot;matched_median&quot;)])
+}))
+members &lt;- members[order(-abs(members$log2FC)), ]
+knitr::kable(do.call(rbind, lapply(split(members, members$pathway), head, 4)),
+             row.names = FALSE, digits = 2)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">pathway</th>
+<th align="left">gene</th>
+<th align="right">log2FC</th>
+<th align="right">matched_median</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Lysosome</td>
+<td align="left">LIPA</td>
+<td align="right">-0.95</td>
+<td align="right">-0.85</td>
+</tr>
+<tr class="even">
+<td align="left">Lysosome</td>
+<td align="left">ACP5</td>
+<td align="right">0.92</td>
+<td align="right">0.72</td>
+</tr>
+<tr class="odd">
+<td align="left">Lysosome</td>
+<td align="left">AP4E1</td>
+<td align="right">-0.92</td>
+<td align="right">-0.96</td>
+</tr>
+<tr class="even">
+<td align="left">Lysosome</td>
+<td align="left">GNS</td>
+<td align="right">0.50</td>
+<td align="right">0.50</td>
+</tr>
+<tr class="odd">
+<td align="left">Phagosome</td>
+<td align="left">HLA-DPB1</td>
+<td align="right">-0.78</td>
+<td align="right">-0.54</td>
+</tr>
+<tr class="even">
+<td align="left">Phagosome</td>
+<td align="left">HLA-DPA1</td>
+<td align="right">-0.71</td>
+<td align="right">-0.48</td>
+</tr>
+<tr class="odd">
+<td align="left">Phagosome</td>
+<td align="left">HLA-DQA2</td>
+<td align="right">-0.70</td>
+<td align="right">-0.43</td>
+</tr>
+<tr class="even">
+<td align="left">Phagosome</td>
+<td align="left">HLA-DQA1</td>
+<td align="right">-0.64</td>
+<td align="right">-0.37</td>
+</tr>
+</tbody>
+</table>
+<p>The mean percentile tells us whether the <em>represented
+transcripts</em> tend towards one end of this particular ranking. It
+cannot tell us whether a pathway is active or whether a protein works
+differently. We have not performed a statistical test of enrichment. We
+also used the same donors as the GEO submission. Agreement with its
+summary would be a useful consistency check. Independent validation
+needs new biological samples.</p>
+</div>
+</div>
+<div id="save-and-interpret-your-results" class="section level2">
+<h2>Save and interpret your results</h2>
+<pre class="r"><code>out &lt;- file.path(&quot;output&quot;, &quot;GSE250411&quot;)
+dir.create(out, recursive = TRUE, showWarnings = FALSE)
+write.csv(effects[order(-abs(effects$log2FC)), ],
+          file.path(out, &quot;cd14_effects.csv&quot;), row.names = FALSE)
+write.csv(pathway_results, file.path(out, &quot;cd14_pathways.csv&quot;), row.names = FALSE)
+write.csv(as.data.frame.matrix(composition), file.path(out, &quot;cell_counts.csv&quot;))</code></pre>
+<p>The files are written to <code>output/GSE250411/</code>. Start with
+<code>cell_counts.csv</code> to check the number of cells that
+contributed. In <code>cd14_effects.csv</code>, one row corresponds to a
+gene that passed the detection filter. The file is sorted by absolute
+fold change, which puts HBB near the top. Read across its row before
+deciding what to follow up.</p>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Columns in <code>cd14_effects.csv</code></th>
+<th align="left">Question to ask</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>gene</code>, <code>log2FC</code></td>
+<td align="left">Which gene is it and how large is the relative change
+in pooled RNA?</td>
+</tr>
+<tr class="even">
+<td align="left"><code>pct_control</code>, <code>pct_disease</code>,
+<code>delta_pp</code></td>
+<td align="left">How widespread are detections and how many percentage
+points separate the samples?</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>positive_control</code>,
+<code>positive_disease</code></td>
+<td align="left">How large is the mean log-normalised value among cells
+with a detection?</td>
+</tr>
+<tr class="even">
+<td align="left"><code>auc</code>, <code>wasserstein</code></td>
+<td align="left">Which sample tends to have higher values and how far
+apart are the distributions?</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>matched_delta_pp</code>,
+<code>matched_median</code></td>
+<td align="left">What are the median detection difference and log2 fold
+change after matching?</td>
+</tr>
+<tr class="even">
+<td align="left"><code>matched_p10</code>, <code>matched_p90</code>,
+<code>sign_agreement</code></td>
+<td align="left">How much does the fold change vary and how often does
+its sign agree with the original?</td>
+</tr>
+</tbody>
+</table>
+<p><code>cd14_pathways.csv</code> contains the coverage and rank
+summaries for the six pathways. Keep the package versions, filtering
+rules, gene set checksum and seed with your results.</p>
+<div id="try-it-yourself" class="section level3">
+<h3>Try it yourself</h3>
+<p>Choose a gene you care about in the expression table. Before looking
+at its cell-level values, predict what you expect its cumulative curves
+to look like. Change <code>gene_to_check</code> below. If the gene is
+absent, check the original counts and 5% detection rule before
+concluding that it was never detected.</p>
+<pre class="r"><code>gene_to_check &lt;- &quot;CALHM6&quot;
+if (gene_to_check %in% genes) {
+  print(effects[gene_to_check, c(&quot;log2FC&quot;, &quot;delta_pp&quot;, &quot;auc&quot;, &quot;matched_median&quot;)])
+  values &lt;- data.frame(condition = meta$condition,
+                       expression = as.numeric(expr[gene_to_check, ]))
+  ggplot(values, aes(expression, colour = condition)) +
+    stat_ecdf(linewidth = 1) +
+    scale_colour_manual(values = colours) +
+    labs(title = gene_to_check, x = &quot;log(1 + UMIs per 10,000)&quot;,
+         y = &quot;Cumulative fraction&quot;, colour = NULL)
+} else {
+  message(&quot;Check the gene symbol and the detection filter.&quot;)
+}</code></pre>
+<pre><code>         log2FC delta_pp       auc matched_median
+CALHM6 3.941005 28.43769 0.6457586       4.004675</code></pre>
+<p><img src="figure/gse250411.Rmd/exercise-1.png" alt="" width="880" style="display: block; margin: auto;" /></p>
+<p>For CALHM6, compare the height of the two curves at zero. How can the
+fold change be so large while the AUROC is well below one? Many cells in
+both samples have zero counts, so many of the pairwise comparisons are
+ties.</p>
+</div>
+<div id="how-i-would-report-the-result" class="section level3">
+<h3>How I would report the result</h3>
+<blockquote>
+<p>In this pair of brothers, we detected RETN in 77.4% of CD14+
+monocytes from the affected brother and 31.7% from the control. The
+pseudobulk log2 fold change was 2.55. The median across 50 draws matched
+for cell number and total UMI range was 2.41. We cannot separate a donor
+difference from an effect of the disorder in this design.</p>
+</blockquote>
+<p>For a follow-up study I would recruit independent donors in each
+group, balance the sample processing across groups and decide on the
+monocyte definition before comparing RETN. I would then make one
+pseudobulk profile per donor and cell type, keeping any matching or
+repeated measurements in the design. The question would finally be
+whether the difference recurs across people.</p>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+[1] ggplot2_4.0.5      Matrix_1.7-6       Seurat_6.0.1       SeuratObject_5.4.0
+[5] sp_2.2-4           workflowr_1.7.2   
+
+loaded via a namespace (and not attached):
+ [1] tidyselect_1.2.1    dplyr_1.2.1         farver_2.1.2       
+ [4] S7_1.0.1            fastmap_1.2.0       RANN_2.6.3         
+ [7] promises_1.5.0      digest_0.6.39       dotCall64_1.2      
+[10] lifecycle_1.0.5     cluster_2.1.8.3     statmod_1.5.2      
+[13] processx_3.10.0     magrittr_2.0.5      compiler_4.6.2     
+[16] rlang_1.3.0         sass_0.5.0          tools_4.6.2        
+[19] igraph_2.3.4        yaml_2.3.12         data.table_1.18.6.1
+[22] knitr_1.52          labeling_0.4.3      plyr_1.8.9         
+[25] RColorBrewer_1.1-3  KernSmooth_2.23-27  Rtsne_0.17         
+[28] withr_3.0.3         grid_4.6.2          git2r_0.36.2       
+[31] RcppHNSW_0.7.0      fastDummies_1.7.6   future_1.83.0      
+[34] edgeR_5.0.0         progressr_1.1.0     globals_0.20.0     
+[37] scales_1.4.0        MASS_7.3-66         ggridges_0.5.7     
+[40] cli_3.6.6           rmarkdown_2.32      generics_0.1.4     
+[43] otel_0.3.0          rstudioapi_0.19.0   ica_1.0-3          
+[46] future.apply_1.21.0 RSpectra_0.16-2     sctransform_0.4.3  
+[49] httr_1.4.9          reshape2_1.4.5      pbapply_1.7-5      
+[52] cachem_1.1.0        stringr_1.6.0       parallel_4.6.2     
+[55] matrixStats_1.6.0   vctrs_0.7.4         jsonlite_2.0.0     
+[58] callr_3.8.0         patchwork_1.3.2     ggrepel_0.9.8      
+[61] irlba_2.4.1         scattermore_1.2     listenv_1.1.0      
+[64] limma_4.0.0         jquerylib_0.1.4     pls_2.9-0          
+[67] glue_1.8.1          parallelly_1.50.0   spam_2.11-4        
+[70] codetools_0.2-20    ps_1.9.3            uwot_0.2.5         
+[73] cowplot_1.2.0       RcppAnnoy_0.0.23    stringi_1.8.9      
+[76] gtable_0.3.6        later_1.4.8         tibble_3.3.1       
+[79] pillar_1.11.1       htmltools_0.5.9     R6_2.6.1           
+[82] rprojroot_2.1.2     evaluate_1.0.5      lattice_0.23-1     
+[85] png_0.1-9           httpuv_1.6.17       bslib_0.12.0       
+[88] Rcpp_1.1.2          gridExtra_2.3.1     whisker_0.4.1      
+[91] xfun_0.63           fs_2.1.0            getPass_0.2-4      
+[94] pkgconfig_2.0.3    </code></pre>
+</div>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
