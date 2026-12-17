@@ -1,0 +1,1231 @@
+---
+title: "Single-cell differential expression without biological replicates"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+editor_options:
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, fig.width = 8, fig.height = 4.5, dpi = 110, error = FALSE)
+if (!requireNamespace("rprojroot", quietly = TRUE)) {
+  install.packages("rprojroot", repos = "https://cloud.r-project.org")
+}
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+## What would convince you that a gene differs?
+
+Imagine that a colleague has profiled blood from two brothers. One has a
+rare genetic disorder. One gene accounts for **over ten times the share of captured RNA** in
+the affected brother's monocytes, yet a smaller proportion of his
+monocytes have any detectable RNA from that gene. Can both observations
+be true?
+
+We will meet that gene, **HBB**, in the data below. We will follow it from
+a count matrix down to one particular barcode. Along the way we will
+compare it with **RETN** and **LYZ**, two genes for which the averages tell
+quite different stories.
+
+By the end you should be able to take a gene from the results table,
+explain how the cells differ, check how sensitive the answer is to
+the cells you sampled, and decide what you would want to verify in an
+independent experiment.
+
+### Meet the two samples
+
+The investigators who deposited [GSE250411](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE250411)
+profiled peripheral blood mononuclear cells (PBMCs) from fraternal twin
+brothers. PBMCs include lymphocytes such as T and B cells, as well as
+monocytes. Both samples are recorded as untreated in the
+[GEO sample metadata](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE250nnn/GSE250411/matrix/GSE250411_series_matrix.txt.gz).
+
+| Name in this notebook | GEO sample | File prefix | Donor |
+|:--|:--|:--|:--|
+| `control` | [GSM7978791](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7978791) | P2 | Healthy brother |
+| `disease` | [GSM7978790](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7978790) | P1 | Brother with an IARS1 disorder |
+
+[IARS1](https://www.ncbi.nlm.nih.gov/gene/3376) encodes an enzyme that
+attaches the amino acid isoleucine to its transfer RNA, a step in protein
+synthesis. Why look at monocytes? The GEO study description highlights
+pathways involved in engulfing and breaking down material. Related work by
+[Zhou and colleagues](https://pmc.ncbi.nlm.nih.gov/articles/PMC13584253/)
+investigated macrophage function in the lung. Circulating monocytes are an
+accessible population in which to ask whether related RNA patterns are
+visible. These samples contain blood cells. We cannot measure the ability
+of lung macrophages to clear material from these data.
+
+### Count the donors before counting the cells
+
+Suppose we split each tube of blood into ten tubes and sequenced them
+separately. We could learn how consistent the measurements are across tubes.
+How many people with the disorder have we studied? Still one.
+
+Cells from one person share genetic background, exposures and sample
+handling. Treating thousands of those cells as independent observations of
+the effect of disease is **pseudoreplication**. The Wilcoxon rank-sum test compares the ranks of expression
+values in two groups. If we give it one row per cell and assume that
+all cells are independent, it can give a very small P value for a difference specific to these two
+people. Adjusting those P values for the number of genes tested would
+leave the replication problem in place. [Squair et al.](https://www.nature.com/articles/s41467-021-25960-2)
+demonstrate the consequences using data with biological replicates.
+
+For a study with multiple donors, a common approach is to sum counts for
+each cell type in each donor and compare donors. Each sum is a
+**pseudobulk** profile. The [Bioconductor multi-sample guide](https://bioconductor.org/books/3.22/OSCA.multisample/multi-sample-comparisons.html)
+walks through that design. Here we can still calculate the two profiles.
+With just one in each group we have no way to tell how much healthy
+people normally differ from one another, or how much patients differ.
+
+I will use **effect sizes** to describe the differences we observed. Read
+`disease minus control` throughout as *the affected brother minus his
+healthy brother*. Even a difference that survives every check below could
+be specific to this pair.
+
+## Get from the GEO files to a cell
+
+### Set up the project
+
+Open `muse.Rproj` in RStudio and run the chunks in order. The setup chunk
+makes paths relative to the project root, as in workflowr. In the
+**Terminal** tab, run the following command once. The script downloads
+the [GEO archive](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE250nnn/GSE250411/suppl/GSE250411_RAW.tar),
+checks six files and puts them in `data/GSE250411/control` and
+`data/GSE250411/disease`. It skips files that already pass verification.
+
+```sh
+./script/download_gse250411.sh
+```
+
+Run the remaining chunks in **R**. This first one installs only missing
+packages. You will also need internet access when we retrieve pathway
+definitions near the end.
+
+```{r install}
+required_packages <- c("Seurat", "Matrix", "edgeR", "ggplot2")
+missing_packages <- setdiff(required_packages, rownames(installed.packages()))
+
+if (length(missing_packages) > 0) {
+  if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+}
+```
+
+[Seurat](https://satijalab.org/seurat/articles/get_started) manages cells,
+genes and their annotations. Matrix lets us work efficiently with many
+zeros, ggplot2 draws the figures and [edgeR](https://bioconductor.org/packages/release/bioc/html/edgeR.html)
+normalises the two pseudobulk libraries. I set a seed so that random
+choices can be repeated. Small differences in cluster boundaries between
+software versions can change the last few cells in a group.
+
+```{r packages, message=FALSE}
+library(Seurat)
+library(Matrix)
+library(ggplot2)
+seed <- 20200712L
+set.seed(seed)
+groups <- c("control", "disease")
+colours <- c(control = "#007C83", disease = "#B94B30")
+theme_set(theme_minimal(base_size = 12))
+sapply(c(required_packages, "SeuratObject"), function(x) as.character(packageVersion(x)))
+```
+
+### What does an entry in the matrix mean?
+
+In this 10x 5′ experiment, a **cell barcode** links reads from the same
+droplet. A **unique molecular identifier** (UMI) tags a captured molecule,
+helping the software count multiple copies made during amplification only
+once. A count of three for RETN means three distinct UMIs were assigned
+to RETN for that barcode. We do not know how many RETN molecules the
+original cell contained. Only a fraction of its RNA was captured and sequenced.
+A zero therefore means *undetected*.
+
+Each folder contains [three 10x files](https://www.10xgenomics.com/support/software/cell-ranger/9.0/analysis/cr-outputs-mex-matrices).
+`features.tsv.gz` identifies rows, `barcodes.tsv.gz` identifies columns and
+`matrix.mtx.gz` records the non-zero entries. Barcode sequences can be
+reused between libraries. Giving the directories names makes `Read10X()`
+add a sample prefix to each barcode.
+
+```{r counts}
+paths <- setNames(file.path("data", "GSE250411", groups), groups)
+if (!all(dir.exists(paths))) stop("Run ./script/download_gse250411.sh first.")
+counts <- Read10X(data.dir = paths)
+condition <- factor(sub("_.*", "", colnames(counts)), levels = groups)
+stopifnot(nrow(counts) == 36601L, !anyDuplicated(colnames(counts)),
+          !anyNA(condition), all(table(condition) == c(11468, 13400)))
+pbmc <- CreateSeuratObject(counts, project = "GSE250411")
+pbmc$condition <- condition
+rm(counts)
+pbmc
+```
+
+The checks above catch an unexpected matrix size, duplicate names and
+unrecognised sample prefixes. The word *samples* in some versions of
+Seurat's printed summary refers to columns, which here are barcodes. They cannot tell us whether the two tubes
+were labelled correctly. That is why we kept the GEO accession table.
+
+The next helper reads one layer of the RNA assay. We will use `counts` for
+the measured UMIs and, after normalisation, `data` for expression on a
+common scale. In both layers, rows are genes and columns are barcodes.
+The helper accommodates the different ways Seurat versions
+4 and 5 store these layers.
+
+```{r rna}
+# Keep the RNA assay in one layer throughout, including in Seurat v5.
+rna <- function(object, layer) {
+  if (packageVersion("SeuratObject") >= "5.0.0") {
+    SeuratObject::LayerData(object, assay = "RNA", layer = layer)
+  } else {
+    GetAssayData(object, assay = "RNA", slot = layer)
+  }
+}
+```
+
+Let's inspect the first three barcodes in each library. This small slice
+is safe to display as a regular matrix. Keeping the full matrix sparse
+saves storing hundreds of millions of zeros.
+
+```{r first_cells}
+preview_ids <- unlist(lapply(split(colnames(pbmc), pbmc$condition), head, 3),
+                      use.names = FALSE)
+preview_genes <- c("CD3D", "MS4A1", "LYZ", "CD14", "RETN", "HBB")
+preview <- as.matrix(rna(pbmc, "counts")[preview_genes, preview_ids])
+pbmc_meta <- pbmc[[]][preview_ids, ]
+data.frame(sample = pbmc_meta$condition, total_UMIs = pbmc_meta$nCount_RNA, t(preview))
+```
+
+Each displayed row is now a barcode because we transposed the slice
+with `t()`. The total includes **all** genes, including the ones we did
+not print. A cell with zeros for all six examples can still have a
+substantial library.
+
+## Which barcodes should we keep?
+
+A droplet can contain a damaged cell, multiple cells, or RNA released by
+other cells. We first look for unusual combinations of three measurements.
+The [Bioconductor quality control chapter](https://bioconductor.org/books/3.23/OSCA.basic/quality-control.html)
+explains how these measurements can behave in different tissues.
+
+| Quantity | What we count for a barcode | What might explain an unusual value? |
+|:--|:--|:--|
+| `nCount_RNA` | Total UMIs across all genes | Cell size, RNA content, capture efficiency or sequencing depth |
+| `nFeature_RNA` | Genes with at least one UMI | Few genes in a damaged cell, or many in a droplet containing two cells |
+| `mito` | Percentage of UMIs from genes beginning with `MT-` | Loss of cytoplasmic RNA can increase the mitochondrial fraction. Metabolism also varies by cell type. |
+
+```{r qc}
+pbmc$mito <- PercentageFeatureSet(pbmc, pattern = "^MT-")
+qc <- pbmc[[]]
+aggregate(cbind(nCount_RNA, nFeature_RNA, mito) ~ condition, qc, median)
+table(qc$condition)
+```
+
+Read the line inside each box as the median. The box contains the middle
+half of the observations. Points beyond the whiskers invite inspection.
+The plotting convention does not decide which cells to remove.
+
+```{r qc_plot, fig.height=3.5}
+metrics <- c("nCount_RNA", "nFeature_RNA", "mito")
+qc_long <- stack(qc[metrics])
+qc_long$sample <- rep(qc$condition, length(metrics))
+levels(qc_long$ind) <- c("UMIs", "Genes detected", "Mitochondrial RNA (%)")
+ggplot(qc_long, aes(sample, values, fill = sample)) +
+  geom_boxplot(outlier.size = 0.25, outlier.alpha = 0.2) +
+  facet_wrap(~ind, scales = "free_y") +
+  scale_fill_manual(values = colours, guide = "none") +
+  labs(x = NULL, y = NULL)
+```
+
+### Flag unusual cells and count the cost
+
+For this blood dataset I start with a minimum of 300 detected genes and
+a mitochondrial fraction below 15%. These are choices for this example.
+Applying them unchanged to a tissue with very different RNA content could
+remove an entire population.
+
+For the high end of the gene count distribution I use a threshold that
+adapts to each sample. I take the logarithm to compress the long right
+tail. I then ask how far a typical cell lies from the median. The
+**median absolute deviation** (MAD) starts with the distance of every
+observation from that median and takes the median distance. [R's `mad()`](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/mad.html)
+also applies a scale factor of about 1.48 by default. Extreme values have
+less influence on this measure than on a standard deviation. Here I flag
+cells above the median plus three scaled MADs, then convert the cut-off
+back to a number of genes so we can read it.
+
+A **doublet** occurs when two cells receive one barcode. A T cell and a
+B cell in the same droplet might leave evidence of both lineages. I flag
+barcodes with detections for at least two genes in each of at least two
+panels. A little free RNA can produce false alarms, and two T cells
+together may look like one T cell. This is a limited screen. For a dedicated
+method, see [scDblFinder](https://bioconductor.org/packages/release/bioc/vignettes/scDblFinder/inst/doc/scDblFinder.html).
+
+```{r filter}
+lineages <- list(T = c("CD3D", "CD3E", "TRAC"),
+                 B = c("CD79A", "MS4A1", "CD79B"),
+                 myeloid = c("CD14", "LST1", "LYZ"))
+hits <- sapply(lineages, function(g) {
+  Matrix::colSums(rna(pbmc, "counts")[g, ] > 0) >= 2
+})
+qc$mixed <- rowSums(hits) >= 2
+high_limit <- tapply(qc$nFeature_RNA, qc$condition, function(n) {
+  x <- log(n)
+  exp(median(x) + 3 * mad(x))
+})
+qc$high <- qc$nFeature_RNA > high_limit[as.character(qc$condition)]
+qc$low <- qc$nFeature_RNA < 300 | qc$mito >= 15
+qc$keep <- !qc$low & !qc$high & !qc$mixed
+flags <- aggregate(cbind(low, high, mixed, keep) ~ condition, qc, sum)
+flags$upper_genes <- round(high_limit[as.character(flags$condition)])
+flags$retained_pct <- round(100 * flags$keep / as.numeric(table(qc$condition)), 1)
+knitr::kable(flags)
+pbmc <- subset(pbmc, cells = rownames(qc)[qc$keep])
+```
+
+Read the last column as the percentage of the original barcodes retained.
+One barcode can trigger several flags, so adding the flag counts would
+overestimate the number discarded. If retention were very different
+between libraries, I would check which cell types were lost before
+comparing their frequencies.
+
+## Find comparable cells in the two samples
+
+### Put the expression values on a common scale
+
+Suppose two cells each have five UMIs for the same gene. The first has
+1,000 UMIs altogether and the second has 5,000. The gene accounts for
+five times as much of the first cell's captured RNA. Seurat's
+[LogNormalize](https://satijalab.org/seurat/reference/normalizedata)
+divides by the total for that cell and multiplies by 10,000. We then
+take the natural logarithm after adding one. Adding one keeps zeros at
+zero and the logarithm compresses the range of abundant genes.
+
+```{r normalisation_example}
+total <- c(1000, 5000)
+per_10000 <- 5 / total * 10000
+data.frame(gene_UMIs = 5, total, per_10000, log_expression = log1p(per_10000))
+```
+
+This is a measure of *relative* expression. If every transcript in a cell
+doubled, these proportions could stay exactly the same. We also cannot
+recover a molecule that went undetected by rescaling a zero.
+
+```{r normalise, message=FALSE}
+pbmc <- NormalizeData(pbmc, scale.factor = 1e4, verbose = FALSE)
+pbmc <- FindVariableFeatures(pbmc, nfeatures = 2000, verbose = FALSE)
+pbmc <- ScaleData(pbmc, features = VariableFeatures(pbmc), verbose = FALSE)
+```
+
+### From many genes to groups of cells
+
+We will use the same procedure for both brothers, pooling the cells for
+clustering and keeping the sample labels. Removing a systematic donor
+difference by batch correction could erase the very contrast we want to
+inspect. Leaving it in also means a technical difference could affect
+the clusters. We will check which groups both samples contribute to.
+
+1. **Choose variable genes.** The 2,000 genes selected above vary more
+   across cells than expected at their average expression. Seurat centres
+   and scales them so a few highly expressed genes do not dominate by size
+   alone. This selection is only for finding structure. We return to all
+   genes for the comparison.
+2. **Summarise correlated genes.** A T cell may express several components
+   of the same receptor complex together. Principal component analysis
+   (PCA) summarises such coordinated variation with weighted combinations
+   of genes. Each cell receives a score on each component.
+3. **Find neighbours and clusters.** Cells with similar scores on the
+   first 20 components become neighbours. Seurat builds a graph that gives
+   weight to shared neighbours and looks for groups with many connections
+   inside the group. Increasing `resolution` generally gives smaller groups.
+4. **Make a map.** Uniform Manifold Approximation and Projection (UMAP)
+   places the cells in two dimensions to help us
+   inspect neighbourhoods. We cluster using the graph from PCA. Moving
+   points around on the picture would not redefine those clusters.
+
+The choices of 20 components and resolution 0.5 are starting points.
+If changing them slightly splits a population, check the markers in each
+new group before treating them as distinct cell types.
+
+```{r cluster, message=FALSE}
+pbmc <- RunPCA(pbmc, npcs = 30, seed.use = seed, verbose = FALSE)
+pbmc <- FindNeighbors(pbmc, dims = 1:20, verbose = FALSE)
+pbmc <- FindClusters(pbmc, resolution = 0.5, random.seed = seed, verbose = FALSE)
+pbmc <- RunUMAP(pbmc, umap.method = "uwot", metric = "cosine",
+                dims = 1:20, seed.use = seed, verbose = FALSE)
+table(pbmc$seurat_clusters, pbmc$condition)
+```
+
+Each row represents a cluster. A large cluster found almost exclusively
+in one sample deserves attention. It could reflect a changing cell state,
+a population missing from the other sample, or a technical difference.
+A zero in this table gives us no cells in which to measure expression
+for that group.
+
+The [Seurat PBMC walkthrough](https://satijalab.org/seurat/articles/pbmc3k_tutorial.html)
+explains the individual functions. The [guide to dimensionality reduction](https://www.sc-best-practices.org/preprocessing-visualization/dimensionality-reduction/)
+discusses why distances between distant UMAP islands can be misleading.
+
+### Give the clusters provisional names
+
+GEO supplies no cell-type labels for these matrices. We need to decide
+what we will mean by a CD14+ monocyte. I start with marker panels adapted
+from the Seurat walkthrough. A marker is a gene whose expression helps
+identify a population. Several agreeing markers are more informative
+than a single positive or negative count. For example, LYZ is shared by
+several myeloid populations.
+
+```{r panels}
+panels <- list(
+  "CD14+ monocytes" = c("CD14", "LYZ", "S100A8", "S100A9", "VCAN"),
+  "FCGR3A+ monocytes" = c("FCGR3A", "MS4A7", "LST1", "LILRB1"),
+  "T cells" = c("CD3D", "CD3E", "TRAC"),
+  "NK cells" = c("GNLY", "KLRD1", "NKG7"),
+  "B cells" = c("CD79A", "MS4A1", "CD79B"),
+  "Plasma cells" = c("MZB1", "JCHAIN", "SDC1"),
+  "Dendritic cells" = c("FCER1A", "CD1C", "CLEC10A"),
+  "pDCs" = c("CLEC4C", "LILRA4", "IL3RA"),
+  "Platelets" = c("PPBP", "PF4", "GP9"),
+  "Erythroid" = c("HBB", "HBA1", "HBA2")
+)
+```
+
+How do we turn the panels into labels? For each gene, take the average
+log-normalised expression in each cluster. Subtract the mean of those
+cluster averages and divide by their standard deviation. The result is
+a **Z score**. A value of +2 means this cluster is two standard deviations
+above the average cluster for that gene. Each cluster gets equal weight
+here, even a small one. A gene with no variation contributes zero.
+
+Now average the Z scores in each panel. I assign the highest scoring panel
+unless it scores below 0.5. I also flag clusters with strong natural killer
+(NK) and B-cell or monocyte signals as Mixed. These cut-offs are transparent
+rules of thumb. The scores are neither probabilities nor measures of
+statistical significance.
+
+```{r labels}
+markers <- unique(unlist(panels))
+x <- rna(pbmc, "data")[markers, ]
+by_cluster <- split(colnames(pbmc), pbmc$seurat_clusters)
+means <- sapply(by_cluster, function(ids) Matrix::rowMeans(x[, ids, drop = FALSE]))
+z <- scale(t(means))
+z[!is.finite(z)] <- 0
+scores <- sapply(panels, function(g) rowMeans(z[, g, drop = FALSE]))
+labels <- colnames(scores)[max.col(scores, ties.method = "first")]
+labels[apply(scores, 1, max) < 0.5] <- "Unassigned"
+# Flag clusters with both strong NK and B-cell or monocyte scores.
+mixed_nk <- scores[, "NK cells"] > 1 &
+  pmax(scores[, "B cells"], scores[, "CD14+ monocytes"]) > 1
+labels[mixed_nk] <- "Mixed"
+names(labels) <- rownames(scores)
+data.frame(cluster = names(labels), label = labels, cells = lengths(by_cluster))
+```
+
+**Read down a column** in the heatmap to see where a gene is relatively
+high. Then read across a row. Do CD14, VCAN and the S100 genes rise
+together? Does a different row show more FCGR3A and MS4A7? Check CD3D
+and MS4A1 for unexpected T- and B-cell signals. The pDC label refers to plasmacytoid dendritic
+cells. Averaging over a cluster
+can hide mixtures, so this is a first check of the labels.
+
+```{r marker_plot, fig.height=6, fig.width=10}
+marker_data <- as.data.frame(as.table(z), responseName = "score")
+names(marker_data) <- c("cluster", "gene", "score")
+cluster_names <- paste(names(labels), labels)
+ggplot(marker_data, aes(gene, cluster, fill = score)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "#21668E", high = "#B94B30", midpoint = 0) +
+  scale_y_discrete(labels = setNames(cluster_names, names(labels))) +
+  theme(axis.text.x = element_text(angle = 65, hjust = 1)) +
+  labs(x = NULL, y = NULL, fill = "Marker Z")
+```
+
+A cell assigned to the CD14+ group need not have a detectable CD14 UMI.
+The label describes its cluster. Selecting only individual cells with a
+CD14 count would preferentially select cells in which we captured more
+RNA. For more on marker specificity and reference-based alternatives,
+see [Single-cell best practices on annotation](https://www.sc-best-practices.org/cellular-structure/annotation/).
+
+```{r composition}
+pbmc$cell_type <- unname(labels[as.character(pbmc$seurat_clusters)])
+composition <- table(pbmc$cell_type, pbmc$condition)
+composition
+round(100 * prop.table(composition, margin = 2), 1)
+```
+
+```{r embedding, fig.width=10}
+umap <- data.frame(Embeddings(pbmc, "umap"), pbmc[[]])
+names(umap)[1:2] <- c("UMAP1", "UMAP2")
+ggplot(umap, aes(UMAP1, UMAP2, colour = cell_type)) +
+  geom_point(size = 0.25, alpha = 0.65) +
+  facet_wrap(~condition) +
+  guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1))) +
+  labs(colour = NULL) + theme(panel.grid = element_blank())
+```
+
+Both panels use the same map. Use the counts and column percentages above
+to judge abundance, since many points overlap. CD14+ monocytes represent
+**`r round(100 * prop.table(composition, 2)["CD14+ monocytes", "control"], 1)`%**
+of retained control cells and
+**`r round(100 * prop.table(composition, 2)["CD14+ monocytes", "disease"], 1)`%**
+of retained cells from the affected brother. These are frequencies among
+recovered cells. Isolation and filtering can also change those frequencies.
+
+**Why separate cell types?** Imagine that only monocytes express a gene,
+with ten molecules per monocyte. In a group of 100 cells, ten monocytes
+would contribute 100 molecules and twenty would contribute 200. The
+whole sample signal doubled even though expression per monocyte was
+unchanged. Comparing like cells removes this particular source of
+confusion. A shift between different states within monocytes could still
+affect the result.
+
+## Zoom in on CD14+ monocytes
+
+I retain every cell in a cluster labelled CD14+ monocytes and check the
+markers separately in the two brothers. I require 100 cells in each sample
+as a practical guard against very small subsets. This number has no
+bearing on biological replication. If the check fails, go back to the
+marker heatmap and the sample counts.
+
+```{r target}
+target <- "CD14+ monocytes"
+ids <- colnames(pbmc)[pbmc$cell_type == target]
+meta <- pbmc[[]][ids, ]
+stopifnot(all(table(meta$condition) >= 100))
+raw <- rna(pbmc, "counts")[, ids, drop = FALSE]
+expr <- rna(pbmc, "data")[, ids, drop = FALSE]
+stopifnot(identical(colnames(raw), rownames(meta)), identical(dimnames(raw), dimnames(expr)))
+cells <- split(seq_along(ids), meta$condition)
+lengths(cells)
+aggregate(cbind(nCount_RNA, nFeature_RNA, mito) ~ condition, meta, median)
+check <- c("CD14", "LYZ", "VCAN", "FCGR3A", "NKG7", "CD3D", "MS4A1")
+round(sapply(cells, function(i) 100 * Matrix::rowMeans(raw[check, i] > 0)), 1)
+```
+
+The last table reports the percentage of cells with at least one UMI for
+each marker. Look for frequent LYZ and VCAN detections, comparatively
+few T- or B-cell markers and a similar broad identity in each sample.
+This checks consistency with the panels we used to choose the cells.
+Since we used LYZ in annotation, a LYZ contrast deserves extra caution.
+
+### Did we capture comparable amounts of RNA?
+
+Across all PBMCs the median UMI counts looked similar. Among these
+monocytes they are **`r median(meta$nCount_RNA[cells$control])`** in the
+control and **`r median(meta$nCount_RNA[cells$disease])`** in the affected
+brother. Plot the distribution before deciding how to interpret zeros.
+
+```{r monocyte_depth, fig.height=3.2}
+ggplot(meta, aes(nCount_RNA, colour = condition)) +
+  stat_ecdf(linewidth = 1) +
+  geom_hline(yintercept = 0.5, linetype = 2, colour = "grey50") +
+  scale_colour_manual(values = colours) +
+  labs(x = "Total UMIs per monocyte", y = "Fraction at or below this count",
+       colour = NULL)
+```
+
+To read this cumulative plot, start at 0.5 on the vertical axis, follow
+the dashed line and read down from each curve. You have just recovered
+the two medians. A curve further left reaches the same fraction with
+fewer UMIs.
+
+Why might that matter for a rare transcript? Imagine a gene contributes
+one molecule per 1,000 captured molecules **on average** in both samples.
+Under a simple model where each capture is an independent draw with the
+same probability, the probability of missing it once is 0.999. Missing
+it in every one of 1,000 draws has probability `0.999^1000`.
+
+```{r detection_example}
+depth <- c(1000, 3000, 5000)
+data.frame(UMIs = depth, chance_of_detection_pct = round(100 * (1 - 0.999^depth), 1))
+```
+
+The detection probability rises from about 63% to over 99% with no change
+in the assumed RNA fraction. This illustration deliberately holds the cells
+identical. Real cells differ in size, state and RNA capture. Total UMIs
+give a useful proxy for how much we observed, without telling us which
+of those causes dominates. See [Gilis et al. on differential detection](https://pmc.ncbi.nlm.nih.gov/articles/PMC12502395/)
+for the relationship between expression and detection in replicated studies.
+
+## Three ways to describe a change
+
+### 1. How much of the sample's RNA belongs to the gene?
+
+For each gene I add the original UMIs over the selected cells, separately
+for each brother. Adding the log-normalised values would give a different
+quantity. In a pseudobulk sum, a cell with many captured molecules can
+contribute more than a cell with few. Later, each cell will have one vote
+in the detection percentage.
+
+Even if the brothers had identical cells, we would expect more counts
+from the larger sample. Dividing a gene's count by all UMIs in the sample
+and multiplying by one million gives **counts per million** (CPM). But
+imagine that just a few abundant genes become much more abundant. They
+take up more of the total and other genes can appear to fall in relative
+abundance.
+
+[Robinson and Oshlack](https://doi.org/10.1186/gb-2010-11-3-r25) proposed
+the **trimmed mean of M-values** (TMM) to estimate a scaling factor for each
+library. The M-values are the
+log ratios between libraries. The method trims extreme ratios and genes
+at the extremes of abundance, then takes a weighted average of the
+remaining ratios. The idea is that the majority of the genes used to set
+the scale should be relatively stable or have balanced changes in the two
+directions. If most transcripts change together, the data alone cannot
+establish an absolute change in RNA per cell.
+
+```{r pseudobulk}
+make_bulk <- function(mat, index) {
+  sums <- vapply(index, function(i) Matrix::rowSums(mat[, i, drop = FALSE]),
+                 numeric(nrow(mat)))
+  rownames(sums) <- rownames(mat)
+  edgeR::calcNormFactors(edgeR::DGEList(sums), method = "TMM")
+}
+
+bulk <- make_bulk(raw, cells)
+with(bulk$samples, data.frame(sample = groups, cells = lengths(cells),
+                             UMIs = lib.size, TMM = norm.factors,
+                             effective_size = lib.size * norm.factors, row.names = NULL))
+```
+
+The *effective library size* is the denominator edgeR uses for the adjusted
+CPM. In the RETN table below, read across each row from the number of
+cells with a detection to the total number of UMIs for RETN. Check that
+dividing that sum by the effective size and multiplying by a million
+gives the adjusted CPM.
+
+```{r retn_counts}
+adjusted_cpm <- edgeR::cpm(bulk)
+data.frame(sample = groups,
+           detected_cells = sapply(cells, function(i) sum(raw["RETN", i] > 0)),
+           RETN_UMIs = bulk$counts["RETN", ],
+           RETN_CPM = round(adjusted_cpm["RETN", ], 1), row.names = NULL)
+```
+
+To compare samples I subtract the control log2 CPM from the disease log2
+CPM. Subtracting logarithms is the same as taking the logarithm of a
+ratio. A log2 fold change of +1 means twice as much, 0 means the same
+and −1 means half as much. Raise 2 to the power of the log2 fold change
+to return to a ratio.
+
+What if a gene has zero counts in one sample? The logarithm of zero is undefined.
+I use [edgeR's `cpm` function](https://bioconductor.org/packages/release/bioc/manuals/edgeR/man/edgeR.pdf)
+with `prior.count = 2`. It adds a small amount scaled to each library size
+when taking logs. This pulls ratios based on a few counts towards one.
+It explains why the answer can differ slightly from dividing the two CPM
+values we calculated before adding the prior count.
+
+```{r fold_change}
+bulk_fc <- function(y) {
+  log_cpm <- edgeR::cpm(y, log = TRUE, prior.count = 2)
+  log_cpm[, "disease"] - log_cpm[, "control"]
+}
+fc <- bulk_fc(bulk)
+c(log2FC = unname(fc["RETN"]), ratio = unname(2^fc["RETN"]))
+```
+
+### 2. How widespread is detection and how high are positive values?
+
+If detection rises from 20% to 30%, the difference is **10 percentage
+points**. The relative increase is 50%. I report percentage points (`pp`)
+because they are easy to compare across genes and still work when the
+control percentage is zero.
+
+For cells with a detection I also calculate the mean of the log-normalised
+expression. Undetected cells have a log-normalised value of zero, so we can
+sum the whole row and divide by the number of detected cells. If no cell
+has a detection the mean is undefined and we record `NA`. This conditional
+mean can change simply because the cells crossing the detection threshold
+changed. It is not a direct measure of transcription rate.
+
+```{r detection}
+detected <- sapply(cells, function(i) Matrix::rowSums(raw[, i] > 0))
+pct <- 100 * sweep(detected, 2, lengths(cells), "/")
+positive <- sapply(cells, function(i) Matrix::rowSums(expr[, i])) / detected
+positive[detected == 0] <- NA_real_
+round(pct[c("RETN", "LYZ", "HBB"), ], 1)
+```
+
+**Which genes should we inspect?**
+
+I keep genes detected in at least 5% of **either** sample's monocytes.
+That is at least `r ceiling(0.05 * lengths(cells)[1])` control cells or
+`r ceiling(0.05 * lengths(cells)[2])` cells from the affected brother.
+Requiring 5% in both would discard genes seen in just one sample. Lowering
+the threshold would admit more genes limited to rare states, along with
+more ratios driven by small counts. It has no role in estimating the
+library sizes above.
+
+```{r effects}
+keep <- pmax(pct[, "control"], pct[, "disease"]) >= 5
+genes <- rownames(raw)[keep]
+effects <- data.frame(
+  row.names = genes, gene = genes, log2FC = fc[genes],
+  pct_control = pct[genes, "control"], pct_disease = pct[genes, "disease"],
+  delta_pp = pct[genes, "disease"] - pct[genes, "control"],
+  positive_control = positive[genes, "control"],
+  positive_disease = positive[genes, "disease"]
+)
+nrow(effects)
+```
+
+Our three examples let us see the distinction. [RETN](https://www.ncbi.nlm.nih.gov/gene/56729)
+encodes resistin, [LYZ](https://www.ncbi.nlm.nih.gov/gene/4069) encodes
+lysozyme and [HBB](https://www.ncbi.nlm.nih.gov/gene/3043) encodes the
+beta subunit of haemoglobin.
+
+```{r three_genes}
+examples <- intersect(c("RETN", "LYZ", "HBB"), genes)
+knitr::kable(effects[examples, ], row.names = FALSE, digits = 2,
+             col.names = c("Gene", "log2FC", "Control %", "Disease %", "Change (pp)",
+                           "Control positive mean", "Disease positive mean"))
+```
+
+* **RETN** is detected in more cells of the affected brother. Its mean
+  among positive cells is higher too.
+* **LYZ** is detected in almost every cell in both samples. The smaller
+  positive mean in the affected brother tells us something the detection
+  percentages alone miss.
+* **HBB** has a large positive fold change and a negative detection
+  difference. Hold on to this apparent contradiction. What distribution
+  of counts could produce it?
+
+### 3. How do the distributions differ?
+
+**How often does one cell outrank another?**
+
+Pick one monocyte from each brother and compare their log-normalised
+expression for a gene. Give the affected brother's cell one point if its
+value is higher, half a point if tied and zero if lower. Average over
+every possible pair. This is the **area under the receiver operating
+characteristic curve** (AUROC), also called AUC.
+
+Here are two control values and two disease values. Try scoring the four
+comparisons before running the code.
+
+```{r pairs}
+pairs <- expand.grid(control = c(0, 2), disease = c(0, 3))
+pairs$points <- with(pairs, (disease > control) + 0.5 * (disease == control))
+pairs
+mean(pairs$points)
+```
+
+Two wins and a tie give 2.5 points out of four, or 0.625. A score near
+one favours the affected brother. A score near zero favours the control.
+A score of 0.5 gives no directional preference. With many zeros, many
+pairs will tie, keeping the score close to 0.5 even when the few positive
+cells differ considerably.
+
+The shortcut in the next function sorts both groups together and gives
+tied observations their average rank. With `n1` disease cells, the lowest
+possible rank sum is `1 + 2 + ... + n1`. Every time one of those cells
+outranks a control cell, the sum goes up by one. Subtracting the minimum
+gives the Mann–Whitney U statistic. Dividing by the number of pairs
+recovers the average score. We use this [probability interpretation of
+AUROC](https://pubmed.ncbi.nlm.nih.gov/7063747/) without computing a
+Wilcoxon P value.
+
+**Could the distributions differ even with an AUROC of 0.5?**
+
+Consider two control values of 1 and two disease values of 0 and 2.
+Both means are 1. One disease value always loses and the other always
+wins. The AUROC is exactly 0.5, yet the distributions have no values
+in common.
+
+A complementary measure is the **first Wasserstein distance**. For two
+equally sized groups, sort each group and match the smallest values,
+then the next smallest, and so on. Average the absolute gaps. For this
+example the gaps are both 1. For unequal group sizes we can calculate
+the same distance as the [area between the two cumulative curves](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.wasserstein_distance.html).
+
+The function walks along the pooled expression values from low to high.
+At a disease cell it adds `1/n1` to the difference in cumulative fractions.
+At a control cell it subtracts `1/n0`. Between consecutive values the gap
+stays constant, so the area of that strip is the absolute gap times the
+width. Ties have zero width. The total is an unsigned distance in the
+units of the input, here natural log expression after normalisation.
+
+```{r metric_function}
+compare_cells <- function(values, disease) {
+  n1 <- sum(disease)
+  n0 <- length(values) - n1
+  u <- sum(rank(values, ties.method = "average")[disease]) - n1 * (n1 + 1) / 2
+  ord <- order(values)
+  gap <- cumsum(ifelse(disease[ord], 1 / n1, -1 / n0))
+  # Tied observations contribute zero width.
+  area <- sum(abs(head(gap, -1)) * diff(values[ord]))
+  c(auc = u / (n1 * n0), wasserstein = area)
+}
+```
+
+```{r metric_examples}
+two_groups <- c(FALSE, FALSE, TRUE, TRUE)
+compare_cells(c(0, 2, 0, 3), two_groups)
+compare_cells(c(1, 1, 0, 2), two_groups)
+stopifnot(isTRUE(all.equal(unname(compare_cells(c(1, 1, 0, 2), two_groups)), c(0.5, 1))))
+```
+
+Now apply both measures to every retained gene, keeping the same order
+of cells in the expression matrix and the sample labels. We include the
+zeros. The table is sorted by distance so the first row has the largest
+overall distributional difference on this scale.
+
+```{r distributions}
+# Check the direction, tied zeros and unequal group sizes.
+test_group <- c(FALSE, FALSE, TRUE, TRUE, TRUE)
+stopifnot(isTRUE(all.equal(unname(compare_cells(rep(0, 5), test_group)), c(0.5, 0))),
+          isTRUE(all.equal(unname(compare_cells(as.numeric(test_group), test_group)), c(1, 1))))
+
+# Only the selected genes in this cell type are converted to a dense matrix.
+distances <- t(apply(as.matrix(expr[genes, ]), 1, compare_cells,
+                     disease = meta$condition == "disease"))
+stopifnot(identical(rownames(distances), effects$gene))
+effects <- cbind(effects, distances)
+by_distance <- effects[order(-effects$wasserstein), ]
+knitr::kable(head(by_distance[c("gene", "log2FC", "delta_pp", "auc", "wasserstein")], 10),
+             digits = 3, row.names = FALSE)
+```
+
+### Read the plots together
+
+In the scatter plot each point is a gene. Moving to the right means
+detection is more frequent in the affected brother. Moving up means
+higher relative RNA abundance in his pseudobulk profile. Colour encodes
+the probability of outranking a control cell, with grey near 0.5.
+
+```{r effect_plot}
+ggplot(effects, aes(delta_pp, log2FC, colour = auc)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_vline(xintercept = 0, colour = "grey70") +
+  geom_point(alpha = 0.65, size = 1.3) +
+  geom_text(data = effects[examples, ], aes(label = gene), colour = "#162D42",
+            nudge_y = 0.24, fontface = "bold", size = 3.5) +
+  scale_colour_gradient2(low = colours[1], mid = "#999999", high = colours[2],
+                         midpoint = 0.5, name = "AUROC") +
+  labs(x = "Detection difference (percentage points)", y = "Pseudobulk log2 fold change",
+       title = "CD14+ monocytes", subtitle = "Positive differences indicate higher values in the affected brother")
+```
+
+Look in the upper left for HBB. The two axes disagree. Now compare the
+cumulative curves for our examples. The height at zero gives the fraction
+of cells **without** a detection. If a curve stays lower at a given
+expression value, a larger fraction of that sample's cells lie above
+that value. The Wasserstein distance adds up the area between the lines,
+even if they cross.
+
+```{r ecdf, fig.width=10, fig.height=3.7}
+show_genes <- examples
+example_data <- do.call(rbind, lapply(show_genes, function(g) {
+  data.frame(gene = g, condition = meta$condition, value = as.numeric(expr[g, ]))
+}))
+ggplot(example_data, aes(value, colour = condition)) +
+  stat_ecdf(geom = "step", linewidth = 0.9) +
+  facet_wrap(~gene, scales = "free_x") +
+  theme(legend.position = "bottom") +
+  scale_colour_manual(values = colours) +
+  labs(x = "log(1 + UMIs per 10,000)", y = "Cumulative fraction", colour = NULL)
+```
+
+For RETN the separation is visible at zero. For LYZ the curves separate
+mostly among the positive cells. For HBB the very top of the distribution
+matters. A single cell is a tiny step on this plot, so we will inspect
+the original counts as well.
+
+## Would another sample of cells tell the same story?
+
+We have more monocytes from one brother and lower median UMI counts in
+that sample. To separate these two issues I repeat the comparison under
+two sampling rules. Each rule uses the same number of cells per brother.
+
+* **Equal cell numbers.** Draw the same number from each sample at random.
+  This retains each brother's original mix of low- and high-UMI cells on
+  average.
+* **Equal cell numbers with similar UMI counts.** Pool the cells and divide
+  them into ten groups by total UMIs. These groups are called deciles.
+  Within each group draw the same number from each brother. Matching
+  within a range makes the depth distributions more alike, though the
+  counts within a range can still differ.
+
+### Decide how many cells to draw
+
+If one range contains 50 control cells and 100 disease cells, we could
+draw 50 from each. But then the same 50 control cells would appear every
+time. I use 80% of the smaller group, or 40 from each in this example.
+The 80% is a practical choice to leave some variation in both samples.
+
+```{r bins}
+breaks <- unique(quantile(meta$nCount_RNA, seq(0, 1, by = 0.1)))
+bins <- cut(meta$nCount_RNA, breaks, include.lowest = TRUE)
+bin_counts <- table(bins, meta$condition)
+take <- floor(0.8 * apply(bin_counts, 1, min))
+cbind(bin_counts, per_sample = take)
+stopifnot(sum(take) >= 50)
+```
+
+Adding the last column gives **`r sum(take)` cells per brother** per
+draw. Within each draw we sample without replacement so a cell is never
+counted twice. Across draws we deliberately reuse cells. This is
+subsampling. The 50 draws do not turn either brother into 50 donors.
+
+```{r draws}
+draw_cells <- function(i) {
+  pool <- split(i, bins[i])
+  unlist(Map(function(v, n) v[sample.int(length(v), n)], pool, take),
+         use.names = FALSE)
+}
+
+set.seed(seed)
+subsets <- replicate(50, lapply(cells, draw_cells), simplify = FALSE)
+equal_subsets <- replicate(50, lapply(cells, function(i) sample(i, sum(take))),
+                           simplify = FALSE)
+stopifnot(all(vapply(subsets, function(s) {
+  all(lengths(s) == sum(take)) &&
+    all(table(bins[s$control]) == take) && all(table(bins[s$disease]) == take)
+}, logical(1))))
+```
+
+### Check that matching did what we intended
+
+The two right-hand columns below show the median UMI count in each
+sample, averaged over the 50 draws. The gap should narrow after matching.
+Taking fewer cells alone has little reason to remove the gap.
+
+```{r verify_matching}
+draw_depth <- function(draw) {
+  vapply(draw, function(i) median(meta$nCount_RNA[i]), numeric(1))
+}
+depth_check <- rbind(
+  "All cells" = draw_depth(cells),
+  "Equal numbers" = rowMeans(sapply(equal_subsets, draw_depth)),
+  "Matched by UMIs" = rowMeans(sapply(subsets, draw_depth))
+)
+knitr::kable(depth_check, digits = 0)
+```
+
+We can now ask how much the **detection difference** changes. Keep the
+original list of genes fixed. Changing the filter in each draw would
+change which genes we were comparing. For each gene, summarise the 50
+differences by their median.
+
+```{r matched_detection}
+binary <- raw[genes, ] > 0
+detection_gap <- function(i) {
+  100 * (Matrix::rowMeans(binary[, i$disease, drop = FALSE]) -
+         Matrix::rowMeans(binary[, i$control, drop = FALSE]))
+}
+equal_pp <- apply(sapply(equal_subsets, detection_gap), 1, median)
+matched_pp <- apply(sapply(subsets, detection_gap), 1, median)
+stopifnot(identical(names(matched_pp), effects$gene),
+          identical(names(equal_pp), effects$gene))
+effects$matched_delta_pp <- matched_pp
+pp <- cbind(all_cells = effects$delta_pp, equal_numbers = equal_pp,
+            matched_UMIs = matched_pp)
+knitr::kable(rbind(pp[examples, ], "Median across genes" = apply(pp, 2, median)),
+             digits = 2)
+```
+
+Read the bottom row first. The median gap changes from
+`r round(median(pp[, "all_cells"]), 2)` percentage points using all cells to
+`r round(median(pp[, "equal_numbers"]), 2)` after equalising cell numbers.
+After matching total UMIs it is `r round(median(pp[, "matched_UMIs"]), 2)`
+points. This shift towards zero suggests that differences in the amount
+of captured RNA contribute to the broad pattern of fewer detections in
+the affected brother. RETN behaves differently. Its gap remains large
+and positive even in the matched comparison.
+
+Matching is a sensitivity check. A biologically larger or more active cell
+can contain more RNA. By selecting cells of similar depth we may remove
+part of the biology too. I keep both the full and matched estimates.
+
+### How stable is the fold change?
+
+I sum raw counts again and recalculate the TMM factors in every matched
+draw. Each row of `draws` is one gene. Its 50 columns answer what we
+would have seen with different subsets of these same cells.
+
+```{r sensitivity}
+pseudobulk_fc <- function(mat, index) bulk_fc(make_bulk(mat, index))
+draws <- sapply(subsets, function(i) pseudobulk_fc(raw, i)[genes])
+stopifnot(identical(rownames(draws), effects$gene))
+interval <- t(apply(draws, 1, quantile, probs = c(0.1, 0.5, 0.9)))
+effects$matched_p10 <- interval[, 1]
+effects$matched_median <- interval[, 2]
+effects$matched_p90 <- interval[, 3]
+effects$sign_agreement <- rowMeans(sign(draws) == sign(effects$log2FC))
+```
+
+The dot shows the original fold change. The line covers the middle 80%
+of the matched estimates, from the 10th to the 90th percentile. A line
+crossing zero is a reason to check why the direction changes.
+`sign_agreement` records the fraction of draws with the same sign as the
+full estimate. A value of 1 means all 50 agreed. This gives us **no
+confidence interval across people**. Even perfect agreement could reflect
+a difference in sample handling.
+
+```{r stability_plot, fig.height=5}
+largest <- head(effects[order(-abs(effects$log2FC)), ], 15)
+ggplot(largest, aes(y = reorder(gene, log2FC))) +
+  geom_vline(xintercept = 0, colour = "grey70") +
+  geom_segment(aes(x = matched_p10, xend = matched_p90, yend = reorder(gene, log2FC)),
+               linewidth = 1.5, colour = "#007C83") +
+  geom_point(aes(x = log2FC), colour = "#B94B30", size = 2.5) +
+  labs(y = NULL, x = "Disease versus control log2 fold change")
+```
+
+## How can a single barcode change the conclusion?
+
+### Go back to the counts
+
+For each example I find the barcode contributing the most UMIs for that
+gene in the affected brother. I then leave out just that barcode, recompute
+the two library sizes and normalisation factors, and compare the estimates.
+The barcode can differ between genes. The full dataset stays intact.
+
+```{r influence}
+influence <- do.call(rbind, lapply(examples, function(g) {
+  values <- raw[g, cells$disease]
+  reduced <- cells
+  reduced$disease <- cells$disease[-which.max(values)]
+  data.frame(gene = g, largest = max(values), total = sum(values),
+             top_percent = 100 * max(values) / sum(values),
+             full = effects[g, "log2FC"],
+             leave_one_out = pseudobulk_fc(raw, reduced)[g])
+}))
+knitr::kable(influence, row.names = FALSE, digits = 2)
+knitr::kable(effects[examples, c("gene", "delta_pp", "matched_delta_pp",
+                                "auc", "sign_agreement")], row.names = FALSE, digits = 3)
+```
+
+In the first table, `largest` is one barcode's count for the gene and
+`total` is the sum of that gene's UMIs across the affected brother's
+monocytes. The denominator here is one gene across many cells. Next we
+turn the question around. What fraction of the RNA **within that one
+barcode** is HBB?
+
+```{r inspect_hbb}
+hbb_counts <- raw["HBB", cells$disease]
+peak <- cells$disease[which.max(hbb_counts)]
+inspect <- c("HBB", "HBA1", "HBA2", "CD14", "LYZ", "VCAN", "S100A8", "S100A9")
+profile <- data.frame(
+  gene = inspect,
+  UMIs = as.numeric(raw[inspect, peak]),
+  percent_of_barcode = 100 * as.numeric(raw[inspect, peak]) / meta$nCount_RNA[peak]
+)
+knitr::kable(profile, digits = 2)
+```
+
+That barcode accounts for **`r round(100 * max(hbb_counts) / sum(hbb_counts), 1)`%**
+of all HBB counts in this sample's monocytes. HBB in turn accounts for
+**`r round(profile$percent_of_barcode[1], 1)`%** of all its UMIs. It also
+contains myeloid markers. This combination warrants investigation. Was
+there a second cell in the droplet? Was there free RNA from lysed red
+cells? Was the cell assigned to the wrong cluster? The [SoupX paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC7763177/)
+explains how haemoglobin transcripts can appear in other cell types.
+The count profile alone cannot identify the cause.
+
+### Why is the line for HBB so wide?
+
+We saved the cell indices for each draw. This lets us ask a more precise
+question than whether the sign changed. What happened in the draws that
+included this barcode compared with the ones that missed it?
+
+```{r hbb_draws, fig.height=3.2}
+included <- vapply(subsets, function(i) peak %in% i$disease, logical(1))
+hbb_draws <- data.frame(
+  draw = seq_along(subsets), log2FC = draws["HBB", ],
+  peak_barcode = ifelse(included, "Included", "Absent")
+)
+ggplot(hbb_draws, aes(draw, log2FC, colour = peak_barcode)) +
+  geom_hline(yintercept = 0, colour = "grey55", linetype = 2) +
+  geom_point(size = 2.6) +
+  scale_colour_manual(values = c(Absent = "#4D6482", Included = "#AE4B20")) +
+  labs(x = "Matched draw", y = "HBB log2 fold change",
+       colour = "Largest contributor")
+```
+
+Each point is one draw. The horizontal position just identifies the draw.
+The barcode appeared in `r sum(included)` of the `r length(subsets)` draws.
+Compare that plot with the leave-one-out table. Removing one barcode
+changes the HBB log2 fold change from `r round(influence$full[influence$gene == "HBB"], 2)`
+to `r round(influence$leave_one_out[influence$gene == "HBB"], 2)`.
+The two bands show why a median alone can mislead. If the barcode happens
+to enter slightly more than half the draws the median can be positive.
+With another draw sequence it could be negative. The important observation
+is the dependence on one barcode. I would flag this result and report both
+estimates. Automatically deleting cells because they change a result
+would favour whichever conclusion we wanted to see.
+
+### Which gene would you follow up?
+
+| Gene | What the measurements show in this pair | What I would check next |
+|:--|:--|:--|
+| RETN | Both detection and relative abundance are higher in the affected brother. The direction survives matching and leaving out the largest contributor. | Does the difference recur in independent donors and within comparable monocyte states? |
+| LYZ | Most cells in both samples have a detection. Expression among those cells differs. | Does the result persist with an annotation that does not use LYZ? |
+| HBB | Most of the affected sample's HBB signal depends on a single barcode. | Review its cell identity, doublet evidence and background RNA before proposing a monocyte mechanism. |
+
+These genes illustrate different patterns chosen after inspecting the data.
+An independent study would be needed to evaluate them as a signature.
+
+## Do genes in the same pathway move together?
+
+The [GEO study summary](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE250411)
+mentions phagosomes, lysosomes, cholesterol and fatty acid metabolism.
+Phagosomes are compartments that enclose engulfed material. Lysosomes
+contain enzymes that help break it down. A pathway can involve dozens of
+genes. We can ask whether its members tend to appear together towards
+one end of our ranked list.
+
+I use six sets from the [Enrichr KEGG 2021 Human library](https://maayanlab.cloud/Enrichr/geneSetLibrary?mode=text&libraryName=KEGG_2021_Human).
+Each line of this tab-separated file gives a pathway name, a description
+field and gene symbols. We download the definitions only. No expression
+data leave this R session. The printed checksum identifies the file used
+in this run. [Enrichr](https://pmc.ncbi.nlm.nih.gov/articles/PMC4987924/)
+provides the membership lists. We calculate our own descriptive summary.
+
+```{r pathways}
+gmt_url <- paste0("https://maayanlab.cloud/Enrichr/geneSetLibrary",
+                  "?mode=text&libraryName=KEGG_2021_Human")
+gmt <- tempfile(fileext = ".gmt")
+download.file(gmt_url, gmt, mode = "wb", quiet = TRUE)
+unname(tools::md5sum(gmt))
+sets <- strsplit(readLines(gmt, warn = FALSE), "\t", fixed = TRUE)
+pathways <- setNames(lapply(sets, function(x) unique(x[-c(1, 2)])),
+                     vapply(sets, `[`, character(1), 1))
+focus <- c("Phagosome", "Lysosome", "Cholesterol metabolism",
+           "Fatty acid biosynthesis", "Fatty acid elongation", "Fatty acid degradation")
+stopifnot(all(focus %in% names(pathways)))
+```
+
+### Read the ranks
+
+Rank all retained genes from the most negative to the most positive log2
+fold change. Place each rank at the centre of its percentile interval.
+For five genes the percentiles would be 10, 30, 50, 70 and 90.
+A pathway containing the last two would have a mean percentile of 80.
+A pathway containing the first and last would average 50 even though
+both genes changed substantially.
+
+I require at least five represented genes for a score. The comparison
+set is the genes that passed the detection filter in these monocytes.
+For the matched column, rank each gene's median fold change across draws.
+The final column lists up to three members with the largest *absolute*
+full-data changes, which can point in opposite directions.
+
+```{r enrichment}
+mean_percentile <- function(fc, panel) {
+  percentiles <- 100 * (rank(fc) - 0.5) / length(fc)
+  if (length(panel) < 5) return(NA_real_)
+  mean(percentiles[panel])
+}
+pathway_results <- do.call(rbind, lapply(focus, function(term) {
+  members <- pathways[[term]]
+  idx <- which(effects$gene %in% members)
+  top <- head(idx[order(-abs(effects$log2FC[idx]))], 3)
+  data.frame(pathway = term, represented = length(idx), total = length(members),
+             full = mean_percentile(effects$log2FC, idx),
+             matched = mean_percentile(effects$matched_median, idx),
+             largest_changes = paste(effects$gene[top], collapse = ", "))
+}))
+knitr::kable(pathway_results, digits = 1)
+```
+
+Read `represented` alongside `total`. A score based on five of eighteen
+genes says little about the other thirteen. The phagosome and lysosome
+scores sit near 50 after matching in my run. To see what their averages
+hide, inspect the directions of individual changes.
+
+```{r pathway_members}
+members <- do.call(rbind, lapply(c("Phagosome", "Lysosome"), function(term) {
+  rows <- effects$gene %in% pathways[[term]]
+  data.frame(pathway = term, effects[rows, c("gene", "log2FC", "matched_median")])
+}))
+members <- members[order(-abs(members$log2FC)), ]
+knitr::kable(do.call(rbind, lapply(split(members, members$pathway), head, 4)),
+             row.names = FALSE, digits = 2)
+```
+
+The mean percentile tells us whether the *represented transcripts* tend
+towards one end of this particular ranking. It cannot tell us whether
+a pathway is active or whether a protein works differently. We have not
+performed a statistical test of enrichment.
+We also used the same donors as the GEO submission. Agreement with its
+summary would be a useful consistency check. Independent validation needs
+new biological samples.
+
+## Save and interpret your results
+
+```{r export}
+out <- file.path("output", "GSE250411")
+dir.create(out, recursive = TRUE, showWarnings = FALSE)
+write.csv(effects[order(-abs(effects$log2FC)), ],
+          file.path(out, "cd14_effects.csv"), row.names = FALSE)
+write.csv(pathway_results, file.path(out, "cd14_pathways.csv"), row.names = FALSE)
+write.csv(as.data.frame.matrix(composition), file.path(out, "cell_counts.csv"))
+```
+
+The files are written to `output/GSE250411/`. Start with `cell_counts.csv`
+to check the number of cells that contributed. In `cd14_effects.csv`,
+one row corresponds to a gene that passed the detection filter. The file
+is sorted by absolute fold change, which puts HBB near the top. Read
+across its row before deciding what to follow up.
+
+| Columns in `cd14_effects.csv` | Question to ask |
+|:--|:--|
+| `gene`, `log2FC` | Which gene is it and how large is the relative change in pooled RNA? |
+| `pct_control`, `pct_disease`, `delta_pp` | How widespread are detections and how many percentage points separate the samples? |
+| `positive_control`, `positive_disease` | How large is the mean log-normalised value among cells with a detection? |
+| `auc`, `wasserstein` | Which sample tends to have higher values and how far apart are the distributions? |
+| `matched_delta_pp`, `matched_median` | What are the median detection difference and log2 fold change after matching? |
+| `matched_p10`, `matched_p90`, `sign_agreement` | How much does the fold change vary and how often does its sign agree with the original? |
+
+`cd14_pathways.csv` contains the coverage and rank summaries for the six
+pathways. Keep the package versions, filtering rules, gene set checksum
+and seed with your results.
+
+### Try it yourself
+
+Choose a gene you care about in the expression table. Before looking at
+its cell-level values, predict what you expect its cumulative curves to
+look like. Change `gene_to_check` below. If the gene is absent, check
+the original counts and 5% detection rule before concluding that it was
+never detected.
+
+```{r exercise}
+gene_to_check <- "CALHM6"
+if (gene_to_check %in% genes) {
+  print(effects[gene_to_check, c("log2FC", "delta_pp", "auc", "matched_median")])
+  values <- data.frame(condition = meta$condition,
+                       expression = as.numeric(expr[gene_to_check, ]))
+  ggplot(values, aes(expression, colour = condition)) +
+    stat_ecdf(linewidth = 1) +
+    scale_colour_manual(values = colours) +
+    labs(title = gene_to_check, x = "log(1 + UMIs per 10,000)",
+         y = "Cumulative fraction", colour = NULL)
+} else {
+  message("Check the gene symbol and the detection filter.")
+}
+```
+
+For CALHM6, compare the height of the two curves at zero. How can the
+fold change be so large while the AUROC is well below one? Many cells in
+both samples have zero counts, so many of the pairwise comparisons are ties.
+
+### How I would report the result
+
+> In this pair of brothers, we detected RETN in
+> `r round(effects["RETN", "pct_disease"], 1)`% of CD14+ monocytes from
+> the affected brother and `r round(effects["RETN", "pct_control"], 1)`%
+> from the control. The pseudobulk log2 fold change was
+> `r round(effects["RETN", "log2FC"], 2)`. The median across 50 draws
+> matched for cell number and total UMI range was
+> `r round(effects["RETN", "matched_median"], 2)`. We cannot separate
+> a donor difference from an effect of the disorder in this design.
+
+For a follow-up study I would recruit independent donors in each group,
+balance the sample processing across groups and decide on the monocyte
+definition before comparing RETN. I would then make one pseudobulk profile
+per donor and cell type, keeping any matching or repeated measurements
+in the design. The question would finally be whether the difference
+recurs across people.
