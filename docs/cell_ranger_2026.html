@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-17" />
+
+<title>Getting started with Cell Ranger in 2026 — from FASTQs to Seurat</title>
+
+<script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Getting started with Cell Ranger in 2026 —
+from FASTQs to Seurat</h1>
+<h4 class="date">2026-12-17</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-17
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreeec21cdff3061d8c8dd03cb3a2a1d4a403062da48targetblankec21cdfa">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/ec21cdff3061d8c8dd03cb3a2a1d4a403062da48" target="_blank">ec21cdf</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreeec21cdff3061d8c8dd03cb3a2a1d4a403062da48targetblankec21cdfa"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/ec21cdff3061d8c8dd03cb3a2a1d4a403062da48" target="_blank">ec21cdf</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/aucc.Rmd
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/bioc_scrnaseq.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/likelihood.Rmd
+    Untracked:  analysis/modelling.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/cellranger.sh
+    Untracked:  script/download_gse250411.sh
+    Untracked:  script/run_cellranger.sh
+    Untracked:  women.json
+
+Unstaged changes:
+    Modified:   script/run_rstudio.sh
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/cell_ranger_2026.Rmd</code>) and
+HTML (<code>docs/cell_ranger_2026.html</code>) files. If you’ve
+configured a remote Git repository (see <code>?wflow_git_remote</code>),
+click on the hyperlinks in the table below to view the files as they
+were in that past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/ec21cdff3061d8c8dd03cb3a2a1d4a403062da48/analysis/cell_ranger_2026.Rmd" target="_blank">ec21cdf</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-17
+</td>
+<td>
+Getting started with Cell Ranger in 2026
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p>In the <a href="droplet_utils.html">DropletUtils notebook</a> I
+compared the barcodes called as cells by <code>emptyDrops()</code> with
+those in a filtered matrix from 10x Genomics. That matrix was generated
+with Cell Ranger 7.0.1. <strong>If I process the same reads with Cell
+Ranger 11, will I get the same 5,140 cells?</strong> Even if the total
+is unchanged, the barcodes could differ.</p>
+<p>This update to <a href="cell_ranger.html">Getting started with Cell
+Ranger</a> follows one library from the FASTQ files to a Seurat object.
+You can work through the R sections with just the published matrices and
+reports. The comparison runs when the new output is available. Knitting
+this notebook never launches Cell Ranger.</p>
+<div id="the-data" class="section level2">
+<h2>The data</h2>
+<p>I am using the <a
+href="https://www.10xgenomics.com/datasets/5k-human-pbmcs-3-v3-1-chromium-controller-3-1-standard">5k
+Human PBMCs, 3’ v3.1, Chromium Controller dataset</a> from 10x Genomics
+(<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+The sample consists of peripheral blood mononuclear cells (PBMCs) from
+one donor. The download page also lists Oxford Nanopore reads. We only
+need the Illumina reads for the Chromium 3’ gene expression library.</p>
+<p>In this library, the first 16 bases of read 1 identify a droplet and
+the next 12 bases form a unique molecular identifier (UMI). Read 2
+provides the sequence used to assign a read to a gene. This explains how
+we get from read pairs to a matrix with genes in rows, barcodes in
+columns and UMI counts in the entries.</p>
+<div id="download-the-files" class="section level3">
+<h3>Download the files</h3>
+<p>Run the Bash commands on the host from the project root. The <a
+href="https://github.com/davetang/muse/blob/main/script/cellranger.sh">download
+script</a> uses <code>curl</code>, keeps completed files in
+<code>/mnt/data/cellranger/</code> and resumes interrupted transfers.
+Choose one of the following downloads.</p>
+<p>For the R analysis alone, download the two HDF5 matrices, metrics CSV
+and web summary (about 58 MB). The R code below also runs this command
+if any baseline file is missing.</p>
+<pre class="bash"><code>bash script/cellranger.sh --baseline-only</code></pre>
+<p>For the full analysis on Linux, the default download adds the FASTQ
+archive (15.0 GB) and transcriptome reference (11.4 GB). If Cell Ranger
+11.0.0 is already installed, run just the <code>bash</code> line.
+Otherwise copy the <strong>.tar.gz</strong> URL for version 11.0.0 from
+the <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/downloads">10x
+download centre</a> when prompted. The link expires, so I keep it out of
+the notebook and shell history.</p>
+<pre class="bash"><code>read -rs -p &quot;Paste the Cell Ranger 11.0.0 .tar.gz URL: &quot; CELLRANGER_URL
+export CELLRANGER_URL
+bash script/cellranger.sh
+unset CELLRANGER_URL</code></pre>
+</div>
+<div id="running-the-full-analysis-on-the-host" class="section level3">
+<h3>Running the full analysis on the host</h3>
+<p>Once the full download has finished, check the <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/downloads/cr-system-requirements">system
+requirements</a> and run the <a
+href="https://github.com/davetang/muse/blob/main/script/run_cellranger.sh">Cell
+Ranger script</a> from the project root.</p>
+<pre class="bash"><code>./script/run_cellranger.sh</code></pre>
+<p>The script unpacks the archives, verifies the software version,
+writes the configuration and runs <code>cellranger count</code>. It
+defaults to 4 cores and 56 GB of RAM. To change those limits, set them
+on the command line, for example
+<code>CORES=16 MEM_GB=96 ./script/run_cellranger.sh</code>.</p>
+<p>Each attempt appends its output and elapsed time to
+<code>/mnt/data/cellranger/pbmc_cr11.log</code>. If the run stops, fix
+the problem and repeat the same command. Cell Ranger can usually <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/cr-troubleshooting">resume
+a failed run</a> with unchanged inputs. The script skips a completed run
+after checking that both matrices are present.</p>
+<p>The installation and count sections below explain the steps in the
+script. If you used the script, skip the manual commands and continue
+with <a href="#finding-the-outputs">Finding the outputs</a>.</p>
+</div>
+<div id="rendering-in-rstudio-server" class="section level3">
+<h3>Rendering in RStudio Server</h3>
+<p>After downloading the inputs, run
+<code>./script/run_rstudio.sh</code> on the host. It mounts
+<code>/mnt/data/cellranger</code> at the same path inside the container.
+If RStudio was already running before the directory was mounted, save
+your work, stop the container with <code>docker stop rstudio_muse</code>
+and launch it again with the script.</p>
+<p>Open <code>muse.Rproj</code> in RStudio and run the following in the
+R console. You can render the published results immediately and repeat
+this step after running Cell Ranger on the host. The data mount makes
+both sets of matrices visible to RStudio.</p>
+<pre class="r"><code>workflowr::wflow_build(&quot;analysis/cell_ranger_2026.Rmd&quot;)</code></pre>
+</div>
+</div>
+<div id="installing-cell-ranger" class="section level2">
+<h2>Installing Cell Ranger</h2>
+<p>Check the <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/downloads/cr-system-requirements">system
+requirements</a> before downloading the archives. For version 11, 10x
+lists Linux, eight CPU cores with AVX2 support, 64 GB of RAM and 1.5 TB
+of free disk space. Allow room for the extracted files and intermediate
+results as well as the downloads.</p>
+<p>Following the <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/latest/tutorials/cr-tutorial-in">installation
+guide</a>, unpack the software and add its directory to the search path
+for this shell. Skip the first two commands if using an existing
+installation.</p>
+<pre class="bash"><code>tar -xzf /mnt/data/cellranger/cellranger-11.0.0.tar.gz -C /mnt/data/cellranger
+export PATH=&quot;/mnt/data/cellranger/cellranger-11.0.0:$PATH&quot;
+cellranger --version</code></pre>
+<p>Check that the version is <code>11.0.0</code>. Unpack the two inputs
+once.</p>
+<pre class="bash"><code>tar -xzf /mnt/data/cellranger/refdata-gex-GRCh38-2020-A.tar.gz -C /mnt/data/cellranger
+tar -xf /mnt/data/cellranger/SC3pv3_GEX_Human_PBMC_fastqs.tar -C /mnt/data/cellranger
+ls /mnt/data/cellranger/Chromium_3p_GEX_Human_PBMC_fastqs/</code></pre>
+<p>The archive name starts with <code>SC3pv3</code> but the files inside
+start with <code>Chromium_3p_GEX_Human_PBMC</code>. This matters when
+filling in <code>fastq_id</code>. Use the part of the FASTQ filename
+before <code>_S1_L001_</code> and leave the individual FASTQs
+compressed.</p>
+</div>
+<div id="running-cell-ranger-11" class="section level2">
+<h2>Running Cell Ranger 11</h2>
+<p>The <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/latest/release-notes/cr-a-release-notes">version
+11 release notes</a> describe a change that affects older tutorials. The
+<code>multi</code> command now exits with an error. The unified
+<code>count</code> pipeline reads a <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/inputs/cr-config-csv-opts">configuration
+CSV</a>.</p>
+<p>Open
+<code>/mnt/data/cellranger/SC3pv3_GEX_Human_PBMC_web_summary.html</code>
+in a browser and check the original run settings. The transcriptome was
+<strong>GRCh38-2020-A</strong> and <strong>Include introns</strong> was
+true. I have kept both settings fixed so that a change in the gene
+annotation or the treatment of intronic reads does not get mixed up with
+the effect of changing software versions. I skip the BAM file since the
+comparisons below only need count matrices.</p>
+<pre class="bash"><code>cat &gt; /mnt/data/cellranger/pbmc_cr11.csv &lt;&lt;EOF
+[gene-expression]
+reference,/mnt/data/cellranger/refdata-gex-GRCh38-2020-A
+include-introns,true
+create-bam,false
+
+[libraries]
+fastq_id,fastqs,feature_types
+Chromium_3p_GEX_Human_PBMC,/mnt/data/cellranger/Chromium_3p_GEX_Human_PBMC_fastqs,Gene Expression
+EOF</code></pre>
+<p>The CSV uses absolute paths so that Cell Ranger can find the inputs
+from the output directory. The <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/running-pipelines/cr-gex-count">count
+command</a> creates a directory named after <code>--id</code> in its
+working directory. The parentheses keep the change of directory local to
+this command. Adjust the resource limits to match the allocation on your
+machine.</p>
+<pre class="bash"><code>(
+  cd /mnt/data/cellranger || exit 1
+  cellranger count --id=pbmc_cr11 --csv=&quot;$PWD/pbmc_cr11.csv&quot; \
+    --localcores=4 --localmem=56
+)</code></pre>
+</div>
+<div id="finding-the-outputs" class="section level2">
+<h2>Finding the outputs</h2>
+<p>After a successful run, look under
+<code>/mnt/data/cellranger/pbmc_cr11/outs/</code>. For this <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/outputs/cr-5p-outputs-overview-multi">singleplex
+experiment</a>, there is one sample.</p>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>File relative to <code>outs/</code></th>
+<th>What I use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>config.csv</code></td>
+<td>Check which reference and options were used.</td>
+</tr>
+<tr class="even">
+<td><code>per_sample_outs/&lt;sample&gt;/web_summary.html</code></td>
+<td>Review alerts, sequencing quality, mapping and cell calls.</td>
+</tr>
+<tr class="odd">
+<td><code>per_sample_outs/&lt;sample&gt;/metrics_summary.csv</code></td>
+<td>Inspect the sample metrics in a spreadsheet or R.</td>
+</tr>
+<tr class="even">
+<td><code>raw_feature_bc_matrix.h5</code></td>
+<td>Examine the barcode rank curve, including background droplets.</td>
+</tr>
+<tr class="odd">
+<td><code>filtered_feature_bc_matrix.h5</code></td>
+<td>Identify the barcodes called as cells and create a Seurat
+object.</td>
+</tr>
+</tbody>
+</table>
+<p>If you ran Cell Ranger elsewhere, copy the two top-level HDF5
+matrices into <code>/mnt/data/cellranger/pbmc_cr11/outs/</code> here.
+Keep the published files in <code>/mnt/data/cellranger/</code>
+unchanged.</p>
+<p>How long did the run take? The run script logs the resources and
+elapsed time of every attempt, so we can read them back. An attempt that
+only confirms a finished run never reaches <code>cellranger count</code>
+and is left out.</p>
+<pre class="r"><code>log_file &lt;- &quot;/mnt/data/cellranger/pbmc_cr11.log&quot;
+run_attempts &lt;- NULL
+if (file.exists(log_file)) {
+  log_lines &lt;- readLines(log_file, warn = FALSE)
+  attempt &lt;- cumsum(grepl(&quot;^Started [0-9]{4}-&quot;, log_lines))
+  run_attempts &lt;- do.call(rbind, lapply(split(log_lines, attempt), function(lines) {
+    resources &lt;- regmatches(lines, regexec(
+      &quot;^Running cellranger count with ([0-9]+) cores and ([0-9]+) GB RAM&quot;, lines))
+    finished &lt;- regmatches(lines, regexec(
+      &quot;^Finished .*\\(exit ([0-9]+), elapsed ([0-9]+)s\\)$&quot;, lines))
+    resources &lt;- Filter(length, resources)
+    finished &lt;- Filter(length, finished)
+    if (!length(resources) || !length(finished)) return(NULL)
+    data.frame(started = sub(&quot;^Started ([^ ]+).*&quot;, &quot;\\1&quot;, lines[1]),
+               cores = as.integer(resources[[1]][2]),
+               memory_gb = as.integer(resources[[1]][3]),
+               exit_status = as.integer(finished[[1]][2]),
+               hours = as.numeric(finished[[1]][3]) / 3600)
+  }))
+}
+if (length(run_attempts)) {
+  knitr::kable(run_attempts, digits = 2, row.names = FALSE)
+} else {
+  message(&quot;No completed cellranger count attempt found in &quot;, log_file)
+}</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">started</th>
+<th align="right">cores</th>
+<th align="right">memory_gb</th>
+<th align="right">exit_status</th>
+<th align="right">hours</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">2026-12-17T03:18:09+09:00</td>
+<td align="right">4</td>
+<td align="right">56</td>
+<td align="right">0</td>
+<td align="right">1.16</td>
+</tr>
+</tbody>
+</table>
+<p>With 4 cores and 56 GB of RAM, the successful run took <strong>1.2
+hours</strong>.</p>
+</div>
+<div id="reading-the-published-results-in-r" class="section level2">
+<h2>Reading the published results in R</h2>
+<p>The first chunk installs any of the packages the R code needs that
+are missing, and leaves installed packages as they are.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;Seurat&quot;, &quot;hdf5r&quot;, &quot;Matrix&quot;, &quot;ggplot2&quot;, &quot;knitr&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}</code></pre>
+<pre class="r"><code>library(Seurat)
+library(ggplot2)</code></pre>
+<pre class="r"><code>prefix &lt;- &quot;/mnt/data/cellranger/SC3pv3_GEX_Human_PBMC_&quot;
+matrices &lt;- c(raw = &quot;raw_feature_bc_matrix.h5&quot;,
+              filtered = &quot;filtered_feature_bc_matrix.h5&quot;)
+published &lt;- paste0(prefix, c(matrices, &quot;metrics_summary.csv&quot;, &quot;web_summary.html&quot;))
+if (!all(file.exists(published))) {
+  status &lt;- system2(&quot;bash&quot;, c(&quot;script/cellranger.sh&quot;, &quot;--baseline-only&quot;))
+  if (status != 0 || !all(file.exists(published))) {
+    stop(&quot;Check the baseline download with bash script/cellranger.sh --baseline-only&quot;)
+  }
+}
+outs &lt;- &quot;/mnt/data/cellranger/pbmc_cr11/outs&quot;
+new_files &lt;- file.path(outs, matrices)
+have_cr11 &lt;- all(file.exists(new_files))
+if (have_cr11) {
+  message(&quot;Found both matrices in &quot;, outs)
+} else {
+  message(&quot;Showing the published 7.0.1 run. To compare versions, supply &quot;,
+          paste(new_files[!file.exists(new_files)], collapse = &quot; and &quot;))
+}</code></pre>
+<pre><code>Found both matrices in /mnt/data/cellranger/pbmc_cr11/outs</code></pre>
+<div id="what-does-the-web-summary-tell-us" class="section level3">
+<h3>What does the web summary tell us?</h3>
+<p>The original <a
+href="https://cf.10xgenomics.com/samples/cell-exp/7.0.1/SC3pv3_GEX_Human_PBMC/SC3pv3_GEX_Human_PBMC_web_summary.html">web
+summary</a> reports the following metrics. Read them as text because the
+CSV includes percentages and thousands separators.</p>
+<pre class="r"><code>metrics &lt;- read.csv(paste0(prefix, &quot;metrics_summary.csv&quot;),
+                    check.names = FALSE, colClasses = &quot;character&quot;)
+fields &lt;- c(&quot;Number of Reads&quot;, &quot;Valid Barcodes&quot;, &quot;Reads Mapped Confidently to Transcriptome&quot;,
+            &quot;Fraction Reads in Cells&quot;, &quot;Estimated Number of Cells&quot;,
+            &quot;Median Genes per Cell&quot;, &quot;Median UMI Counts per Cell&quot;)
+knitr::kable(data.frame(Metric = fields, Value = unlist(metrics[1, fields], use.names = FALSE)))</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Metric</th>
+<th align="left">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Number of Reads</td>
+<td align="left">182,330,834</td>
+</tr>
+<tr class="even">
+<td align="left">Valid Barcodes</td>
+<td align="left">98.2%</td>
+</tr>
+<tr class="odd">
+<td align="left">Reads Mapped Confidently to Transcriptome</td>
+<td align="left">76.1%</td>
+</tr>
+<tr class="even">
+<td align="left">Fraction Reads in Cells</td>
+<td align="left">93.6%</td>
+</tr>
+<tr class="odd">
+<td align="left">Estimated Number of Cells</td>
+<td align="left">5,140</td>
+</tr>
+<tr class="even">
+<td align="left">Median Genes per Cell</td>
+<td align="left">2,827</td>
+</tr>
+<tr class="odd">
+<td align="left">Median UMI Counts per Cell</td>
+<td align="left">8,685</td>
+</tr>
+</tbody>
+</table>
+<p>The distinction between <em>Valid Barcodes</em> (98.2%) and
+<em>Fraction Reads in Cells</em> (93.6%) is useful. A barcode can match
+the chemistry’s barcode list and still belong to an empty droplet. The
+second metric asks what fraction of confidently mapped transcriptomic
+reads fell in called cells. See <a
+href="cell_ranger_summary.html">Reading the Cell Ranger web summary</a>
+for the other metrics.</p>
+</div>
+<div id="from-barcodes-to-cells" class="section level3">
+<h3>From barcodes to cells</h3>
+<pre class="r"><code>raw7 &lt;- Read10X_h5(paste0(prefix, matrices[&quot;raw&quot;]))
+counts7 &lt;- Read10X_h5(paste0(prefix, matrices[&quot;filtered&quot;]))
+stopifnot(identical(rownames(raw7), rownames(counts7)),
+          all(colnames(counts7) %in% colnames(raw7)))
+rbind(raw = dim(raw7), filtered = dim(counts7))</code></pre>
+<pre><code>          [,1]   [,2]
+raw      36601 909706
+filtered 36601   5140</code></pre>
+<p>The raw matrix has 909,706 columns. Only 5,140 are retained in the
+filtered matrix. To see why, rank the barcodes by total UMI count. Each
+point represents a barcode. The plot omits zero totals because the axes
+are logarithmic.</p>
+<pre class="r"><code>totals7 &lt;- sort(Matrix::colSums(raw7), decreasing = TRUE)
+ranked &lt;- data.frame(rank = seq_along(totals7), umi = unname(totals7),
+                     called = names(totals7) %in% colnames(counts7))
+ggplot(subset(ranked, umi &gt; 0), aes(rank, umi, colour = called)) +
+  geom_point(size = 0.4) +
+  scale_x_log10() + scale_y_log10() +
+  scale_colour_manual(values = c(&quot;grey70&quot;, &quot;#0072B2&quot;)) +
+  labs(x = &quot;Barcode rank&quot;, y = &quot;Total UMIs&quot;, colour = &quot;Called as a cell&quot;) +
+  theme_minimal()</code></pre>
+<p><img src="figure/cell_ranger_2026.Rmd/barcode_rank-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p>The steep drop separates many high-count cells from the long tail of
+low-count droplets. Barcodes near the drop are particularly interesting
+because two methods can disagree about them. Cell Ranger also considers
+the expression profile of a droplet. A single cutoff on the total UMI
+count cannot reproduce that decision.</p>
+</div>
+</div>
+<div id="comparing-cell-calls" class="section level2">
+<h2>Comparing cell calls</h2>
+<p>Two runs can differ in two separate ways. They can keep different
+barcodes, and they can count different numbers of UMIs for the barcodes
+they both keep. I want to keep these apart. The <a
+href="https://www.10xgenomics.com/support/software/cell-ranger/latest/release-notes/cr-a-release-notes">release
+notes</a> describe a change in UMI quality filtering in version 11, so
+even cells kept by both runs could have different totals.</p>
+<div id="barcode-overlap" class="section level3">
+<h3>Barcode overlap</h3>
+<p>Compare the barcodes as sets of names, keeping the <code>-1</code>
+suffix, because the two matrices need not list their columns in the same
+order. The Jaccard index summarises the overlap: the number of barcodes
+called by both runs divided by the number called by either. It is one
+for identical sets and falls towards zero as they diverge. The first row
+of the table compares the published run with itself, as a reference.</p>
+<pre class="r"><code>compare_calls &lt;- function(reference, other, method) {
+  stopifnot(!anyDuplicated(reference), !anyDuplicated(other))
+  shared &lt;- intersect(reference, other)
+  data.frame(
+    method = method,
+    cells = length(other),
+    shared = length(shared),
+    only_7 = length(setdiff(reference, other)),
+    only_other = length(setdiff(other, reference)),
+    jaccard = length(shared) / length(union(reference, other))
+  )
+}
+
+cells7 &lt;- colnames(counts7)
+calls &lt;- compare_calls(cells7, cells7, &quot;Cell Ranger 7.0.1&quot;)</code></pre>
+<p>If you ran the <a href="droplet_utils.html">DropletUtils
+notebook</a>, its saved calls give a useful yardstick. They change the
+cell-calling method while keeping the 7.0.1 UMI counts fixed, which
+shows how much disagreement a different method alone produces.</p>
+<pre class="r"><code>du_file &lt;- &quot;output/dropletutils_cells.rds&quot;
+if (file.exists(du_file)) {
+  du_cells &lt;- readRDS(du_file)$cells
+  stopifnot(length(du_cells) &gt; 0, all(du_cells %in% colnames(raw7)))
+  calls &lt;- rbind(calls, compare_calls(cells7, du_cells, &quot;DropletUtils&quot;))
+}</code></pre>
+<p>Before comparing the rerun, check the software version recorded in
+its filtered HDF5 file and that both runs used the same genes. If the
+overlap turns out to be unexpectedly small, check the library, reference
+and barcode suffixes before interpreting it.</p>
+<pre class="r"><code>read_version &lt;- function(path) {
+  h5 &lt;- hdf5r::H5File$new(path, mode = &quot;r&quot;)
+  on.exit(h5$close_all())
+  hdf5r::h5attr(h5, &quot;software_version&quot;)
+}
+
+# Version 7.0.1 records &quot;cellranger-7.0.1&quot;; version 11 records just &quot;11.0.0&quot;.
+version11 &lt;- sub(&quot;^cellranger-&quot;, &quot;&quot;, read_version(new_files[2]))
+stopifnot(grepl(&quot;^11[.]&quot;, version11))
+label11 &lt;- paste(&quot;Cell Ranger&quot;, version11)
+raw11 &lt;- Read10X_h5(new_files[1])
+counts11 &lt;- Read10X_h5(new_files[2])
+cells11 &lt;- colnames(counts11)
+stopifnot(setequal(rownames(counts7), rownames(counts11)),
+          identical(rownames(raw11), rownames(counts11)),
+          all(cells11 %in% colnames(raw11)))
+calls &lt;- rbind(calls, compare_calls(cells7, cells11, label11))</code></pre>
+<pre class="r"><code>knitr::kable(calls, digits = 4, col.names = c(
+  &quot;Method&quot;, &quot;Cells&quot;, &quot;Shared with 7.0.1&quot;, &quot;7.0.1 only&quot;, &quot;Other only&quot;, &quot;Jaccard&quot;
+))</code></pre>
+<table style="width:99%;">
+<colgroup>
+<col width="26%" />
+<col width="8%" />
+<col width="24%" />
+<col width="15%" />
+<col width="15%" />
+<col width="10%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Method</th>
+<th align="right">Cells</th>
+<th align="right">Shared with 7.0.1</th>
+<th align="right">7.0.1 only</th>
+<th align="right">Other only</th>
+<th align="right">Jaccard</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Cell Ranger 7.0.1</td>
+<td align="right">5140</td>
+<td align="right">5140</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">1.0000</td>
+</tr>
+<tr class="even">
+<td align="left">DropletUtils</td>
+<td align="right">5435</td>
+<td align="right">5014</td>
+<td align="right">126</td>
+<td align="right">421</td>
+<td align="right">0.9016</td>
+</tr>
+<tr class="odd">
+<td align="left">Cell Ranger 11.0.0</td>
+<td align="right">5138</td>
+<td align="right">5138</td>
+<td align="right">2</td>
+<td align="right">0</td>
+<td align="right">0.9996</td>
+</tr>
+</tbody>
+</table>
+<p>Cell Ranger 11 called <strong>5,138</strong> cells, 2 fewer than the
+5,140 in the published run. Of these, 5,138 were also called by 7.0.1,
+leaving 2 barcodes called only by 7.0.1 and 0 called only by version 11,
+a Jaccard index of 1.000. For comparison, switching to DropletUtils on
+the same 7.0.1 counts gave a Jaccard index of 0.902.</p>
+</div>
+<div id="where-do-the-calls-differ" class="section level3">
+<h3>Where do the calls differ?</h3>
+<p>To see why the runs disagree, look up every barcode called by either
+run in both <strong>raw</strong> matrices. The raw matrices also contain
+droplets that were not called as cells, so we can see what a barcode
+called by one run looked like in the other. A barcode absent from a raw
+matrix has no reported count in that run, and I leave it as
+<code>NA</code>.</p>
+<pre class="r"><code>barcodes &lt;- union(cells7, cells11)
+shared &lt;- intersect(cells7, cells11)
+if (!length(shared)) stop(&quot;No shared barcodes. Check the sample and barcode suffixes.&quot;)
+totals11 &lt;- Matrix::colSums(raw11)
+comparison &lt;- data.frame(
+  barcode = barcodes,
+  call = ifelse(barcodes %in% shared, &quot;Both&quot;,
+                ifelse(barcodes %in% cells7, &quot;7.0.1 only&quot;, &quot;11 only&quot;)),
+  umi7 = unname(totals7[barcodes]),
+  umi11 = unname(totals11[barcodes])
+)
+by_call &lt;- split(comparison, comparison$call)
+knitr::kable(do.call(rbind, lapply(by_call, function(x) {
+  data.frame(barcodes = nrow(x),
+             median_umi7 = median(x$umi7, na.rm = TRUE),
+             median_umi11 = median(x$umi11, na.rm = TRUE))
+})))</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">barcodes</th>
+<th align="right">median_umi7</th>
+<th align="right">median_umi11</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">7.0.1 only</td>
+<td align="right">2</td>
+<td align="right">616.5</td>
+<td align="right">620.0</td>
+</tr>
+<tr class="even">
+<td align="left">Both</td>
+<td align="right">5138</td>
+<td align="right">8690.0</td>
+<td align="right">8691.5</td>
+</tr>
+</tbody>
+</table>
+<p>Those called only by 7.0.1 have a median of 616 UMIs in 7.0.1, below
+the 8,690 of shared cells in that run.</p>
+<p>The <a href="#from-barcodes-to-cells">barcode rank plot</a> suggested
+that disagreements would cluster near the steep drop. To check, colour
+the published curve by which run called each barcode. If the runs
+disagree only about borderline droplets, the coloured points will sit
+where the curve falls.</p>
+<pre class="r"><code>in7 &lt;- names(totals7) %in% cells7
+in11 &lt;- names(totals7) %in% cells11
+ranked$call &lt;- factor(
+  ifelse(in7 &amp; in11, &quot;Both&quot;, ifelse(in7, &quot;7.0.1 only&quot;, ifelse(in11, &quot;11 only&quot;, &quot;Neither&quot;))),
+  levels = c(&quot;Neither&quot;, &quot;Both&quot;, &quot;7.0.1 only&quot;, &quot;11 only&quot;)
+)
+differ &lt;- subset(ranked, call %in% c(&quot;7.0.1 only&quot;, &quot;11 only&quot;))
+ggplot(subset(ranked, umi &gt; 0), aes(rank, umi, colour = call)) +
+  geom_point(data = subset(ranked, umi &gt; 0 &amp; call %in% c(&quot;Neither&quot;, &quot;Both&quot;)), size = 0.4) +
+  geom_point(data = subset(differ, umi &gt; 0), size = 1.2) +
+  scale_x_log10() + scale_y_log10() +
+  scale_colour_manual(values = c(&quot;Neither&quot; = &quot;grey85&quot;, &quot;Both&quot; = &quot;grey50&quot;,
+                                 &quot;7.0.1 only&quot; = &quot;#D55E00&quot;, &quot;11 only&quot; = &quot;#0072B2&quot;),
+                      drop = FALSE) +
+  labs(x = &quot;Barcode rank in Cell Ranger 7.0.1&quot;, y = &quot;Total UMIs in Cell Ranger 7.0.1&quot;,
+       colour = &quot;Called by&quot;) +
+  theme_minimal()</code></pre>
+<p><img src="figure/cell_ranger_2026.Rmd/rank_calls-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p>On the published curve, the 2 barcodes called only by 7.0.1 rank
+between 5,067 and 5,154.</p>
+</div>
+<div id="are-the-extra-barcodes-cells" class="section level3">
+<h3>Are the extra barcodes cells?</h3>
+<p>More cells alone would be weak evidence of an improvement. A barcode
+called by only one run could be a real cell that the other run missed,
+or an empty or damaged droplet. Two quick checks help tell these apart:
+empty droplets tend to have few detected genes, and damaged cells tend
+to have a high fraction of mitochondrial UMIs. I measure each group in
+the run that called it, and the shared cells in both runs.</p>
+<pre class="r"><code>barcode_qc &lt;- function(raw, ids) {
+  m &lt;- raw[, ids, drop = FALSE]
+  umi &lt;- Matrix::colSums(m)
+  mito &lt;- Matrix::colSums(m[grepl(&quot;^MT-&quot;, rownames(m)), , drop = FALSE])
+  data.frame(barcodes = length(ids),
+             median_genes = median(Matrix::colSums(m &gt; 0)),
+             median_mito_pct = median(100 * mito / pmax(umi, 1)))
+}
+only7 &lt;- setdiff(cells7, cells11)
+only11 &lt;- setdiff(cells11, cells7)
+call_qc &lt;- rbind(
+  &quot;Both, 7.0.1 counts&quot; = barcode_qc(raw7, shared),
+  &quot;Both, 11 counts&quot; = barcode_qc(raw11, shared),
+  &quot;7.0.1 only&quot; = barcode_qc(raw7, only7),
+  &quot;11 only&quot; = barcode_qc(raw11, only11)
+)
+knitr::kable(call_qc, digits = 1)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">barcodes</th>
+<th align="right">median_genes</th>
+<th align="right">median_mito_pct</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Both, 7.0.1 counts</td>
+<td align="right">5138</td>
+<td align="right">2827.5</td>
+<td align="right">3.9</td>
+</tr>
+<tr class="even">
+<td align="left">Both, 11 counts</td>
+<td align="right">5138</td>
+<td align="right">2827.5</td>
+<td align="right">3.9</td>
+</tr>
+<tr class="odd">
+<td align="left">7.0.1 only</td>
+<td align="right">2</td>
+<td align="right">377.5</td>
+<td align="right">22.1</td>
+</tr>
+<tr class="even">
+<td align="left">11 only</td>
+<td align="right">0</td>
+<td align="right">NA</td>
+<td align="right">NA</td>
+</tr>
+</tbody>
+</table>
+<p>Barcodes called only by 7.0.1 have a median of 378 genes and 22.1%
+mitochondrial UMIs, against 2,828 genes and 3.9% for the shared cells in
+the same run.</p>
+<p>A group with far fewer genes than the shared cells looks more like
+empty droplets, and one with a much higher mitochondrial fraction looks
+more like damaged cells. Neither check asks whether the extra barcodes
+simply resemble the background RNA in the sample. The <a
+href="soupx.html">SoupX</a>, <a href="decontx.html">DecontX</a> and <a
+href="ambient.html">ambient RNA comparison</a> notebooks take up that
+question for this same sample.</p>
+</div>
+<div id="did-the-counts-change-for-shared-cells" class="section level3">
+<h3>Did the counts change for shared cells?</h3>
+<p>Cell selection aside, the change in UMI quality filtering could alter
+the totals of barcodes that both runs called. The scatter plot compares
+each barcode’s total in the two runs; points above the diagonal have
+more UMIs in version 11. It includes only barcodes with positive counts
+in both runs.</p>
+<pre class="r"><code>paired &lt;- subset(comparison, umi7 &gt; 0 &amp; umi11 &gt; 0)
+ggplot(paired, aes(umi7, umi11, colour = call)) +
+  geom_abline(slope = 1, intercept = 0, colour = &quot;grey50&quot;, linetype = 2) +
+  geom_point(size = 1, alpha = 0.6) +
+  scale_x_log10() + scale_y_log10() + coord_equal() +
+  scale_colour_manual(values = c(&quot;Both&quot; = &quot;grey60&quot;, &quot;7.0.1 only&quot; = &quot;#D55E00&quot;,
+                                 &quot;11 only&quot; = &quot;#0072B2&quot;)) +
+  labs(x = &quot;UMIs in Cell Ranger 7.0.1&quot;, y = &quot;UMIs in Cell Ranger 11&quot;,
+       colour = &quot;Called by&quot;) +
+  theme_minimal()</code></pre>
+<p><img src="figure/cell_ranger_2026.Rmd/counts_plot-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
+<p>To measure the change without mixing in differences in cell
+selection, restrict the calculation to the shared cells.</p>
+<pre class="r"><code>umi_change &lt;- totals11[shared] - totals7[shared]
+summary(umi_change)</code></pre>
+<pre><code>   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+ -1.000   0.000   0.000   1.616   2.000 100.000 </code></pre>
+<pre class="r"><code>pct_change &lt;- 100 * umi_change / totals7[shared]</code></pre>
+<p>The median change in a shared cell’s total is 0 UMIs, or +0.0%. Of
+the shared cells, 35.1% have more UMIs in version 11, 0.0% have fewer
+and 64.8% have exactly the same total.</p>
+</div>
+<div id="so-did-we-get-the-same-cells" class="section level3">
+<h3>So, did we get the same cells?</h3>
+<p>Not exactly. Cell Ranger 11 called 5,138 cells against 5,140, and the
+two runs agree on 5,138 barcodes (Jaccard index 1.000). The counts of
+the shared cells also moved, by a median of +0.0%. Whether these
+differences matter depends on what the barcodes called by only one run
+turn out to be, and on whether the cell types and their proportions
+agree when both matrices are taken through the same downstream
+analysis.</p>
+</div>
+</div>
+<div id="creating-a-seurat-object" class="section level2">
+<h2>Creating a Seurat object</h2>
+<p>Use the filtered matrix and keep every called cell for this check.
+The defaults below are explicit so that no additional gene or cell
+filtering changes the totals. Check the published run against its
+metrics CSV, then import the rerun if available.</p>
+<pre class="r"><code>make_pbmc &lt;- function(counts, project) {
+  pbmc &lt;- CreateSeuratObject(counts = counts, project = project,
+                             min.cells = 0, min.features = 0)
+  pbmc[[&quot;percent.mt&quot;]] &lt;- PercentageFeatureSet(pbmc, pattern = &quot;^MT-&quot;)
+  pbmc
+}
+
+pbmc7 &lt;- make_pbmc(counts7, &quot;PBMC_CR7&quot;)
+from_csv &lt;- function(field) as.numeric(gsub(&quot;,&quot;, &quot;&quot;, metrics[[field]]))
+stopifnot(ncol(pbmc7) == from_csv(&quot;Estimated Number of Cells&quot;),
+          median(pbmc7$nFeature_RNA) == from_csv(&quot;Median Genes per Cell&quot;),
+          median(pbmc7$nCount_RNA) == from_csv(&quot;Median UMI Counts per Cell&quot;))
+
+pbmc &lt;- if (have_cr11) make_pbmc(counts11, &quot;PBMC_CR11&quot;) else pbmc7
+pbmc</code></pre>
+<pre><code>An object of class Seurat 
+36601 features across 5138 samples within 1 assay 
+Active assay: RNA (36601 features, 0 variable features)
+ 1 layer present: counts</code></pre>
+<pre class="r"><code>summary(pbmc[[]][, c(&quot;nCount_RNA&quot;, &quot;nFeature_RNA&quot;, &quot;percent.mt&quot;)])</code></pre>
+<pre><code>   nCount_RNA     nFeature_RNA    percent.mt    
+ Min.   :  501   Min.   :  32   Min.   : 0.000  
+ 1st Qu.: 6408   1st Qu.:2226   1st Qu.: 2.763  
+ Median : 8692   Median :2828   Median : 3.908  
+ Mean   : 9618   Mean   :2781   Mean   : 4.308  
+ 3rd Qu.:11655   3rd Qu.:3446   3rd Qu.: 5.126  
+ Max.   :76930   Max.   :7517   Max.   :95.568  </code></pre>
+<p>The project name records which run supplied the counts. For the next
+steps, see <a href="seurat.html">Getting started with Seurat</a> for
+filtering, normalisation and clustering.</p>
+</div>
+<div id="session-info" class="section level2">
+<h2>Session info</h2>
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+[1] ggplot2_4.0.5      Seurat_6.0.1       SeuratObject_5.4.0 sp_2.2-4          
+[5] workflowr_1.7.2   
+
+loaded via a namespace (and not attached):
+ [1] tidyselect_1.2.1    dplyr_1.2.1         farver_2.1.2       
+ [4] S7_1.0.1            fastmap_1.2.0       RANN_2.6.3         
+ [7] promises_1.5.0      digest_0.6.39       dotCall64_1.2      
+[10] lifecycle_1.0.5     cluster_2.1.8.3     processx_3.10.0    
+[13] magrittr_2.0.5      compiler_4.6.2      rlang_1.3.0        
+[16] sass_0.5.0          tools_4.6.2         igraph_2.3.4       
+[19] yaml_2.3.12         knitr_1.52          bit_4.6.0          
+[22] plyr_1.8.9          RColorBrewer_1.1-3  KernSmooth_2.23-27 
+[25] Rtsne_0.17          withr_3.0.3         grid_4.6.2         
+[28] git2r_0.36.2        RcppHNSW_0.7.0      fastDummies_1.7.6  
+[31] future_1.83.0       progressr_1.1.0     globals_0.20.0     
+[34] scales_1.4.0        MASS_7.3-66         ggridges_0.5.7     
+[37] cli_3.6.6           rmarkdown_2.32      generics_0.1.4     
+[40] otel_0.3.0          rstudioapi_0.19.0   ica_1.0-3          
+[43] future.apply_1.21.0 RSpectra_0.16-2     sctransform_0.4.3  
+[46] httr_1.4.9          reshape2_1.4.5      pbapply_1.7-5      
+[49] cachem_1.1.0        stringr_1.6.0       parallel_4.6.2     
+[52] matrixStats_1.6.0   vctrs_0.7.4         Matrix_1.7-6       
+[55] jsonlite_2.0.0      callr_3.8.0         patchwork_1.3.2    
+[58] bit64_4.8.6         ggrepel_0.9.8       irlba_2.4.1        
+[61] scattermore_1.2     hdf5r_1.3.16        listenv_1.1.0      
+[64] jquerylib_0.1.4     pls_2.9-0           glue_1.8.1         
+[67] parallelly_1.50.0   spam_2.11-4         codetools_0.2-20   
+[70] ps_1.9.3            uwot_0.2.5          cowplot_1.2.0      
+[73] RcppAnnoy_0.0.23    stringi_1.8.9       gtable_0.3.6       
+[76] later_1.4.8         tibble_3.3.1        pillar_1.11.1      
+[79] htmltools_0.5.9     R6_2.6.1            rprojroot_2.1.2    
+[82] evaluate_1.0.5      lattice_0.23-1      png_0.1-9          
+[85] httpuv_1.6.17       bslib_0.12.0        Rcpp_1.1.2         
+[88] gridExtra_2.3.1     whisker_0.4.1       xfun_0.63          
+[91] fs_2.1.0            getPass_0.2-4       pkgconfig_2.0.3    </code></pre>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+[1] ggplot2_4.0.5      Seurat_6.0.1       SeuratObject_5.4.0 sp_2.2-4          
+[5] workflowr_1.7.2   
+
+loaded via a namespace (and not attached):
+ [1] tidyselect_1.2.1    dplyr_1.2.1         farver_2.1.2       
+ [4] S7_1.0.1            fastmap_1.2.0       RANN_2.6.3         
+ [7] promises_1.5.0      digest_0.6.39       dotCall64_1.2      
+[10] lifecycle_1.0.5     cluster_2.1.8.3     processx_3.10.0    
+[13] magrittr_2.0.5      compiler_4.6.2      rlang_1.3.0        
+[16] sass_0.5.0          tools_4.6.2         igraph_2.3.4       
+[19] yaml_2.3.12         knitr_1.52          bit_4.6.0          
+[22] plyr_1.8.9          RColorBrewer_1.1-3  KernSmooth_2.23-27 
+[25] Rtsne_0.17          withr_3.0.3         grid_4.6.2         
+[28] git2r_0.36.2        RcppHNSW_0.7.0      fastDummies_1.7.6  
+[31] future_1.83.0       progressr_1.1.0     globals_0.20.0     
+[34] scales_1.4.0        MASS_7.3-66         ggridges_0.5.7     
+[37] cli_3.6.6           rmarkdown_2.32      generics_0.1.4     
+[40] otel_0.3.0          rstudioapi_0.19.0   ica_1.0-3          
+[43] future.apply_1.21.0 RSpectra_0.16-2     sctransform_0.4.3  
+[46] httr_1.4.9          reshape2_1.4.5      pbapply_1.7-5      
+[49] cachem_1.1.0        stringr_1.6.0       parallel_4.6.2     
+[52] matrixStats_1.6.0   vctrs_0.7.4         Matrix_1.7-6       
+[55] jsonlite_2.0.0      callr_3.8.0         patchwork_1.3.2    
+[58] bit64_4.8.6         ggrepel_0.9.8       irlba_2.4.1        
+[61] scattermore_1.2     hdf5r_1.3.16        listenv_1.1.0      
+[64] jquerylib_0.1.4     pls_2.9-0           glue_1.8.1         
+[67] parallelly_1.50.0   spam_2.11-4         codetools_0.2-20   
+[70] ps_1.9.3            uwot_0.2.5          cowplot_1.2.0      
+[73] RcppAnnoy_0.0.23    stringi_1.8.9       gtable_0.3.6       
+[76] later_1.4.8         tibble_3.3.1        pillar_1.11.1      
+[79] htmltools_0.5.9     R6_2.6.1            rprojroot_2.1.2    
+[82] evaluate_1.0.5      lattice_0.23-1      png_0.1-9          
+[85] httpuv_1.6.17       bslib_0.12.0        Rcpp_1.1.2         
+[88] gridExtra_2.3.1     whisker_0.4.1       xfun_0.63          
+[91] fs_2.1.0            getPass_0.2-4       pkgconfig_2.0.3    </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
