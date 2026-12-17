@@ -1,0 +1,570 @@
+---
+title: "Getting started with Cell Ranger in 2026 — from FASTQs to Seurat"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, error = FALSE)
+if (!requireNamespace("rprojroot", quietly = TRUE)) {
+  install.packages("rprojroot", repos = "https://cloud.r-project.org")
+}
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+In the [DropletUtils notebook](droplet_utils.html) I compared the barcodes called as cells by `emptyDrops()` with those in a filtered matrix from 10x Genomics. That matrix was generated with Cell Ranger 7.0.1. **If I process the same reads with Cell Ranger 11, will I get the same 5,140 cells?** Even if the total is unchanged, the barcodes could differ.
+
+This update to [Getting started with Cell Ranger](cell_ranger.html) follows one library from the FASTQ files to a Seurat object. You can work through the R sections with just the published matrices and reports. The comparison runs when the new output is available. Knitting this notebook never launches Cell Ranger.
+
+## The data
+
+I am using the [5k Human PBMCs, 3' v3.1, Chromium Controller dataset](https://www.10xgenomics.com/datasets/5k-human-pbmcs-3-v3-1-chromium-controller-3-1-standard) from 10x Genomics ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The sample consists of peripheral blood mononuclear cells (PBMCs) from one donor. The download page also lists Oxford Nanopore reads. We only need the Illumina reads for the Chromium 3' gene expression library.
+
+In this library, the first 16 bases of read 1 identify a droplet and the next 12 bases form a unique molecular identifier (UMI). Read 2 provides the sequence used to assign a read to a gene. This explains how we get from read pairs to a matrix with genes in rows, barcodes in columns and UMI counts in the entries.
+
+### Download the files
+
+Run the Bash commands on the host from the project root. The [download script](https://github.com/davetang/muse/blob/main/script/cellranger.sh) uses `curl`, keeps completed files in `/mnt/data/cellranger/` and resumes interrupted transfers. Choose one of the following downloads.
+
+For the R analysis alone, download the two HDF5 matrices, metrics CSV and web summary (about 58 MB). The R code below also runs this command if any baseline file is missing.
+
+```{bash baseline_download, eval=FALSE}
+bash script/cellranger.sh --baseline-only
+```
+
+For the full analysis on Linux, the default download adds the FASTQ archive (15.0 GB) and transcriptome reference (11.4 GB). If Cell Ranger 11.0.0 is already installed, run just the `bash` line. Otherwise copy the **.tar.gz** URL for version 11.0.0 from the [10x download centre](https://www.10xgenomics.com/support/software/cell-ranger/downloads) when prompted. The link expires, so I keep it out of the notebook and shell history.
+
+```{bash full_download, eval=FALSE}
+read -rs -p "Paste the Cell Ranger 11.0.0 .tar.gz URL: " CELLRANGER_URL
+export CELLRANGER_URL
+bash script/cellranger.sh
+unset CELLRANGER_URL
+```
+
+### Running the full analysis on the host
+
+Once the full download has finished, check the [system requirements](https://www.10xgenomics.com/support/software/cell-ranger/downloads/cr-system-requirements) and run the [Cell Ranger script](https://github.com/davetang/muse/blob/main/script/run_cellranger.sh) from the project root.
+
+```{bash run_cellranger, eval=FALSE}
+./script/run_cellranger.sh
+```
+
+The script unpacks the archives, verifies the software version, writes the configuration and runs `cellranger count`. It defaults to 4 cores and 56 GB of RAM. To change those limits, set them on the command line, for example `CORES=16 MEM_GB=96 ./script/run_cellranger.sh`.
+
+Each attempt appends its output and elapsed time to `/mnt/data/cellranger/pbmc_cr11.log`. If the run stops, fix the problem and repeat the same command. Cell Ranger can usually [resume a failed run](https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/cr-troubleshooting) with unchanged inputs. The script skips a completed run after checking that both matrices are present.
+
+The installation and count sections below explain the steps in the script. If you used the script, skip the manual commands and continue with [Finding the outputs](#finding-the-outputs).
+
+### Rendering in RStudio Server
+
+After downloading the inputs, run `./script/run_rstudio.sh` on the host. It mounts `/mnt/data/cellranger` at the same path inside the container. If RStudio was already running before the directory was mounted, save your work, stop the container with `docker stop rstudio_muse` and launch it again with the script.
+
+Open `muse.Rproj` in RStudio and run the following in the R console. You can render the published results immediately and repeat this step after running Cell Ranger on the host. The data mount makes both sets of matrices visible to RStudio.
+
+```{r render_notebook, eval=FALSE}
+workflowr::wflow_build("analysis/cell_ranger_2026.Rmd")
+```
+
+## Installing Cell Ranger
+
+Check the [system requirements](https://www.10xgenomics.com/support/software/cell-ranger/downloads/cr-system-requirements) before downloading the archives. For version 11, 10x lists Linux, eight CPU cores with AVX2 support, 64 GB of RAM and 1.5 TB of free disk space. Allow room for the extracted files and intermediate results as well as the downloads.
+
+Following the [installation guide](https://www.10xgenomics.com/support/software/cell-ranger/latest/tutorials/cr-tutorial-in), unpack the software and add its directory to the search path for this shell. Skip the first two commands if using an existing installation.
+
+```{bash install_cellranger, eval=FALSE}
+tar -xzf /mnt/data/cellranger/cellranger-11.0.0.tar.gz -C /mnt/data/cellranger
+export PATH="/mnt/data/cellranger/cellranger-11.0.0:$PATH"
+cellranger --version
+```
+
+Check that the version is `11.0.0`. Unpack the two inputs once.
+
+```{bash extract_inputs, eval=FALSE}
+tar -xzf /mnt/data/cellranger/refdata-gex-GRCh38-2020-A.tar.gz -C /mnt/data/cellranger
+tar -xf /mnt/data/cellranger/SC3pv3_GEX_Human_PBMC_fastqs.tar -C /mnt/data/cellranger
+ls /mnt/data/cellranger/Chromium_3p_GEX_Human_PBMC_fastqs/
+```
+
+The archive name starts with `SC3pv3` but the files inside start with `Chromium_3p_GEX_Human_PBMC`. This matters when filling in `fastq_id`. Use the part of the FASTQ filename before `_S1_L001_` and leave the individual FASTQs compressed.
+
+## Running Cell Ranger 11
+
+The [version 11 release notes](https://www.10xgenomics.com/support/software/cell-ranger/latest/release-notes/cr-a-release-notes) describe a change that affects older tutorials. The `multi` command now exits with an error. The unified `count` pipeline reads a [configuration CSV](https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/inputs/cr-config-csv-opts).
+
+Open `/mnt/data/cellranger/SC3pv3_GEX_Human_PBMC_web_summary.html` in a browser and check the original run settings. The transcriptome was **GRCh38-2020-A** and **Include introns** was true. I have kept both settings fixed so that a change in the gene annotation or the treatment of intronic reads does not get mixed up with the effect of changing software versions. I skip the BAM file since the comparisons below only need count matrices.
+
+```{bash config, eval=FALSE}
+cat > /mnt/data/cellranger/pbmc_cr11.csv <<EOF
+[gene-expression]
+reference,/mnt/data/cellranger/refdata-gex-GRCh38-2020-A
+include-introns,true
+create-bam,false
+
+[libraries]
+fastq_id,fastqs,feature_types
+Chromium_3p_GEX_Human_PBMC,/mnt/data/cellranger/Chromium_3p_GEX_Human_PBMC_fastqs,Gene Expression
+EOF
+```
+
+The CSV uses absolute paths so that Cell Ranger can find the inputs from the output directory. The [count command](https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/running-pipelines/cr-gex-count) creates a directory named after `--id` in its working directory. The parentheses keep the change of directory local to this command. Adjust the resource limits to match the allocation on your machine.
+
+```{bash count, eval=FALSE}
+(
+  cd /mnt/data/cellranger || exit 1
+  cellranger count --id=pbmc_cr11 --csv="$PWD/pbmc_cr11.csv" \
+    --localcores=4 --localmem=56
+)
+```
+
+## Finding the outputs
+
+After a successful run, look under `/mnt/data/cellranger/pbmc_cr11/outs/`. For this [singleplex experiment](https://www.10xgenomics.com/support/software/cell-ranger/latest/analysis/outputs/cr-5p-outputs-overview-multi), there is one sample.
+
+| File relative to `outs/` | What I use it for |
+|---|---|
+| `config.csv` | Check which reference and options were used. |
+| `per_sample_outs/<sample>/web_summary.html` | Review alerts, sequencing quality, mapping and cell calls. |
+| `per_sample_outs/<sample>/metrics_summary.csv` | Inspect the sample metrics in a spreadsheet or R. |
+| `raw_feature_bc_matrix.h5` | Examine the barcode rank curve, including background droplets. |
+| `filtered_feature_bc_matrix.h5` | Identify the barcodes called as cells and create a Seurat object. |
+
+If you ran Cell Ranger elsewhere, copy the two top-level HDF5 matrices into `/mnt/data/cellranger/pbmc_cr11/outs/` here. Keep the published files in `/mnt/data/cellranger/` unchanged.
+
+How long did the run take? The run script logs the resources and elapsed time of every attempt, so we can read them back. An attempt that only confirms a finished run never reaches `cellranger count` and is left out.
+
+```{r run_time}
+log_file <- "/mnt/data/cellranger/pbmc_cr11.log"
+run_attempts <- NULL
+if (file.exists(log_file)) {
+  log_lines <- readLines(log_file, warn = FALSE)
+  attempt <- cumsum(grepl("^Started [0-9]{4}-", log_lines))
+  run_attempts <- do.call(rbind, lapply(split(log_lines, attempt), function(lines) {
+    resources <- regmatches(lines, regexec(
+      "^Running cellranger count with ([0-9]+) cores and ([0-9]+) GB RAM", lines))
+    finished <- regmatches(lines, regexec(
+      "^Finished .*\\(exit ([0-9]+), elapsed ([0-9]+)s\\)$", lines))
+    resources <- Filter(length, resources)
+    finished <- Filter(length, finished)
+    if (!length(resources) || !length(finished)) return(NULL)
+    data.frame(started = sub("^Started ([^ ]+).*", "\\1", lines[1]),
+               cores = as.integer(resources[[1]][2]),
+               memory_gb = as.integer(resources[[1]][3]),
+               exit_status = as.integer(finished[[1]][2]),
+               hours = as.numeric(finished[[1]][3]) / 3600)
+  }))
+}
+if (length(run_attempts)) {
+  knitr::kable(run_attempts, digits = 2, row.names = FALSE)
+} else {
+  message("No completed cellranger count attempt found in ", log_file)
+}
+```
+
+```{r run_time_text, echo=FALSE, results='asis'}
+succeeded <- if (length(run_attempts)) run_attempts[run_attempts$exit_status == 0, ] else NULL
+if (length(succeeded) && nrow(succeeded)) {
+  last_run <- succeeded[nrow(succeeded), ]
+  failed_runs <- sum(run_attempts$exit_status != 0)
+  cat(sprintf(
+    "With %d cores and %d GB of RAM, the successful run took **%.1f hours**%s.\n\n",
+    last_run$cores, last_run$memory_gb, last_run$hours,
+    if (failed_runs) sprintf(", not counting %d failed attempt%s", failed_runs,
+                             if (failed_runs > 1) "s" else "") else ""))
+}
+```
+
+## Reading the published results in R
+
+The first chunk installs any of the packages the R code needs that are missing, and leaves installed packages as they are.
+
+```{r install, message=FALSE}
+my_packages <- c("Seurat", "hdf5r", "Matrix", "ggplot2", "knitr")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+```{r packages, message=FALSE}
+library(Seurat)
+library(ggplot2)
+```
+
+```{r files}
+prefix <- "/mnt/data/cellranger/SC3pv3_GEX_Human_PBMC_"
+matrices <- c(raw = "raw_feature_bc_matrix.h5",
+              filtered = "filtered_feature_bc_matrix.h5")
+published <- paste0(prefix, c(matrices, "metrics_summary.csv", "web_summary.html"))
+if (!all(file.exists(published))) {
+  status <- system2("bash", c("script/cellranger.sh", "--baseline-only"))
+  if (status != 0 || !all(file.exists(published))) {
+    stop("Check the baseline download with bash script/cellranger.sh --baseline-only")
+  }
+}
+outs <- "/mnt/data/cellranger/pbmc_cr11/outs"
+new_files <- file.path(outs, matrices)
+have_cr11 <- all(file.exists(new_files))
+if (have_cr11) {
+  message("Found both matrices in ", outs)
+} else {
+  message("Showing the published 7.0.1 run. To compare versions, supply ",
+          paste(new_files[!file.exists(new_files)], collapse = " and "))
+}
+```
+
+### What does the web summary tell us?
+
+The original [web summary](https://cf.10xgenomics.com/samples/cell-exp/7.0.1/SC3pv3_GEX_Human_PBMC/SC3pv3_GEX_Human_PBMC_web_summary.html) reports the following metrics. Read them as text because the CSV includes percentages and thousands separators.
+
+```{r metrics}
+metrics <- read.csv(paste0(prefix, "metrics_summary.csv"),
+                    check.names = FALSE, colClasses = "character")
+fields <- c("Number of Reads", "Valid Barcodes", "Reads Mapped Confidently to Transcriptome",
+            "Fraction Reads in Cells", "Estimated Number of Cells",
+            "Median Genes per Cell", "Median UMI Counts per Cell")
+knitr::kable(data.frame(Metric = fields, Value = unlist(metrics[1, fields], use.names = FALSE)))
+```
+
+The distinction between *Valid Barcodes* (98.2%) and *Fraction Reads in Cells* (93.6%) is useful. A barcode can match the chemistry's barcode list and still belong to an empty droplet. The second metric asks what fraction of confidently mapped transcriptomic reads fell in called cells. See [Reading the Cell Ranger web summary](cell_ranger_summary.html) for the other metrics.
+
+### From barcodes to cells
+
+```{r read_counts}
+raw7 <- Read10X_h5(paste0(prefix, matrices["raw"]))
+counts7 <- Read10X_h5(paste0(prefix, matrices["filtered"]))
+stopifnot(identical(rownames(raw7), rownames(counts7)),
+          all(colnames(counts7) %in% colnames(raw7)))
+rbind(raw = dim(raw7), filtered = dim(counts7))
+```
+
+The raw matrix has `r format(ncol(raw7), big.mark = ",")` columns. Only `r format(ncol(counts7), big.mark = ",")` are retained in the filtered matrix. To see why, rank the barcodes by total UMI count. Each point represents a barcode. The plot omits zero totals because the axes are logarithmic.
+
+```{r barcode_rank, fig.width=7, fig.height=4}
+totals7 <- sort(Matrix::colSums(raw7), decreasing = TRUE)
+ranked <- data.frame(rank = seq_along(totals7), umi = unname(totals7),
+                     called = names(totals7) %in% colnames(counts7))
+ggplot(subset(ranked, umi > 0), aes(rank, umi, colour = called)) +
+  geom_point(size = 0.4) +
+  scale_x_log10() + scale_y_log10() +
+  scale_colour_manual(values = c("grey70", "#0072B2")) +
+  labs(x = "Barcode rank", y = "Total UMIs", colour = "Called as a cell") +
+  theme_minimal()
+```
+
+The steep drop separates many high-count cells from the long tail of low-count droplets. Barcodes near the drop are particularly interesting because two methods can disagree about them. Cell Ranger also considers the expression profile of a droplet. A single cutoff on the total UMI count cannot reproduce that decision.
+
+## Comparing cell calls
+
+Two runs can differ in two separate ways. They can keep different barcodes, and they can count different numbers of UMIs for the barcodes they both keep. I want to keep these apart. The [release notes](https://www.10xgenomics.com/support/software/cell-ranger/latest/release-notes/cr-a-release-notes) describe a change in UMI quality filtering in version 11, so even cells kept by both runs could have different totals.
+
+### Barcode overlap
+
+Compare the barcodes as sets of names, keeping the `-1` suffix, because the two matrices need not list their columns in the same order. The Jaccard index summarises the overlap: the number of barcodes called by both runs divided by the number called by either. It is one for identical sets and falls towards zero as they diverge. The first row of the table compares the published run with itself, as a reference.
+
+```{r overlap}
+compare_calls <- function(reference, other, method) {
+  stopifnot(!anyDuplicated(reference), !anyDuplicated(other))
+  shared <- intersect(reference, other)
+  data.frame(
+    method = method,
+    cells = length(other),
+    shared = length(shared),
+    only_7 = length(setdiff(reference, other)),
+    only_other = length(setdiff(other, reference)),
+    jaccard = length(shared) / length(union(reference, other))
+  )
+}
+
+cells7 <- colnames(counts7)
+calls <- compare_calls(cells7, cells7, "Cell Ranger 7.0.1")
+```
+
+If you ran the [DropletUtils notebook](droplet_utils.html), its saved calls give a useful yardstick. They change the cell-calling method while keeping the 7.0.1 UMI counts fixed, which shows how much disagreement a different method alone produces.
+
+```{r droplet_utils}
+du_file <- "output/dropletutils_cells.rds"
+if (file.exists(du_file)) {
+  du_cells <- readRDS(du_file)$cells
+  stopifnot(length(du_cells) > 0, all(du_cells %in% colnames(raw7)))
+  calls <- rbind(calls, compare_calls(cells7, du_cells, "DropletUtils"))
+}
+```
+
+Before comparing the rerun, check the software version recorded in its filtered HDF5 file and that both runs used the same genes. If the overlap turns out to be unexpectedly small, check the library, reference and barcode suffixes before interpreting it.
+
+```{r compare_versions, eval=have_cr11}
+read_version <- function(path) {
+  h5 <- hdf5r::H5File$new(path, mode = "r")
+  on.exit(h5$close_all())
+  hdf5r::h5attr(h5, "software_version")
+}
+
+# Version 7.0.1 records "cellranger-7.0.1"; version 11 records just "11.0.0".
+version11 <- sub("^cellranger-", "", read_version(new_files[2]))
+stopifnot(grepl("^11[.]", version11))
+label11 <- paste("Cell Ranger", version11)
+raw11 <- Read10X_h5(new_files[1])
+counts11 <- Read10X_h5(new_files[2])
+cells11 <- colnames(counts11)
+stopifnot(setequal(rownames(counts7), rownames(counts11)),
+          identical(rownames(raw11), rownames(counts11)),
+          all(cells11 %in% colnames(raw11)))
+calls <- rbind(calls, compare_calls(cells7, cells11, label11))
+```
+
+```{r calls_table}
+knitr::kable(calls, digits = 4, col.names = c(
+  "Method", "Cells", "Shared with 7.0.1", "7.0.1 only", "Other only", "Jaccard"
+))
+```
+
+`r if (!have_cr11) "**Cell Ranger 11 results are pending.** Supply both matrices from the rerun and knit again to populate the table and the following comparison."`
+
+```{r calls_text, echo=FALSE, results='asis', eval=have_cr11}
+fmt <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+compared_with <- function(new, old) {
+  if (new == old) return("the same number as")
+  sprintf("%s %s than", fmt(abs(new - old)), if (new > old) "more" else "fewer")
+}
+cr11 <- calls[calls$method == label11, ]
+cat(sprintf(paste(
+  "Cell Ranger 11 called **%s** cells, %s the %s in the published run.",
+  "Of these, %s were also called by 7.0.1, leaving %s barcodes called only by",
+  "7.0.1 and %s called only by version 11, a Jaccard index of %.3f."),
+  fmt(cr11$cells), compared_with(cr11$cells, length(cells7)), fmt(length(cells7)),
+  fmt(cr11$shared), fmt(cr11$only_7), fmt(cr11$only_other), cr11$jaccard))
+du <- calls[calls$method == "DropletUtils", ]
+if (nrow(du)) {
+  cat(sprintf(paste(
+    " For comparison, switching to DropletUtils on the same 7.0.1 counts gave",
+    "a Jaccard index of %.3f."), du$jaccard))
+}
+cat("\n\n")
+```
+
+### Where do the calls differ?
+
+To see why the runs disagree, look up every barcode called by either run in both **raw** matrices. The raw matrices also contain droplets that were not called as cells, so we can see what a barcode called by one run looked like in the other. A barcode absent from a raw matrix has no reported count in that run, and I leave it as `NA`.
+
+```{r compare_umi, eval=have_cr11}
+barcodes <- union(cells7, cells11)
+shared <- intersect(cells7, cells11)
+if (!length(shared)) stop("No shared barcodes. Check the sample and barcode suffixes.")
+totals11 <- Matrix::colSums(raw11)
+comparison <- data.frame(
+  barcode = barcodes,
+  call = ifelse(barcodes %in% shared, "Both",
+                ifelse(barcodes %in% cells7, "7.0.1 only", "11 only")),
+  umi7 = unname(totals7[barcodes]),
+  umi11 = unname(totals11[barcodes])
+)
+by_call <- split(comparison, comparison$call)
+knitr::kable(do.call(rbind, lapply(by_call, function(x) {
+  data.frame(barcodes = nrow(x),
+             median_umi7 = median(x$umi7, na.rm = TRUE),
+             median_umi11 = median(x$umi11, na.rm = TRUE))
+})))
+```
+
+```{r umi_text, echo=FALSE, results='asis', eval=have_cr11}
+group_median <- function(group, column) {
+  if (is.null(by_call[[group]])) NA else round(median(by_call[[group]][[column]], na.rm = TRUE))
+}
+both7 <- group_median("Both", "umi7")
+both11 <- group_median("Both", "umi11")
+sentences <- c(
+  if (!is.null(by_call[["11 only"]])) sprintf(
+    "The barcodes called only by version 11 have a median of %s UMIs in that run, %s the %s of barcodes called by both.",
+    fmt(group_median("11 only", "umi11")),
+    if (group_median("11 only", "umi11") < both11) "below" else "above", fmt(both11)),
+  if (!is.null(by_call[["7.0.1 only"]])) sprintf(
+    "Those called only by 7.0.1 have a median of %s UMIs in 7.0.1, %s the %s of shared cells in that run.",
+    fmt(group_median("7.0.1 only", "umi7")),
+    if (group_median("7.0.1 only", "umi7") < both7) "below" else "above", fmt(both7))
+)
+if (length(sentences)) cat(paste(sentences, collapse = " "), "\n\n")
+```
+
+The [barcode rank plot](#from-barcodes-to-cells) suggested that disagreements would cluster near the steep drop. To check, colour the published curve by which run called each barcode. If the runs disagree only about borderline droplets, the coloured points will sit where the curve falls.
+
+```{r rank_calls, eval=have_cr11, fig.width=7, fig.height=4}
+in7 <- names(totals7) %in% cells7
+in11 <- names(totals7) %in% cells11
+ranked$call <- factor(
+  ifelse(in7 & in11, "Both", ifelse(in7, "7.0.1 only", ifelse(in11, "11 only", "Neither"))),
+  levels = c("Neither", "Both", "7.0.1 only", "11 only")
+)
+differ <- subset(ranked, call %in% c("7.0.1 only", "11 only"))
+ggplot(subset(ranked, umi > 0), aes(rank, umi, colour = call)) +
+  geom_point(data = subset(ranked, umi > 0 & call %in% c("Neither", "Both")), size = 0.4) +
+  geom_point(data = subset(differ, umi > 0), size = 1.2) +
+  scale_x_log10() + scale_y_log10() +
+  scale_colour_manual(values = c("Neither" = "grey85", "Both" = "grey50",
+                                 "7.0.1 only" = "#D55E00", "11 only" = "#0072B2"),
+                      drop = FALSE) +
+  labs(x = "Barcode rank in Cell Ranger 7.0.1", y = "Total UMIs in Cell Ranger 7.0.1",
+       colour = "Called by") +
+  theme_minimal()
+```
+
+```{r rank_text, echo=FALSE, results='asis', eval=have_cr11}
+rank_ranges <- lapply(split(differ$rank, droplevels(differ$call)), range)
+run_name <- c("7.0.1 only" = "7.0.1", "11 only" = "version 11")
+sentences <- vapply(names(rank_ranges), function(group) sprintf(
+  "the %s barcodes called only by %s rank between %s and %s",
+  fmt(sum(differ$call == group)), run_name[[group]],
+  fmt(rank_ranges[[group]][1]), fmt(rank_ranges[[group]][2])), character(1))
+if (length(sentences)) {
+  cat(sprintf("On the published curve, %s.", paste(sentences, collapse = ", and ")))
+}
+not_seen <- sum(!cells11 %in% names(totals7))
+if (not_seen) {
+  cat(sprintf(" In addition, %s barcode%s called by version 11 %s not in the 7.0.1 raw matrix at all, so %s no rank.",
+              fmt(not_seen), if (not_seen > 1) "s" else "", if (not_seen > 1) "are" else "is",
+              if (not_seen > 1) "they have" else "it has"))
+}
+cat("\n\n")
+```
+
+### Are the extra barcodes cells?
+
+More cells alone would be weak evidence of an improvement. A barcode called by only one run could be a real cell that the other run missed, or an empty or damaged droplet. Two quick checks help tell these apart: empty droplets tend to have few detected genes, and damaged cells tend to have a high fraction of mitochondrial UMIs. I measure each group in the run that called it, and the shared cells in both runs.
+
+```{r call_qc, eval=have_cr11}
+barcode_qc <- function(raw, ids) {
+  m <- raw[, ids, drop = FALSE]
+  umi <- Matrix::colSums(m)
+  mito <- Matrix::colSums(m[grepl("^MT-", rownames(m)), , drop = FALSE])
+  data.frame(barcodes = length(ids),
+             median_genes = median(Matrix::colSums(m > 0)),
+             median_mito_pct = median(100 * mito / pmax(umi, 1)))
+}
+only7 <- setdiff(cells7, cells11)
+only11 <- setdiff(cells11, cells7)
+call_qc <- rbind(
+  "Both, 7.0.1 counts" = barcode_qc(raw7, shared),
+  "Both, 11 counts" = barcode_qc(raw11, shared),
+  "7.0.1 only" = barcode_qc(raw7, only7),
+  "11 only" = barcode_qc(raw11, only11)
+)
+knitr::kable(call_qc, digits = 1)
+```
+
+```{r qc_text, echo=FALSE, results='asis', eval=have_cr11}
+describe_group <- function(group, reference, run) {
+  if (call_qc[group, "barcodes"] == 0) return(NULL)
+  sprintf(
+    "Barcodes called only by %s have a median of %s genes and %.1f%% mitochondrial UMIs, against %s genes and %.1f%% for the shared cells in the same run.",
+    run, fmt(round(call_qc[group, "median_genes"])), call_qc[group, "median_mito_pct"],
+    fmt(round(call_qc[reference, "median_genes"])), call_qc[reference, "median_mito_pct"])
+}
+sentences <- c(describe_group("11 only", "Both, 11 counts", "version 11"),
+               describe_group("7.0.1 only", "Both, 7.0.1 counts", "7.0.1"))
+if (length(sentences)) cat(paste(sentences, collapse = " "), "\n\n")
+```
+
+A group with far fewer genes than the shared cells looks more like empty droplets, and one with a much higher mitochondrial fraction looks more like damaged cells. Neither check asks whether the extra barcodes simply resemble the background RNA in the sample. The [SoupX](soupx.html), [DecontX](decontx.html) and [ambient RNA comparison](ambient.html) notebooks take up that question for this same sample.
+
+### Did the counts change for shared cells?
+
+Cell selection aside, the change in UMI quality filtering could alter the totals of barcodes that both runs called. The scatter plot compares each barcode's total in the two runs; points above the diagonal have more UMIs in version 11. It includes only barcodes with positive counts in both runs.
+
+```{r counts_plot, eval=have_cr11, fig.width=6, fig.height=5}
+paired <- subset(comparison, umi7 > 0 & umi11 > 0)
+ggplot(paired, aes(umi7, umi11, colour = call)) +
+  geom_abline(slope = 1, intercept = 0, colour = "grey50", linetype = 2) +
+  geom_point(size = 1, alpha = 0.6) +
+  scale_x_log10() + scale_y_log10() + coord_equal() +
+  scale_colour_manual(values = c("Both" = "grey60", "7.0.1 only" = "#D55E00",
+                                 "11 only" = "#0072B2")) +
+  labs(x = "UMIs in Cell Ranger 7.0.1", y = "UMIs in Cell Ranger 11",
+       colour = "Called by") +
+  theme_minimal()
+```
+
+To measure the change without mixing in differences in cell selection, restrict the calculation to the shared cells.
+
+```{r shared_cells, eval=have_cr11}
+umi_change <- totals11[shared] - totals7[shared]
+summary(umi_change)
+pct_change <- 100 * umi_change / totals7[shared]
+```
+
+```{r shared_text, echo=FALSE, results='asis', eval=have_cr11}
+cat(sprintf(paste(
+  "The median change in a shared cell's total is %s UMIs, or %+.1f%%.",
+  "Of the shared cells, %.1f%% have more UMIs in version 11, %.1f%% have fewer",
+  "and %.1f%% have exactly the same total.\n\n"),
+  fmt(round(median(umi_change))), median(pct_change),
+  100 * mean(umi_change > 0), 100 * mean(umi_change < 0), 100 * mean(umi_change == 0)))
+```
+
+### So, did we get the same cells?
+
+```{r answer_text, echo=FALSE, results='asis'}
+if (!have_cr11) {
+  cat("The answer needs the Cell Ranger 11 matrices. Supply them and knit again.\n\n")
+} else if (setequal(cells7, cells11)) {
+  cat(sprintf(paste(
+    "Yes. Both runs called the same %s barcodes. The totals of those cells changed",
+    "by a median of %+.1f%%, so the counts are not identical, but the cells are."),
+    fmt(length(cells7)), median(pct_change)), "\n\n")
+} else {
+  cat(sprintf(paste(
+    "Not exactly. Cell Ranger 11 called %s cells against %s, and the two runs agree",
+    "on %s barcodes (Jaccard index %.3f). The counts of the shared cells also moved,",
+    "by a median of %+.1f%%. Whether these differences matter depends on what the",
+    "barcodes called by only one run turn out to be, and on whether the cell types",
+    "and their proportions agree when both matrices are taken through the same",
+    "downstream analysis."),
+    fmt(length(cells11)), fmt(length(cells7)), fmt(length(shared)),
+    length(shared) / length(union(cells7, cells11)), median(pct_change)), "\n\n")
+}
+```
+
+## Creating a Seurat object
+
+Use the filtered matrix and keep every called cell for this check. The defaults below are explicit so that no additional gene or cell filtering changes the totals. Check the published run against its metrics CSV, then import the rerun if available.
+
+```{r seurat}
+make_pbmc <- function(counts, project) {
+  pbmc <- CreateSeuratObject(counts = counts, project = project,
+                             min.cells = 0, min.features = 0)
+  pbmc[["percent.mt"]] <- PercentageFeatureSet(pbmc, pattern = "^MT-")
+  pbmc
+}
+
+pbmc7 <- make_pbmc(counts7, "PBMC_CR7")
+from_csv <- function(field) as.numeric(gsub(",", "", metrics[[field]]))
+stopifnot(ncol(pbmc7) == from_csv("Estimated Number of Cells"),
+          median(pbmc7$nFeature_RNA) == from_csv("Median Genes per Cell"),
+          median(pbmc7$nCount_RNA) == from_csv("Median UMI Counts per Cell"))
+
+pbmc <- if (have_cr11) make_pbmc(counts11, "PBMC_CR11") else pbmc7
+pbmc
+summary(pbmc[[]][, c("nCount_RNA", "nFeature_RNA", "percent.mt")])
+```
+
+The project name records which run supplied the counts. For the next steps, see [Getting started with Seurat](seurat.html) for filtering, normalisation and clustering.
+
+## Session info
+
+```{r session_info}
+sessionInfo()
+```
