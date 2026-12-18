@@ -20,12 +20,26 @@ Following the [vignette](https://bioconductor.org/packages/release/bioc/vignette
 
 ## Packages
 
-```{r install_packages, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+```{r install_packages, message=FALSE}
+my_packages <- c("AnVIL", "cBioPortalData", "survival", "survminer")
 
-BiocManager::install("AnVIL")
-BiocManager::install("cBioPortalData")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 Load packages.
@@ -121,14 +135,7 @@ metadata(ov_tcga)
 
 ### Packages
 
-Install packages for performing and visualising the survival analysis.
-
-```{r install_sur_packages, eval=FALSE}
-install.packages("survival")
-install.packages("survminer")
-```
-
-Load packages.
+Load packages for performing and visualising the survival analysis.
 
 ```{r load_sur_packages, message=FALSE, warning=FALSE}
 library("survival")

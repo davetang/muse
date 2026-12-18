@@ -10,8 +10,6 @@ editor_options:
 
 ```{r setup, include=FALSE}
 library(tidyverse)
-library(gtrendsR)
-library(maps)
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
@@ -19,8 +17,33 @@ This post is on plotting Google Trends results with R. If you have never heard o
 
 To get started, install the `gtrendsR`, `dplyr`, `ggplot2`, and `maps` packages (if you haven’t already).
 
-```{r install_packages, eval=FALSE}
-install.packages("gtrendsR", "dplyr", "ggplot2", "maps")
+```{r install_packages, message=FALSE}
+my_packages <- c("gtrendsR", "dplyr", "ggplot2", "maps")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(gtrendsR)
+library(maps)
 ```
 
 The `gtrends` function performs the search. The function has several parameters; I have set `geo` to focus on the United States and `time` to include all results since the beginning of Google Trends (2004). I like the San Antonio Spurs, so that will be the keyword for this example.
@@ -97,9 +120,10 @@ world %>%
 res_world <- gtrends("wantok", time = "all")
  
 # create data frame for plotting
+# hits is character when some countries have no data ("") or very low interest ("<1")
 res_world$interest_by_country %>%
+  mutate(region = location, hits = as.numeric(sub("<", "", hits))) %>%
   filter(location %in% world$region, hits > 0) %>%
-  mutate(region = location, hits = as.numeric(hits)) %>%
   select(region, hits) -> my_df
  
 ggplot() +
@@ -128,8 +152,9 @@ res <- gtrends("swamp gravy",
  
 state <- map_data("state")
  
+# hits is character when some regions have no data ("") or very low interest ("<1")
 res$interest_by_region %>%
-  mutate(region = tolower(location)) %>%
+  mutate(region = tolower(location), hits = as.numeric(sub("<", "", hits))) %>%
   filter(region %in% state$region) %>%
   select(region, hits) -> my_df
  
@@ -160,8 +185,9 @@ res <- gtrends("bioinformatics",
  
 state <- map_data("state")
  
+# hits is character when some regions have no data ("") or very low interest ("<1")
 res$interest_by_region %>%
-  mutate(region = tolower(location)) %>%
+  mutate(region = tolower(location), hits = as.numeric(sub("<", "", hits))) %>%
   filter(region %in% state$region) %>%
   select(region, hits) -> my_df
  

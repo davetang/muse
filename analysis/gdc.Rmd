@@ -27,9 +27,26 @@ See [The GDC API page](https://docs.gdc.cancer.gov/API/Users_Guide/Getting_Start
 Install the [GenomicDataCommons](https://bioconductor.org/packages/release/bioc/html/GenomicDataCommons.html) package using `BiocManager`.
 
 ```{r install, message=FALSE, warning=FALSE}
-if (! "GenomicDataCommons" %in% installed.packages()[, 1]){
-  BiocManager::install("GenomicDataCommons")
+my_packages <- c("GenomicDataCommons", "DT")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
 }
+
 library(GenomicDataCommons)
 packageVersion("GenomicDataCommons")
 ```
