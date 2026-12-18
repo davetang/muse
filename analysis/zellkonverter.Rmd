@@ -20,11 +20,26 @@ From [Conversion Between scRNA-seq Objects](https://www.bioconductor.org/package
 
 Install packages using `BiocManager::install()`.
 
-```{r install_dependencies, eval=FALSE}
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+```{r install_dependencies, message=FALSE}
+my_packages <- c("zellkonverter")
 
-BiocManager::install("zellkonverter")
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
 ```
 
 Load libraries.
