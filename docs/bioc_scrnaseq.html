@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-23" />
+
+<title>Basics of Single-Cell Analysis with Bioconductor</title>
+
+<script src="site_libs/header-attrs-2.33/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<link href="site_libs/jqueryui-1.13.2/jquery-ui.min.css" rel="stylesheet" />
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse"
+              data-target="#navbar" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false"
+              aria-label="Toggle navigation">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Basics of Single-Cell Analysis with
+Bioconductor</h1>
+<h4 class="date">2026-12-23</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-23
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree679d5af22304be5eafa2851843472a7d4a06d602targetblank679d5afa">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/679d5af22304be5eafa2851843472a7d4a06d602" target="_blank">679d5af</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree679d5af22304be5eafa2851843472a7d4a06d602targetblank679d5afa"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/679d5af22304be5eafa2851843472a7d4a06d602" target="_blank">679d5af</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/aucc.Rmd
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/likelihood.Rmd
+    Untracked:  analysis/modelling.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  code/hao2021_naive_cd8.R
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/clinvar_parquet/
+    Untracked:  data/clinvar_parquet_default/
+    Untracked:  data/clinvar_parquet_zstd/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/hao2021_naive_cd8.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  data/variant_summary_2026-12.txt
+    Untracked:  data/variant_summary_2026-12.txt.gz
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/download_atera.sh
+    Untracked:  women.json
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/bioc_scrnaseq.Rmd</code>) and
+HTML (<code>docs/bioc_scrnaseq.html</code>) files. If you’ve configured
+a remote Git repository (see <code>?wflow_git_remote</code>), click on
+the hyperlinks in the table below to view the files as they were in that
+past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/679d5af22304be5eafa2851843472a7d4a06d602/analysis/bioc_scrnaseq.Rmd" target="_blank">679d5af</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-23
+</td>
+<td>
+scRNA-seq analysis using Bioconductor
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p>I started this post by following <a
+href="https://bioconductor.org/books/3.20/OSCA.basic/">Orchestrating
+Single-Cell Analysis with Bioconductor</a> (OSCA), but the book has
+since been replaced by <a
+href="https://bioconductor.org/books/release/scrapbook/">a new one</a>.
+OSCA uses functions from {scran} and {scuttle}, and most of them are
+deprecated in Bioconductor 3.24. The new book uses {scrapper} instead,
+so that is what I have used here. There is a <a
+href="#where-did-the-old-functions-go">table</a> of the old and new
+functions at the end.</p>
+<p>The dataset is small and comes with an answer to check against: 192
+blood progenitor cells from a mouse cell line, half of which had a
+leukaemia gene switched on. The analysis finds the two groups, but that
+isn’t the most interesting part.</p>
+<ul>
+<li><strong>Two things separate the cells: the leukaemia gene and the
+cell cycle.</strong> Most cells stop cycling when the gene is switched
+on, but around one in six carries on.</li>
+<li><strong>The default clustering hides those cells.</strong> It puts
+most of them in a cluster of normal cells. They get their own cluster
+when I use fewer genes.</li>
+<li><strong>Cells that aren’t cycling have about half as much
+RNA</strong>, which makes them look like poor quality cells. Fixed
+cutoffs for quality control would remove over a quarter of the cells
+with the leukaemia gene.</li>
+</ul>
+<div id="packages" class="section level2">
+<h2>Packages</h2>
+<p>Install any packages that are missing; packages that are already
+installed are left as they are.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;scRNAseq&quot;, &quot;AnnotationHub&quot;, &quot;ensembldb&quot;, &quot;scrapper&quot;, &quot;scater&quot;, &quot;tidyverse&quot;, &quot;patchwork&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}</code></pre>
+<p>{scrapper} does the analysis and {scater} is used for plotting. Load
+{tidyverse} after the Bioconductor packages because some of them have
+functions with the same names, such as <code>filter()</code> and
+<code>select()</code>.</p>
+<pre class="r"><code>library(scRNAseq)
+library(ensembldb)
+library(scrapper)
+library(scater)
+library(tidyverse)
+library(patchwork)
+theme_set(theme_minimal())</code></pre>
+<pre class="r"><code>BiocManager::version()</code></pre>
+<pre><code>[1] &#39;3.24&#39;</code></pre>
+<pre class="r"><code>packageVersion(&quot;scrapper&quot;)</code></pre>
+<pre><code>[1] &#39;1.8.0&#39;</code></pre>
+</div>
+<div id="lun-416b-cell-line" class="section level2">
+<h2>Lun 416B cell line</h2>
+<p>416B is a line of mouse blood progenitor cells. In half of the wells,
+<a href="https://doi.org/10.1101/gr.222877.117">Lun et al. (2017)</a>
+switched on CBFB-MYH11, a fusion gene that is found in acute myeloid
+leukaemia. I will call it the oncogene.</p>
+<p>The cells are from two 96-well plates and were sequenced with
+Smart-seq2, so the counts are reads and not UMIs. The same amount of
+spike-in RNA (ERCC) was added to every well.</p>
+<p>The first run downloads about 400 MB, which is mostly gene
+annotation.</p>
+<pre class="r"><code>sce.416b &lt;- LunSpikeInData(which=&quot;416b&quot;)</code></pre>
+<pre class="r"><code>sce.416b$block &lt;- factor(sce.416b$block)
+sce.416b</code></pre>
+<pre><code>class: SingleCellExperiment 
+dim: 46604 192 
+metadata(0):
+assays(1): counts
+rownames(46604): ENSMUSG00000102693 ENSMUSG00000064842 ...
+  ENSMUSG00000095742 CBFB-MYH11-mcherry
+rowData names(1): Length
+colnames(192): SLX-9555.N701_S502.C89V9ANXX.s_1.r_1
+  SLX-9555.N701_S503.C89V9ANXX.s_1.r_1 ...
+  SLX-11312.N712_S508.H5H5YBBXX.s_8.r_1
+  SLX-11312.N712_S517.H5H5YBBXX.s_8.r_1
+colData names(8): cell line cell type ... spike-in addition block
+reducedDimNames(0):
+mainExpName: endogenous
+altExpNames(2): ERCC SIRV</code></pre>
+<p>The spike-ins are kept apart from the genes, as alternative
+experiments (<code>altExpNames</code>). <code>block</code> is the
+plate.</p>
+<pre class="r"><code>sce.416b$condition &lt;- factor(
+  if_else(str_detect(sce.416b$phenotype, &quot;induced&quot;), &quot;oncogene&quot;, &quot;wild type&quot;),
+  levels = c(&quot;wild type&quot;, &quot;oncogene&quot;)
+)
+table(condition = sce.416b$condition, plate = sce.416b$block)</code></pre>
+<pre><code>           plate
+condition   20160113 20160325
+  wild type       48       48
+  oncogene        48       48</code></pre>
+<p>The metadata also says that the cells are embryonic stem cells, which
+looks like a mistake.</p>
+<p>Replace the Ensembl IDs with gene symbols where possible, using the
+same annotation as OSCA.</p>
+<pre class="r"><code>ens_mm &lt;- AnnotationHub::AnnotationHub()[[&quot;AH73905&quot;]]
+symbols &lt;- mapIds(ens_mm, keys = rownames(sce.416b), keytype = &quot;GENEID&quot;, column = &quot;SYMBOL&quot;)
+rownames(sce.416b) &lt;- uniquifyFeatureNames(rownames(sce.416b), symbols)
+tail(rownames(sce.416b), 3)</code></pre>
+<pre><code>[1] &quot;Vmn2r122&quot;           &quot;CAAA01147332.1&quot;     &quot;CBFB-MYH11-mcherry&quot;</code></pre>
+<p>The last row is the oncogene.</p>
+</div>
+<div id="quality-control" class="section level2">
+<h2>Quality control</h2>
+<p>A damaged cell loses RNA, so it has fewer reads and fewer detected
+genes. A higher percentage of what is left is from the mitochondria,
+which are too big to leak out, or from the spike-ins, which were added
+afterwards.</p>
+<p><code>quickRnaQc.se()</code> calculates all four and chooses the
+cutoffs from the data. A cell is removed if it is more than three median
+absolute deviations (MADs) from the median. <code>block</code> gives
+each plate its own cutoffs.</p>
+<p>The alternative is to use fixed cutoffs. The new book gives this
+example: at least 100,000 reads and 5,000 genes, and no more than 10%
+mitochondrial or spike-in reads. Try both.</p>
+<pre class="r"><code>is_mito &lt;- which(any(seqnames(rowRanges(sce.416b)) == &quot;MT&quot;))
+
+run_qc &lt;- function(...){
+  quickRnaQc.se(sce.416b, subsets = list(MT = is_mito), altexp.proportions = &quot;ERCC&quot;, ...)
+}
+
+adaptive &lt;- run_qc(block = sce.416b$block)
+fixed &lt;- run_qc(thresholds = list(sum = 1e5, detected = 5e3, subsets = list(MT = 0.1, ERCC = 0.1)))
+
+removed &lt;- tibble(
+  condition = sce.416b$condition,
+  adaptive = !adaptive$keep,
+  fixed = !fixed$keep
+) |&gt;
+  summarise(cells = n(), adaptive = sum(adaptive), fixed = sum(fixed), .by = condition)
+as.data.frame(removed)</code></pre>
+<pre><code>  condition cells adaptive fixed
+1 wild type    96        4    11
+2  oncogene    96        3    28</code></pre>
+<p>The adaptive cutoffs remove 7 cells, which are the same ones that the
+<a
+href="https://bioconductor.org/books/3.24/OSCA.workflows/lun-416b-cell-line-smart-seq2.html">OSCA
+workflow</a> removes. The fixed cutoffs remove 39, and 28 of them have
+the oncogene. Is something wrong with those cells?</p>
+<pre class="r"><code>as.data.frame(colData(adaptive)) |&gt;
+  mutate(plate = paste(&quot;Plate&quot;, block), status = if_else(keep, &quot;Kept&quot;, &quot;Removed&quot;)) |&gt;
+  ggplot(aes(condition, 100 * subset.proportion.ERCC, colour = status)) +
+  geom_jitter(width = 0.2, height = 0, size = 1.8, alpha = 0.8) +
+  geom_hline(yintercept = 10, linetype = &quot;dashed&quot;) +
+  facet_wrap(~plate) +
+  scale_colour_manual(values = c(&quot;Kept&quot; = &quot;grey60&quot;, &quot;Removed&quot; = &quot;#ec4647&quot;)) +
+  labs(x = NULL, y = &quot;Spike-in reads (%)&quot;, colour = &quot;Adaptive cutoffs&quot;,
+       title = &quot;The dashed line is the fixed cutoff of 10%&quot;)</code></pre>
+<p><img src="figure/bioc_scrnaseq.Rmd/plot_qc-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>high_ercc &lt;- adaptive$subset.proportion.ERCC &gt; 0.1
+with_oncogene &lt;- adaptive$condition == &quot;oncogene&quot;
+
+mito_percent &lt;- 100 * c(
+  oncogene_high_ercc = median(adaptive$subset.proportion.MT[with_oncogene &amp; high_ercc]),
+  oncogene_other = median(adaptive$subset.proportion.MT[with_oncogene &amp; !high_ercc]),
+  wild_type = median(adaptive$subset.proportion.MT[!with_oncogene])
+)
+round(mito_percent, 1)</code></pre>
+<pre><code>oncogene_high_ercc     oncogene_other          wild_type 
+               7.4                7.8                8.4 </code></pre>
+<p>Probably not. Most of the cells above the line have the oncogene, but
+if they were damaged they should also have a higher percentage of
+mitochondrial reads, and they don’t. There is another explanation. Every
+well got the same amount of spike-in RNA, so the spike-ins also make up
+more of the reads when a healthy cell has less RNA of its own.</p>
+<p>I will keep these cells and use the adaptive cutoffs.</p>
+<pre class="r"><code>sce.416b &lt;- adaptive[, adaptive$keep]
+ncol(sce.416b)</code></pre>
+<pre><code>[1] 185</code></pre>
+</div>
+<div id="normalisation" class="section level2">
+<h2>Normalisation</h2>
+<p>Cells with more reads have higher counts, so divide the counts by a
+size factor for each cell and then take the log. The size factors are
+based on the total number of reads from genes. The spike-ins get their
+own size factors, which are needed in the next step.</p>
+<pre class="r"><code>sce.416b &lt;- normalizeRnaCountsWithSpikeIns.se(
+  sce.416b, spike.altexps = &quot;ERCC&quot;, block = sce.416b$block
+)
+summary(sce.416b$sizeFactor)</code></pre>
+<pre><code>   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+ 0.4236  0.8057  0.9971  1.0601  1.1881  3.8926 </code></pre>
+<p>This also removes any difference in the total amount of RNA. To see
+that difference, compare the number of reads from genes with the number
+from spike-ins.</p>
+<pre class="r"><code>ercc_reads &lt;- Matrix::colSums(counts(altExp(sce.416b, &quot;ERCC&quot;)))
+sce.416b$rna_content &lt;- sce.416b$sum / ercc_reads
+
+rna_by_condition &lt;- as.data.frame(colData(sce.416b)) |&gt;
+  summarise(rna = median(rna_content), .by = c(block, condition)) |&gt;
+  mutate(relative_to_wild_type = round(rna / rna[condition == &quot;wild type&quot;], 2), .by = block) |&gt;
+  arrange(block, condition)
+rna_by_condition</code></pre>
+<pre><code>     block condition       rna relative_to_wild_type
+1 20160113 wild type 19.592671                  1.00
+2 20160113  oncogene  9.543146                  0.49
+3 20160325 wild type 24.760167                  1.00
+4 20160325  oncogene 12.813718                  0.52</code></pre>
+<p>The cells with the oncogene have about half as much RNA as the wild
+type cells, on both plates.</p>
+</div>
+<div id="variable-genes" class="section level2">
+<h2>Variable genes</h2>
+<p>Most genes don’t help to tell the cells apart, so choose the ones
+that vary more than expected. All of the variation between spike-ins is
+technical, because the same amount was added to every well.
+<code>chooseRnaHvgsWithSpikeIns.se()</code> fits a trend to the
+spike-ins and picks the genes that are the furthest above it. The
+default is 4,000 genes.</p>
+<pre class="r"><code>sce.416b &lt;- chooseRnaHvgsWithSpikeIns.se(
+  sce.416b, spike.altexp = &quot;ERCC&quot;, block = sce.416b$block
+)</code></pre>
+<pre class="r"><code>spike_ins &lt;- as.data.frame(rowData(altExp(sce.416b, &quot;ERCC&quot;)))
+
+as.data.frame(rowData(sce.416b)) |&gt;
+  filter(means &gt; 0) |&gt;
+  mutate(type = if_else(hvg, &quot;Variable gene&quot;, &quot;Other gene&quot;)) |&gt;
+  ggplot(aes(means, variances)) +
+  geom_point(aes(colour = type), size = 0.3, alpha = 0.4) +
+  geom_line(data = spike_ins, aes(y = fitted), linewidth = 0.8) +
+  geom_point(data = spike_ins, aes(colour = &quot;Spike-in&quot;), size = 1.5) +
+  scale_colour_manual(
+    values = c(&quot;Variable gene&quot; = &quot;#257de0&quot;, &quot;Other gene&quot; = &quot;grey70&quot;, &quot;Spike-in&quot; = &quot;#f47230&quot;),
+    guide = guide_legend(override.aes = list(size = 3, alpha = 1))
+  ) +
+  labs(x = &quot;Mean log-expression&quot;, y = &quot;Variance&quot;, colour = NULL,
+       title = &quot;The black line is the trend for the spike-ins&quot;)</code></pre>
+<p><img src="figure/bioc_scrnaseq.Rmd/plot_variable_genes-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+</div>
+<div id="clustering" class="section level2">
+<h2>Clustering</h2>
+<p>Reduce the variable genes to 25 principal components (PCs), which is
+the default, and then cluster the cells. <code>clusterGraph.se()</code>
+connects each cell to its nearest neighbours and looks for groups that
+are well connected, like <code>FindNeighbors()</code> and
+<code>FindClusters()</code> in Seurat.</p>
+<pre class="r"><code>sce.416b &lt;- runPca.se(sce.416b, features = rowData(sce.416b)$hvg, block = sce.416b$block)
+sce.416b &lt;- clusterGraph.se(sce.416b)
+
+default_table &lt;- table(cluster = sce.416b$clusters, condition = sce.416b$condition)
+default_table</code></pre>
+<pre><code>       condition
+cluster wild type oncogene
+      1        48       12
+      2         5       81
+      3        39        0</code></pre>
+<pre class="r"><code>condition_cols &lt;- c(&quot;wild type&quot; = &quot;grey60&quot;, &quot;oncogene&quot; = &quot;#ec4647&quot;)
+
+plotReducedDim(sce.416b, &quot;PCA&quot;, colour_by = &quot;condition&quot;) +
+  scale_colour_manual(values = condition_cols, name = NULL) +
+  ggtitle(&quot;Condition&quot;) +
+  plotReducedDim(sce.416b, &quot;PCA&quot;, colour_by = &quot;clusters&quot;, text_by = &quot;clusters&quot;) +
+  ggtitle(&quot;Default clusters&quot;)</code></pre>
+<p><img src="figure/bioc_scrnaseq.Rmd/plot_default_clusters-1.png" alt="" width="960" style="display: block; margin: auto;" /></p>
+<p>I skipped t-SNE and UMAP because the first two PCs already show the
+structure. The oncogene separates most of the cells along the first PC,
+but there are two signs that something is wrong with cluster 1:</p>
+<ul>
+<li>It has 48 wild type cells and 12 cells with the oncogene.</li>
+<li>It is in two pieces. The cells at the bottom of the plot are a long
+way from the rest of the cluster.</li>
+</ul>
+<p>What do all of these cells have in common?</p>
+<pre class="r"><code>default_markers &lt;- scoreMarkers.se(sce.416b, sce.416b$clusters, block = sce.416b$block)
+previewMarkers(default_markers[[mixed]])</code></pre>
+<pre><code>DataFrame with 10 rows and 3 columns
+            mean  detected       lfc
+       &lt;numeric&gt; &lt;numeric&gt; &lt;numeric&gt;
+Mcm5     8.64543  1.000000   4.22134
+Tk1      7.25014  0.983333   3.74154
+Hells    6.39478  0.983333   3.36309
+Cenpk    6.13814  0.966667   3.38848
+Gm6091   3.81384  0.916667   2.38167
+Prim1    6.62594  0.933333   3.52426
+Tipin    8.49001  1.000000   3.37587
+Mcm6     8.97083  1.000000   3.48780
+Mcm4     7.27198  0.950000   3.57212
+Uhrf1    6.88637  0.966667   3.07456</code></pre>
+<p><code>scoreMarkers.se()</code> compares each pair of clusters and
+ranks the genes by the size of the difference. It doesn’t calculate
+p-values, which wouldn’t be valid here because the clusters were made
+from the same data.</p>
+<p>Many of the top genes are needed to copy DNA: Mcm5 and Mcm6 open up
+the DNA, Prim1 starts the new strand, and Tk1 helps to make the building
+blocks. These cells are getting ready to divide.</p>
+</div>
+<div id="the-cell-cycle" class="section level2">
+<h2>The cell cycle</h2>
+<p>Score every cell using genes that are well known for being active
+when a cell copies its DNA (S phase) or prepares to divide (G2 and M
+phases).</p>
+<pre class="r"><code>s_genes &lt;- c(&quot;Mcm2&quot;, &quot;Mcm3&quot;, &quot;Mcm4&quot;, &quot;Mcm5&quot;, &quot;Mcm6&quot;, &quot;Mcm7&quot;, &quot;Pcna&quot;)
+g2m_genes &lt;- c(&quot;Mki67&quot;, &quot;Top2a&quot;, &quot;Ccnb1&quot;, &quot;Ccnb2&quot;, &quot;Cdk1&quot;, &quot;Aurkb&quot;, &quot;Birc5&quot;)
+
+sce.416b$s_score &lt;- colMeans(logcounts(sce.416b)[s_genes, ])
+sce.416b$g2m_score &lt;- colMeans(logcounts(sce.416b)[g2m_genes, ])</code></pre>
+<pre class="r"><code>cutoff &lt;- 7
+
+ggplot(as.data.frame(colData(sce.416b)), aes(s_score, g2m_score, colour = condition)) +
+  geom_vline(xintercept = cutoff, linetype = &quot;dashed&quot;) +
+  geom_hline(yintercept = cutoff, linetype = &quot;dashed&quot;) +
+  geom_point(size = 2, alpha = 0.8) +
+  scale_colour_manual(values = condition_cols) +
+  labs(x = &quot;S phase score (mean log-expression)&quot;, y = &quot;G2/M phase score (mean log-expression)&quot;,
+       colour = NULL, title = &quot;Cells in the bottom left aren&#39;t cycling&quot;)</code></pre>
+<p><img src="figure/bioc_scrnaseq.Rmd/plot_cell_cycle-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p>There are few cells with a highest score between 5 and 8, so I used 7
+as the cutoff.</p>
+<pre class="r"><code>highest_score &lt;- pmax(sce.416b$s_score, sce.416b$g2m_score)
+sce.416b$cycling &lt;- if_else(highest_score &gt; cutoff, &quot;cycling&quot;, &quot;not cycling&quot;)
+sce.416b$group &lt;- paste(sce.416b$condition, sce.416b$cycling, sep = &quot;, &quot;)
+
+cycling_table &lt;- table(sce.416b$condition, sce.416b$cycling)
+cycling_table</code></pre>
+<pre><code>           
+            cycling not cycling
+  wild type      84           8
+  oncogene       15          78</code></pre>
+<p>91% of the wild type cells are cycling, compared with 16% of the
+cells with the oncogene. The number of cycling cells with the oncogene
+depends on the cutoff: it is 15 with a cutoff of 7, 18 with 6, and 22
+with 5. The difference between the two conditions is large in every
+case.</p>
+<p>“Not cycling” isn’t the same as “stopped for good”. These genes are
+also low in G1, the phase between cell divisions, and I can’t tell the
+two apart. But CBFB-MYH11 has been <a
+href="https://pubmed.ncbi.nlm.nih.gov/20007544/">shown to cause
+senescence</a>, where a cell permanently stops dividing, in blood
+progenitor cells.</p>
+<div id="which-cells-have-less-rna" class="section level3">
+<h3>Which cells have less RNA?</h3>
+<pre class="r"><code># compare every cell with the cycling wild type cells on the same plate
+as.data.frame(colData(sce.416b)) |&gt;
+  mutate(relative_rna = rna_content / median(rna_content[group == &quot;wild type, cycling&quot;]), .by = block) |&gt;
+  summarise(cells = n(), relative_rna = round(median(relative_rna), 2), .by = group) |&gt;
+  arrange(desc(relative_rna))</code></pre>
+<pre><code>                   group cells relative_rna
+1     wild type, cycling    84         1.00
+2      oncogene, cycling    15         0.80
+3 wild type, not cycling     8         0.65
+4  oncogene, not cycling    78         0.47</code></pre>
+<p>The cells with the oncogene that are still cycling have a bit less
+RNA than the cycling wild type cells. The ones that aren’t cycling have
+about half. The wild type cells that aren’t cycling also have less, but
+there are only 8 of them.</p>
+<pre class="r"><code>lost &lt;- fixed$keep[match(colnames(sce.416b), colnames(fixed))] == FALSE
+table(sce.416b$group[lost])</code></pre>
+<pre><code>
+ oncogene, not cycling     wild type, cycling wild type, not cycling 
+                    25                      6                      1 </code></pre>
+<p>These are the good cells that the fixed cutoffs would have removed.
+Most of them have the oncogene and aren’t cycling, so they had a high
+percentage of spike-in reads because of their biology and not because
+they were damaged.</p>
+</div>
+</div>
+<div id="try-more-than-one-setting" class="section level2">
+<h2>Try more than one setting</h2>
+<p>The default settings put most of the cycling cells with the oncogene
+in the same cluster as wild type cells. Is it the same with other
+numbers of genes and PCs? For each combination, find the cluster that
+has the most of these cells and count what else is in it.</p>
+<pre class="r"><code>cluster_cells &lt;- function(num_genes, num_pcs){
+  x &lt;- chooseRnaHvgsWithSpikeIns.se(
+    sce.416b, spike.altexp = &quot;ERCC&quot;, block = sce.416b$block, top = num_genes
+  )
+  x &lt;- runPca.se(x, features = rowData(x)$hvg, number = num_pcs, block = x$block)
+  clusterGraph.se(x)
+}
+
+best_cluster &lt;- function(x){
+  names(which.max(table(x$clusters[x$group == &quot;oncogene, cycling&quot;])))
+}
+
+settings &lt;- expand_grid(genes = c(1000, 2000, 4000), pcs = c(10, 25)) |&gt;
+  mutate(result = map2(genes, pcs, \(g, p){
+    x &lt;- cluster_cells(g, p)
+    in_best &lt;- x$clusters == best_cluster(x)
+    tibble(
+      clusters = nlevels(x$clusters),
+      oncogene_cycling = sum(in_best &amp; x$group == &quot;oncogene, cycling&quot;),
+      oncogene_not_cycling = sum(in_best &amp; x$group == &quot;oncogene, not cycling&quot;),
+      wild_type = sum(in_best &amp; x$condition == &quot;wild type&quot;)
+    )
+  })) |&gt;
+  unnest(result)
+as.data.frame(settings)</code></pre>
+<pre><code>  genes pcs clusters oncogene_cycling oncogene_not_cycling wild_type
+1  1000  10        5               13                    1         0
+2  1000  25        4               12                    0         0
+3  2000  10        5               13                    1         0
+4  2000  25        4               13                    0         0
+5  4000  10        4               13                    0         0
+6  4000  25        3               12                    0        48</code></pre>
+<p>The last row is the default. It is the only one of the six that mixes
+these cells with wild type cells. Including more genes also <a
+href="https://bioconductor.org/books/release/scrapbook/feature-selection.html">adds
+more noise</a>, which can hide a small group of cells.</p>
+<p>I had an advantage here because I knew which cells had the oncogene.
+Usually you don’t know the answer, but you can always plot the clusters.
+A cluster in two pieces, like the one above, is a good reason to try
+other settings.</p>
+</div>
+<div id="final-clusters" class="section level2">
+<h2>Final clusters</h2>
+<p>Use 2,000 genes and leave the number of PCs at 25.</p>
+<pre class="r"><code>final &lt;- cluster_cells(2000, 25)
+table(final$group, cluster = final$clusters)</code></pre>
+<pre><code>                        cluster
+                          1  2  3  4
+  oncogene, cycling       1 13  1  0
+  oncogene, not cycling   0  0 78  0
+  wild type, cycling     47  0  0 37
+  wild type, not cycling  2  0  5  1</code></pre>
+<p>Show them on the same PCA plot as before.</p>
+<pre class="r"><code>sce.416b$final_cluster &lt;- final$clusters
+plotReducedDim(sce.416b, &quot;PCA&quot;, colour_by = &quot;final_cluster&quot;, text_by = &quot;final_cluster&quot;) +
+  ggtitle(&quot;Final clusters&quot;)</code></pre>
+<p><img src="figure/bioc_scrnaseq.Rmd/plot_final_clusters-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p>List the top genes for each cluster.</p>
+<pre class="r"><code>final_markers &lt;- scoreMarkers.se(final, final$clusters, block = final$block)
+
+tibble(
+  cluster = names(final_markers),
+  top_genes = map_chr(final_markers, \(x) paste(head(rownames(x), 8), collapse = &quot;, &quot;))
+) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>  cluster                                                          top_genes
+1       1         Eif5a, Mcm5, Eif5al3-ps, Mcm4, Tuba8, Npm1, Hells, Gm14681
+2       2              Kif11, Ska1, Cd200r3, Nuf2, Kif2c, Ckap2l, Bub1, Pi16
+3       3 Myh11, Ctsd, Tmsb4x, CBFB-MYH11-mcherry, Lst1, Itga6, S100a6, Capg
+4       4           Tuba8, Tsr2, Mfsd2b, Hbb-bt, Ccna2, Ube2c, Aurkb, Slc7a5</code></pre>
+<pre class="r"><code>plotExpression(
+  final,
+  features = c(&quot;CBFB-MYH11-mcherry&quot;, &quot;Cd200r3&quot;, &quot;Ccl9&quot;, &quot;Mcm5&quot;, &quot;Top2a&quot;, &quot;Hbb-bt&quot;),
+  x = &quot;clusters&quot;,
+  colour_by = &quot;condition&quot;,
+  ncol = 3
+) +
+  scale_colour_manual(values = condition_cols, name = NULL)</code></pre>
+<p><img src="figure/bioc_scrnaseq.Rmd/plot_final_markers-1.png" alt="" width="864" style="display: block; margin: auto;" /></p>
+<p>Cluster 2 has the cells that carried on cycling. They did respond to
+the oncogene: Cd200r3 and Ccl9 are about as high as in the other cells
+with the oncogene, and Hbb-bt, a haemoglobin gene, is just as low. But
+they also have high levels of Mcm5 and Top2a, like the wild type
+cells.</p>
+<p>The wild type cells have reads from the oncogene as well, but about 5
+times fewer. All of the cells carry the gene and it is switched on using
+a drug, so it might be slightly active without the drug.</p>
+<p>OSCA used different methods and also found a small cluster of cells
+with the oncogene. Its <a
+href="https://bioconductor.org/books/3.20/OSCA.advanced/cell-cycle-assignment.html">cell
+cycle chapter</a> shows that they have high levels of cyclins, which
+agrees with this.</p>
+<div id="did-they-have-less-of-the-oncogene" class="section level3">
+<h3>Did they have less of the oncogene?</h3>
+<p>The oncogene looks lower in cluster 2 than in the other cells with
+the oncogene. That could explain why they are still cycling, but be
+careful. The other cells have less RNA in total, so the same amount of
+the oncogene is a bigger share of their reads. Dividing by the spike-ins
+avoids this problem.</p>
+<pre class="r"><code>oncogene_cells &lt;- sce.416b[, sce.416b$condition == &quot;oncogene&quot;]
+oncogene_reads &lt;- counts(oncogene_cells)[&quot;CBFB-MYH11-mcherry&quot;, ]
+
+list(
+  &quot;divided by reads from genes&quot; = log2(oncogene_reads / oncogene_cells$sum),
+  &quot;divided by spike-in reads&quot; = log2(oncogene_reads / Matrix::colSums(counts(altExp(oncogene_cells, &quot;ERCC&quot;))))
+) |&gt;
+  map(\(level){
+    fit &lt;- lm(level ~ (oncogene_cells$cycling == &quot;cycling&quot;) + oncogene_cells$block)
+    tibble(log2_difference = coef(fit)[[2]], lower = confint(fit)[2, 1], upper = confint(fit)[2, 2])
+  }) |&gt;
+  list_rbind(names_to = &quot;oncogene_level&quot;) |&gt;
+  mutate(across(where(is.numeric), \(x) round(x, 2))) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>               oncogene_level log2_difference lower upper
+1 divided by reads from genes           -0.66 -1.18 -0.14
+2   divided by spike-in reads            0.15 -0.40  0.70</code></pre>
+<p>This is the difference between the cycling cells and the rest, with a
+95% confidence interval. When dividing by the reads from genes, the
+cycling cells seem to have less of the oncogene, and the interval
+doesn’t include zero. When dividing by the spike-ins, the difference
+disappears. So a lower level of the oncogene doesn’t explain why these
+cells are still cycling, although with so few of them I can’t rule out a
+modest difference.</p>
+</div>
+</div>
+<div id="where-did-the-old-functions-go" class="section level2">
+<h2>Where did the old functions go?</h2>
+<p>If you know Seurat or have older code that uses {scran} and
+{scuttle}, these are the closest equivalents.</p>
+<table>
+<colgroup>
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>OSCA</th>
+<th>{scrapper}</th>
+<th>Seurat</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Quality control</td>
+<td><code>addPerCellQCMetrics()</code>,
+<code>quickPerCellQC()</code></td>
+<td><code>quickRnaQc.se()</code></td>
+<td><code>PercentageFeatureSet()</code>, <code>subset()</code></td>
+</tr>
+<tr class="even">
+<td>Normalisation</td>
+<td><code>logNormCounts()</code></td>
+<td><code>normalizeRnaCounts.se()</code></td>
+<td><code>NormalizeData()</code></td>
+</tr>
+<tr class="odd">
+<td>Variable genes</td>
+<td><code>modelGeneVar()</code>, <code>getTopHVGs()</code></td>
+<td><code>chooseRnaHvgs.se()</code></td>
+<td><code>FindVariableFeatures()</code></td>
+</tr>
+<tr class="even">
+<td>Variable genes with spike-ins</td>
+<td><code>modelGeneVarWithSpikes()</code></td>
+<td><code>chooseRnaHvgsWithSpikeIns.se()</code></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>PCA</td>
+<td><code>fixedPCA()</code></td>
+<td><code>runPca.se()</code></td>
+<td><code>ScaleData()</code>, <code>RunPCA()</code></td>
+</tr>
+<tr class="even">
+<td>Clustering</td>
+<td><code>clusterCells()</code></td>
+<td><code>clusterGraph.se()</code></td>
+<td><code>FindNeighbors()</code>, <code>FindClusters()</code></td>
+</tr>
+<tr class="odd">
+<td>Marker genes</td>
+<td><code>findMarkers()</code>, <code>scoreMarkers()</code></td>
+<td><code>scoreMarkers.se()</code></td>
+<td><code>FindAllMarkers()</code></td>
+</tr>
+</tbody>
+</table>
+<p>Unlike Seurat, {scrapper} doesn’t scale the genes to have the same
+variance before the PCA. <code>analyze.se()</code> runs all of the steps
+with one command, but as this dataset shows, it helps to look at the
+results of each step.</p>
+</div>
+<div id="summary" class="section level2">
+<h2>Summary</h2>
+<ul>
+<li>Check which cells are removed by quality control, and not only how
+many. A cell with little RNA might be damaged or might just be a
+different type of cell.</li>
+<li>Plot the clusters, and try more than one setting. A cluster in two
+pieces might be hiding a small group of cells.</li>
+<li>When a cluster is hard to explain, check the cell cycle.</li>
+<li>Normalising by the total number of reads hides differences in the
+amount of RNA. Spike-ins can measure it.</li>
+</ul>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats4    stats     graphics  grDevices utils     datasets  methods  
+[8] base     
+
+other attached packages:
+ [1] patchwork_1.3.2             lubridate_1.9.5            
+ [3] forcats_1.0.1               stringr_1.6.0              
+ [5] dplyr_1.2.1                 purrr_1.3.0                
+ [7] readr_2.2.0                 tidyr_1.3.2                
+ [9] tibble_3.3.1                tidyverse_2.0.0            
+[11] scater_1.42.0               ggplot2_4.0.5              
+[13] scuttle_1.24.0              scrapper_1.8.0             
+[15] ensembldb_2.38.0            AnnotationFilter_1.38.0    
+[17] GenomicFeatures_1.66.0      AnnotationDbi_1.76.1       
+[19] scRNAseq_2.28.0             SingleCellExperiment_1.36.0
+[21] SummarizedExperiment_1.44.0 Biobase_2.74.1             
+[23] GenomicRanges_1.66.0        Seqinfo_1.4.0              
+[25] IRanges_2.48.0              S4Vectors_0.52.1           
+[27] BiocGenerics_0.60.1         generics_0.1.4             
+[29] MatrixGenerics_1.26.0       matrixStats_1.6.0          
+[31] workflowr_1.7.2            
+
+loaded via a namespace (and not attached):
+  [1] RColorBrewer_1.1-3       rstudioapi_0.19.0        jsonlite_2.1.0          
+  [4] magrittr_2.0.5           ggbeeswarm_0.7.3         gypsum_1.10.0           
+  [7] farver_2.1.2             rmarkdown_2.33           fs_2.1.0                
+ [10] BiocIO_1.24.0            vctrs_0.7.4              memoise_2.0.1           
+ [13] Rsamtools_2.30.1         RCurl_1.98-1.20          htmltools_0.5.9         
+ [16] S4Arrays_1.14.3          BiocBaseUtils_1.16.0     AnnotationHub_4.4.1     
+ [19] curl_8.3.0               BiocNeighbors_2.8.0      Rhdf5lib_2.2.0          
+ [22] SparseArray_1.14.0       rhdf5_2.58.1             sass_0.5.0              
+ [25] alabaster.base_1.14.0    bslib_0.12.0             alabaster.sce_1.14.0    
+ [28] httr2_1.3.0              cachem_1.1.0             GenomicAlignments_1.50.0
+ [31] whisker_0.4.1            lifecycle_1.0.5          pkgconfig_2.0.3         
+ [34] rsvd_2.0.0               Matrix_1.7-6             R6_2.6.1                
+ [37] fastmap_1.2.0            digest_0.6.39            ps_1.9.3                
+ [40] rprojroot_2.1.2          irlba_2.4.1              ExperimentHub_3.4.0     
+ [43] RSQLite_3.54.1           beachmat_2.30.0          labeling_0.4.3          
+ [46] filelock_1.0.3           timechange_0.4.0         httr_1.4.9              
+ [49] abind_1.4-8              compiler_4.6.2           withr_3.0.3             
+ [52] bit64_4.8.6              S7_1.0.1                 BiocParallel_1.48.0     
+ [55] viridis_0.6.5            DBI_1.4.0                HDF5Array_1.42.2        
+ [58] alabaster.ranges_1.14.0  alabaster.schemas_1.14.0 rappdirs_0.3.4          
+ [61] DelayedArray_0.40.0      rjson_0.2.23             tools_4.6.2             
+ [64] vipor_0.4.7              otel_0.3.0               beeswarm_0.4.0          
+ [67] httpuv_1.6.17            glue_1.8.1               h5mread_1.6.0           
+ [70] restfulr_0.0.17          callr_3.8.0              rhdf5filters_1.26.0     
+ [73] promises_1.5.0           grid_4.6.2               getPass_0.2-4           
+ [76] gtable_0.3.6             tzdb_0.5.0               hms_1.1.4               
+ [79] ScaledMatrix_1.22.0      BiocSingular_1.30.0      XVector_0.54.0          
+ [82] ggrepel_0.9.8            BiocVersion_3.24.0       pillar_1.11.1           
+ [85] later_1.4.8              BiocFileCache_3.4.0      lattice_0.23-1          
+ [88] rtracklayer_1.74.1       bit_4.6.0                tidyselect_1.2.1        
+ [91] Biostrings_2.82.0        knitr_1.52               git2r_0.36.2            
+ [94] gridExtra_2.3.1          ProtGenerics_1.46.0      xfun_0.64               
+ [97] stringi_1.8.9            UCSC.utils_1.10.1        lazyeval_0.2.3          
+[100] yaml_2.3.12              evaluate_1.0.5           codetools_0.2-20        
+[103] cigarillo_1.4.0          alabaster.matrix_1.14.0  BiocManager_1.30.28     
+[106] cli_3.6.6                processx_3.10.0          jquerylib_0.1.4         
+[109] Rcpp_1.1.2               GenomeInfoDb_1.50.0      dbplyr_2.6.1            
+[112] png_0.1-9                XML_3.99-0.25            parallel_4.6.2          
+[115] blob_1.3.0               bitops_1.1-0             viridisLite_0.4.3       
+[118] alabaster.se_1.14.0      scales_1.4.0             crayon_1.5.3            
+[121] rlang_1.3.0              cowplot_1.2.0            KEGGREST_1.54.0         </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
