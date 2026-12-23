@@ -1,0 +1,457 @@
+---
+title: "Basics of Single-Cell Analysis with Bioconductor"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+editor_options:
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+I started this post by following [Orchestrating Single-Cell Analysis with Bioconductor](https://bioconductor.org/books/3.20/OSCA.basic/) (OSCA), but the book has since been replaced by [a new one](https://bioconductor.org/books/release/scrapbook/). OSCA uses functions from {scran} and {scuttle}, and most of them are deprecated in Bioconductor 3.24. The new book uses {scrapper} instead, so that is what I have used here. There is a [table](#where-did-the-old-functions-go) of the old and new functions at the end.
+
+The dataset is small and comes with an answer to check against: 192 blood progenitor cells from a mouse cell line, half of which had a leukaemia gene switched on. The analysis finds the two groups, but that isn't the most interesting part.
+
+* **Two things separate the cells: the leukaemia gene and the cell cycle.** Most cells stop cycling when the gene is switched on, but around one in six carries on.
+* **The default clustering hides those cells.** It puts most of them in a cluster of normal cells. They get their own cluster when I use fewer genes.
+* **Cells that aren't cycling have about half as much RNA**, which makes them look like poor quality cells. Fixed cutoffs for quality control would remove over a quarter of the cells with the leukaemia gene.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("scRNAseq", "AnnotationHub", "ensembldb", "scrapper", "scater", "tidyverse", "patchwork")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+{scrapper} does the analysis and {scater} is used for plotting. Load {tidyverse} after the Bioconductor packages because some of them have functions with the same names, such as `filter()` and `select()`.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(scRNAseq)
+library(ensembldb)
+library(scrapper)
+library(scater)
+library(tidyverse)
+library(patchwork)
+theme_set(theme_minimal())
+```
+
+```{r versions}
+BiocManager::version()
+packageVersion("scrapper")
+```
+
+## Lun 416B cell line
+
+416B is a line of mouse blood progenitor cells. In half of the wells, [Lun et al. (2017)](https://doi.org/10.1101/gr.222877.117) switched on CBFB-MYH11, a fusion gene that is found in acute myeloid leukaemia. I will call it the oncogene.
+
+The cells are from two 96-well plates and were sequenced with Smart-seq2, so the counts are reads and not UMIs. The same amount of spike-in RNA (ERCC) was added to every well.
+
+The first run downloads about 400 MB, which is mostly gene annotation.
+
+```{r load_data, message=FALSE, warning=FALSE}
+sce.416b <- LunSpikeInData(which="416b")
+sce.416b$block <- factor(sce.416b$block)
+sce.416b
+```
+
+The spike-ins are kept apart from the genes, as alternative experiments (`altExpNames`). `block` is the plate.
+
+```{r condition}
+sce.416b$condition <- factor(
+  if_else(str_detect(sce.416b$phenotype, "induced"), "oncogene", "wild type"),
+  levels = c("wild type", "oncogene")
+)
+table(condition = sce.416b$condition, plate = sce.416b$block)
+```
+
+The metadata also says that the cells are embryonic stem cells, which looks like a mistake.
+
+Replace the Ensembl IDs with gene symbols where possible, using the same annotation as OSCA.
+
+```{r gene_symbols, message=FALSE, warning=FALSE}
+ens_mm <- AnnotationHub::AnnotationHub()[["AH73905"]]
+symbols <- mapIds(ens_mm, keys = rownames(sce.416b), keytype = "GENEID", column = "SYMBOL")
+rownames(sce.416b) <- uniquifyFeatureNames(rownames(sce.416b), symbols)
+tail(rownames(sce.416b), 3)
+```
+
+The last row is the oncogene.
+
+## Quality control
+
+A damaged cell loses RNA, so it has fewer reads and fewer detected genes. A higher percentage of what is left is from the mitochondria, which are too big to leak out, or from the spike-ins, which were added afterwards.
+
+`quickRnaQc.se()` calculates all four and chooses the cutoffs from the data. A cell is removed if it is more than three median absolute deviations (MADs) from the median. `block` gives each plate its own cutoffs.
+
+The alternative is to use fixed cutoffs. The new book gives this example: at least 100,000 reads and 5,000 genes, and no more than 10% mitochondrial or spike-in reads. Try both.
+
+```{r qc}
+is_mito <- which(any(seqnames(rowRanges(sce.416b)) == "MT"))
+
+run_qc <- function(...){
+  quickRnaQc.se(sce.416b, subsets = list(MT = is_mito), altexp.proportions = "ERCC", ...)
+}
+
+adaptive <- run_qc(block = sce.416b$block)
+fixed <- run_qc(thresholds = list(sum = 1e5, detected = 5e3, subsets = list(MT = 0.1, ERCC = 0.1)))
+
+removed <- tibble(
+  condition = sce.416b$condition,
+  adaptive = !adaptive$keep,
+  fixed = !fixed$keep
+) |>
+  summarise(cells = n(), adaptive = sum(adaptive), fixed = sum(fixed), .by = condition)
+as.data.frame(removed)
+```
+
+The adaptive cutoffs remove `r sum(removed$adaptive)` cells, which are the same ones that the [OSCA workflow](https://bioconductor.org/books/3.24/OSCA.workflows/lun-416b-cell-line-smart-seq2.html) removes. The fixed cutoffs remove `r sum(removed$fixed)`, and `r removed$fixed[removed$condition == "oncogene"]` of them have the oncogene. Is something wrong with those cells?
+
+```{r plot_qc, fig.width=8, fig.height=4.5}
+as.data.frame(colData(adaptive)) |>
+  mutate(plate = paste("Plate", block), status = if_else(keep, "Kept", "Removed")) |>
+  ggplot(aes(condition, 100 * subset.proportion.ERCC, colour = status)) +
+  geom_jitter(width = 0.2, height = 0, size = 1.8, alpha = 0.8) +
+  geom_hline(yintercept = 10, linetype = "dashed") +
+  facet_wrap(~plate) +
+  scale_colour_manual(values = c("Kept" = "grey60", "Removed" = "#ec4647")) +
+  labs(x = NULL, y = "Spike-in reads (%)", colour = "Adaptive cutoffs",
+       title = "The dashed line is the fixed cutoff of 10%")
+```
+
+```{r high_ercc}
+high_ercc <- adaptive$subset.proportion.ERCC > 0.1
+with_oncogene <- adaptive$condition == "oncogene"
+
+mito_percent <- 100 * c(
+  oncogene_high_ercc = median(adaptive$subset.proportion.MT[with_oncogene & high_ercc]),
+  oncogene_other = median(adaptive$subset.proportion.MT[with_oncogene & !high_ercc]),
+  wild_type = median(adaptive$subset.proportion.MT[!with_oncogene])
+)
+round(mito_percent, 1)
+```
+
+Probably not. Most of the cells above the line have the oncogene, but if they were damaged they should also have a higher percentage of mitochondrial reads, and they don't. There is another explanation. Every well got the same amount of spike-in RNA, so the spike-ins also make up more of the reads when a healthy cell has less RNA of its own.
+
+I will keep these cells and use the adaptive cutoffs.
+
+```{r filter_cells}
+sce.416b <- adaptive[, adaptive$keep]
+ncol(sce.416b)
+```
+
+## Normalisation
+
+Cells with more reads have higher counts, so divide the counts by a size factor for each cell and then take the log. The size factors are based on the total number of reads from genes. The spike-ins get their own size factors, which are needed in the next step.
+
+```{r normalise}
+sce.416b <- normalizeRnaCountsWithSpikeIns.se(
+  sce.416b, spike.altexps = "ERCC", block = sce.416b$block
+)
+summary(sce.416b$sizeFactor)
+```
+
+This also removes any difference in the total amount of RNA. To see that difference, compare the number of reads from genes with the number from spike-ins.
+
+```{r rna_content}
+ercc_reads <- Matrix::colSums(counts(altExp(sce.416b, "ERCC")))
+sce.416b$rna_content <- sce.416b$sum / ercc_reads
+
+rna_by_condition <- as.data.frame(colData(sce.416b)) |>
+  summarise(rna = median(rna_content), .by = c(block, condition)) |>
+  mutate(relative_to_wild_type = round(rna / rna[condition == "wild type"], 2), .by = block) |>
+  arrange(block, condition)
+rna_by_condition
+```
+
+The cells with the oncogene have about half as much RNA as the wild type cells, on both plates.
+
+## Variable genes
+
+Most genes don't help to tell the cells apart, so choose the ones that vary more than expected. All of the variation between spike-ins is technical, because the same amount was added to every well. `chooseRnaHvgsWithSpikeIns.se()` fits a trend to the spike-ins and picks the genes that are the furthest above it. The default is 4,000 genes.
+
+```{r variable_genes, warning=FALSE}
+sce.416b <- chooseRnaHvgsWithSpikeIns.se(
+  sce.416b, spike.altexp = "ERCC", block = sce.416b$block
+)
+```
+
+```{r plot_variable_genes, fig.width=8, fig.height=4.5}
+spike_ins <- as.data.frame(rowData(altExp(sce.416b, "ERCC")))
+
+as.data.frame(rowData(sce.416b)) |>
+  filter(means > 0) |>
+  mutate(type = if_else(hvg, "Variable gene", "Other gene")) |>
+  ggplot(aes(means, variances)) +
+  geom_point(aes(colour = type), size = 0.3, alpha = 0.4) +
+  geom_line(data = spike_ins, aes(y = fitted), linewidth = 0.8) +
+  geom_point(data = spike_ins, aes(colour = "Spike-in"), size = 1.5) +
+  scale_colour_manual(
+    values = c("Variable gene" = "#257de0", "Other gene" = "grey70", "Spike-in" = "#f47230"),
+    guide = guide_legend(override.aes = list(size = 3, alpha = 1))
+  ) +
+  labs(x = "Mean log-expression", y = "Variance", colour = NULL,
+       title = "The black line is the trend for the spike-ins")
+```
+
+## Clustering
+
+Reduce the variable genes to 25 principal components (PCs), which is the default, and then cluster the cells. `clusterGraph.se()` connects each cell to its nearest neighbours and looks for groups that are well connected, like `FindNeighbors()` and `FindClusters()` in Seurat.
+
+```{r default_clusters}
+sce.416b <- runPca.se(sce.416b, features = rowData(sce.416b)$hvg, block = sce.416b$block)
+sce.416b <- clusterGraph.se(sce.416b)
+
+default_table <- table(cluster = sce.416b$clusters, condition = sce.416b$condition)
+default_table
+```
+
+```{r plot_default_clusters, fig.width=10, fig.height=4.5, message=FALSE}
+condition_cols <- c("wild type" = "grey60", "oncogene" = "#ec4647")
+
+plotReducedDim(sce.416b, "PCA", colour_by = "condition") +
+  scale_colour_manual(values = condition_cols, name = NULL) +
+  ggtitle("Condition") +
+  plotReducedDim(sce.416b, "PCA", colour_by = "clusters", text_by = "clusters") +
+  ggtitle("Default clusters")
+```
+
+```{r mixed_cluster, include=FALSE}
+# the cluster with a lot of cells from both conditions
+mixed <- names(which.max(pmin(default_table[, 1], default_table[, 2])))
+```
+
+I skipped t-SNE and UMAP because the first two PCs already show the structure. The oncogene separates most of the cells along the first PC, but there are two signs that something is wrong with cluster `r mixed`:
+
+* It has `r default_table[mixed, "wild type"]` wild type cells and `r default_table[mixed, "oncogene"]` cells with the oncogene.
+* It is in two pieces. The cells at the bottom of the plot are a long way from the rest of the cluster.
+
+What do all of these cells have in common?
+
+```{r mixed_markers}
+default_markers <- scoreMarkers.se(sce.416b, sce.416b$clusters, block = sce.416b$block)
+previewMarkers(default_markers[[mixed]])
+```
+
+`scoreMarkers.se()` compares each pair of clusters and ranks the genes by the size of the difference. It doesn't calculate p-values, which wouldn't be valid here because the clusters were made from the same data.
+
+Many of the top genes are needed to copy DNA: Mcm5 and Mcm6 open up the DNA, Prim1 starts the new strand, and Tk1 helps to make the building blocks. These cells are getting ready to divide.
+
+## The cell cycle
+
+Score every cell using genes that are well known for being active when a cell copies its DNA (S phase) or prepares to divide (G2 and M phases).
+
+```{r cell_cycle}
+s_genes <- c("Mcm2", "Mcm3", "Mcm4", "Mcm5", "Mcm6", "Mcm7", "Pcna")
+g2m_genes <- c("Mki67", "Top2a", "Ccnb1", "Ccnb2", "Cdk1", "Aurkb", "Birc5")
+
+sce.416b$s_score <- colMeans(logcounts(sce.416b)[s_genes, ])
+sce.416b$g2m_score <- colMeans(logcounts(sce.416b)[g2m_genes, ])
+```
+
+```{r plot_cell_cycle, fig.width=7, fig.height=5}
+cutoff <- 7
+
+ggplot(as.data.frame(colData(sce.416b)), aes(s_score, g2m_score, colour = condition)) +
+  geom_vline(xintercept = cutoff, linetype = "dashed") +
+  geom_hline(yintercept = cutoff, linetype = "dashed") +
+  geom_point(size = 2, alpha = 0.8) +
+  scale_colour_manual(values = condition_cols) +
+  labs(x = "S phase score (mean log-expression)", y = "G2/M phase score (mean log-expression)",
+       colour = NULL, title = "Cells in the bottom left aren't cycling")
+```
+
+There are few cells with a highest score between 5 and 8, so I used 7 as the cutoff.
+
+```{r cycling}
+highest_score <- pmax(sce.416b$s_score, sce.416b$g2m_score)
+sce.416b$cycling <- if_else(highest_score > cutoff, "cycling", "not cycling")
+sce.416b$group <- paste(sce.416b$condition, sce.416b$cycling, sep = ", ")
+
+cycling_table <- table(sce.416b$condition, sce.416b$cycling)
+cycling_table
+```
+
+```{r cycling_values, include=FALSE}
+percent_cycling <- round(100 * prop.table(cycling_table, 1)[, "cycling"])
+other_cutoffs <- sapply(c(5, 6), \(x) sum(highest_score > x & sce.416b$condition == "oncogene"))
+```
+
+`r percent_cycling[["wild type"]]`% of the wild type cells are cycling, compared with `r percent_cycling[["oncogene"]]`% of the cells with the oncogene. The number of cycling cells with the oncogene depends on the cutoff: it is `r cycling_table["oncogene", "cycling"]` with a cutoff of 7, `r other_cutoffs[2]` with 6, and `r other_cutoffs[1]` with 5. The difference between the two conditions is large in every case.
+
+"Not cycling" isn't the same as "stopped for good". These genes are also low in G1, the phase between cell divisions, and I can't tell the two apart. But CBFB-MYH11 has been [shown to cause senescence](https://pubmed.ncbi.nlm.nih.gov/20007544/), where a cell permanently stops dividing, in blood progenitor cells.
+
+### Which cells have less RNA?
+
+```{r rna_by_group}
+# compare every cell with the cycling wild type cells on the same plate
+as.data.frame(colData(sce.416b)) |>
+  mutate(relative_rna = rna_content / median(rna_content[group == "wild type, cycling"]), .by = block) |>
+  summarise(cells = n(), relative_rna = round(median(relative_rna), 2), .by = group) |>
+  arrange(desc(relative_rna))
+```
+
+The cells with the oncogene that are still cycling have a bit less RNA than the cycling wild type cells. The ones that aren't cycling have about half. The wild type cells that aren't cycling also have less, but there are only `r sum(sce.416b$group == "wild type, not cycling")` of them.
+
+```{r lost_cells}
+lost <- fixed$keep[match(colnames(sce.416b), colnames(fixed))] == FALSE
+table(sce.416b$group[lost])
+```
+
+These are the good cells that the fixed cutoffs would have removed. Most of them have the oncogene and aren't cycling, so they had a high percentage of spike-in reads because of their biology and not because they were damaged.
+
+## Try more than one setting
+
+The default settings put most of the cycling cells with the oncogene in the same cluster as wild type cells. Is it the same with other numbers of genes and PCs? For each combination, find the cluster that has the most of these cells and count what else is in it.
+
+```{r settings, warning=FALSE}
+cluster_cells <- function(num_genes, num_pcs){
+  x <- chooseRnaHvgsWithSpikeIns.se(
+    sce.416b, spike.altexp = "ERCC", block = sce.416b$block, top = num_genes
+  )
+  x <- runPca.se(x, features = rowData(x)$hvg, number = num_pcs, block = x$block)
+  clusterGraph.se(x)
+}
+
+best_cluster <- function(x){
+  names(which.max(table(x$clusters[x$group == "oncogene, cycling"])))
+}
+
+settings <- expand_grid(genes = c(1000, 2000, 4000), pcs = c(10, 25)) |>
+  mutate(result = map2(genes, pcs, \(g, p){
+    x <- cluster_cells(g, p)
+    in_best <- x$clusters == best_cluster(x)
+    tibble(
+      clusters = nlevels(x$clusters),
+      oncogene_cycling = sum(in_best & x$group == "oncogene, cycling"),
+      oncogene_not_cycling = sum(in_best & x$group == "oncogene, not cycling"),
+      wild_type = sum(in_best & x$condition == "wild type")
+    )
+  })) |>
+  unnest(result)
+as.data.frame(settings)
+```
+
+The last row is the default. It is the only one of the six that mixes these cells with wild type cells. Including more genes also [adds more noise](https://bioconductor.org/books/release/scrapbook/feature-selection.html), which can hide a small group of cells.
+
+I had an advantage here because I knew which cells had the oncogene. Usually you don't know the answer, but you can always plot the clusters. A cluster in two pieces, like the one above, is a good reason to try other settings.
+
+## Final clusters
+
+Use 2,000 genes and leave the number of PCs at 25.
+
+```{r final_clusters, warning=FALSE}
+final <- cluster_cells(2000, 25)
+table(final$group, cluster = final$clusters)
+```
+
+Show them on the same PCA plot as before.
+
+```{r plot_final_clusters, fig.width=7, fig.height=5}
+sce.416b$final_cluster <- final$clusters
+plotReducedDim(sce.416b, "PCA", colour_by = "final_cluster", text_by = "final_cluster") +
+  ggtitle("Final clusters")
+```
+
+List the top genes for each cluster.
+
+```{r final_markers}
+final_markers <- scoreMarkers.se(final, final$clusters, block = final$block)
+
+tibble(
+  cluster = names(final_markers),
+  top_genes = map_chr(final_markers, \(x) paste(head(rownames(x), 8), collapse = ", "))
+) |>
+  as.data.frame()
+```
+
+```{r plot_final_markers, fig.width=9, fig.height=6, message=FALSE}
+plotExpression(
+  final,
+  features = c("CBFB-MYH11-mcherry", "Cd200r3", "Ccl9", "Mcm5", "Top2a", "Hbb-bt"),
+  x = "clusters",
+  colour_by = "condition",
+  ncol = 3
+) +
+  scale_colour_manual(values = condition_cols, name = NULL)
+```
+
+Cluster `r best_cluster(final)` has the cells that carried on cycling. They did respond to the oncogene: Cd200r3 and Ccl9 are about as high as in the other cells with the oncogene, and Hbb-bt, a haemoglobin gene, is just as low. But they also have high levels of Mcm5 and Top2a, like the wild type cells.
+
+```{r oncogene_wild_type, include=FALSE}
+oncogene_by_condition <- tapply(counts(sce.416b)["CBFB-MYH11-mcherry", ], sce.416b$condition, median)
+```
+
+The wild type cells have reads from the oncogene as well, but about `r round(oncogene_by_condition[["oncogene"]] / oncogene_by_condition[["wild type"]])` times fewer. All of the cells carry the gene and it is switched on using a drug, so it might be slightly active without the drug.
+
+OSCA used different methods and also found a small cluster of cells with the oncogene. Its [cell cycle chapter](https://bioconductor.org/books/3.20/OSCA.advanced/cell-cycle-assignment.html) shows that they have high levels of cyclins, which agrees with this.
+
+### Did they have less of the oncogene?
+
+The oncogene looks lower in cluster `r best_cluster(final)` than in the other cells with the oncogene. That could explain why they are still cycling, but be careful. The other cells have less RNA in total, so the same amount of the oncogene is a bigger share of their reads. Dividing by the spike-ins avoids this problem.
+
+```{r oncogene_level}
+oncogene_cells <- sce.416b[, sce.416b$condition == "oncogene"]
+oncogene_reads <- counts(oncogene_cells)["CBFB-MYH11-mcherry", ]
+
+list(
+  "divided by reads from genes" = log2(oncogene_reads / oncogene_cells$sum),
+  "divided by spike-in reads" = log2(oncogene_reads / Matrix::colSums(counts(altExp(oncogene_cells, "ERCC"))))
+) |>
+  map(\(level){
+    fit <- lm(level ~ (oncogene_cells$cycling == "cycling") + oncogene_cells$block)
+    tibble(log2_difference = coef(fit)[[2]], lower = confint(fit)[2, 1], upper = confint(fit)[2, 2])
+  }) |>
+  list_rbind(names_to = "oncogene_level") |>
+  mutate(across(where(is.numeric), \(x) round(x, 2))) |>
+  as.data.frame()
+```
+
+This is the difference between the cycling cells and the rest, with a 95% confidence interval. When dividing by the reads from genes, the cycling cells seem to have less of the oncogene, and the interval doesn't include zero. When dividing by the spike-ins, the difference disappears. So a lower level of the oncogene doesn't explain why these cells are still cycling, although with so few of them I can't rule out a modest difference.
+
+## Where did the old functions go?
+
+If you know Seurat or have older code that uses {scran} and {scuttle}, these are the closest equivalents.
+
+| Step | OSCA | {scrapper} | Seurat |
+|---|---|---|---|
+| Quality control | `addPerCellQCMetrics()`, `quickPerCellQC()` | `quickRnaQc.se()` | `PercentageFeatureSet()`, `subset()` |
+| Normalisation | `logNormCounts()` | `normalizeRnaCounts.se()` | `NormalizeData()` |
+| Variable genes | `modelGeneVar()`, `getTopHVGs()` | `chooseRnaHvgs.se()` | `FindVariableFeatures()` |
+| Variable genes with spike-ins | `modelGeneVarWithSpikes()` | `chooseRnaHvgsWithSpikeIns.se()` | |
+| PCA | `fixedPCA()` | `runPca.se()` | `ScaleData()`, `RunPCA()` |
+| Clustering | `clusterCells()` | `clusterGraph.se()` | `FindNeighbors()`, `FindClusters()` |
+| Marker genes | `findMarkers()`, `scoreMarkers()` | `scoreMarkers.se()` | `FindAllMarkers()` |
+
+Unlike Seurat, {scrapper} doesn't scale the genes to have the same variance before the PCA. `analyze.se()` runs all of the steps with one command, but as this dataset shows, it helps to look at the results of each step.
+
+## Summary
+
+* Check which cells are removed by quality control, and not only how many. A cell with little RNA might be damaged or might just be a different type of cell.
+* Plot the clusters, and try more than one setting. A cluster in two pieces might be hiding a small group of cells.
+* When a cluster is hard to explain, check the cell cycle.
+* Normalising by the total number of reads hides differences in the amount of RNA. Spike-ins can measure it.
