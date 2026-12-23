@@ -1,0 +1,375 @@
+---
+title: "How one barcode can flip a fold change"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+In a comparison of monocytes from two brothers, the haemoglobin gene HBB was over ten times higher in one brother than in the other. `FindMarkers()` gave it an adjusted p-value of around 10^-12^. Then I removed one barcode, out of about 2,500, and HBB was four times **lower** in the same brother, with a p-value that was just as small.
+
+This post shows how to find a barcode like that, how to work out what it is, and a quick check that you can add to your own analysis.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "Seurat", "edgeR", "Matrix")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(Seurat)
+theme_set(theme_minimal())
+```
+
+## Data
+
+[GSE250411](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE250411) contains peripheral blood mononuclear cells (PBMCs) from fraternal twin brothers. One brother has a rare disorder caused by variants in IARS1 and the other is healthy. I will call them `disease` and `control`.
+
+With one person in each group, we can't tell an effect of the disorder from any other difference between two people. That doesn't matter here because this post is about how the fold change is calculated, not about the disorder. I wrote about what you can and can't learn from these samples in [a longer notebook](gse250411.html).
+
+Download the data by running the [download script](https://github.com/davetang/muse/blob/main/script/download_gse250411.sh) from the project root.
+
+```{bash download, eval=FALSE}
+./script/download_gse250411.sh
+```
+
+```{r load_data, message=FALSE}
+groups <- c("control", "disease")
+counts <- Read10X(setNames(file.path("data/GSE250411", groups), groups))
+
+pbmc <- CreateSeuratObject(counts)
+pbmc$condition <- factor(str_remove(colnames(pbmc), "_.*"), levels = groups)
+pbmc[["percent.mt"]] <- PercentageFeatureSet(pbmc, pattern = "^MT-")
+table(pbmc$condition)
+```
+
+Remove low quality barcodes and likely doublets, which are droplets that contain two cells. A barcode is treated as a doublet if it has an unusually high number of genes, or markers of more than one of three lineages: T cells, B cells, and myeloid cells.
+
+```{r filter}
+lineages <- list(
+  t_cell = c("CD3D", "CD3E", "TRAC"),
+  b_cell = c("CD79A", "MS4A1", "CD79B"),
+  myeloid = c("CD14", "LST1", "LYZ")
+)
+has_lineage <- sapply(lineages, \(g) Matrix::colSums(counts[g, ] > 0) >= 2)
+
+to_keep <- pbmc[[]] |>
+  mutate(
+    mixed = rowSums(has_lineage) >= 2,
+    log_genes = log(nFeature_RNA)
+  ) |>
+  group_by(condition) |>
+  mutate(too_many = log_genes > median(log_genes) + 3 * mad(log_genes)) |>
+  ungroup() |>
+  mutate(keep = nFeature_RNA >= 300 & percent.mt < 15 & !mixed & !too_many) |>
+  pull(keep)
+
+pbmc <- pbmc[, to_keep]
+table(pbmc$condition)
+```
+
+Cluster the cells and find the CD14+ monocytes, which are the cluster with the highest expression of four monocyte markers.
+
+```{r cluster}
+my_seed <- 20200712
+pbmc <- NormalizeData(pbmc, verbose = FALSE) |>
+  FindVariableFeatures(verbose = FALSE) |>
+  ScaleData(verbose = FALSE) |>
+  RunPCA(npcs = 30, seed.use = my_seed, verbose = FALSE) |>
+  FindNeighbors(dims = 1:20, verbose = FALSE) |>
+  FindClusters(resolution = 0.5, random.seed = my_seed, verbose = FALSE)
+
+monocyte_markers <- c("CD14", "VCAN", "S100A8", "S100A9")
+marker_mean <- Matrix::colMeans(LayerData(pbmc, layer = "data")[monocyte_markers, ])
+monocyte_cluster <- names(which.max(tapply(marker_mean, Idents(pbmc), mean)))
+
+monocytes <- subset(pbmc, idents = monocyte_cluster)
+Idents(monocytes) <- "condition"
+table(monocytes$condition)
+```
+
+## The puzzle
+
+Add up the counts of all the monocytes from each brother, which is called a **pseudobulk** profile, and calculate the fold change with {edgeR}. RETN and LYZ are there for comparison. RETN encodes a protein made by monocytes, and LYZ is highly expressed in monocytes.
+
+```{r pseudobulk}
+mono_counts <- LayerData(monocytes, layer = "counts")
+condition <- monocytes$condition
+
+pseudobulk_log2fc <- function(mat, condition){
+  totals <- sapply(split(seq_len(ncol(mat)), condition), \(i) Matrix::rowSums(mat[, i]))
+  y <- edgeR::normLibSizes(edgeR::DGEList(totals))
+  log_cpm <- edgeR::cpm(y, log = TRUE, prior.count = 2)
+  log_cpm[, "disease"] - log_cpm[, "control"]
+}
+
+percent_detected <- sapply(
+  split(seq_along(condition), condition),
+  \(i) 100 * Matrix::rowMeans(mono_counts[, i] > 0)
+)
+
+log2fc <- pseudobulk_log2fc(mono_counts, condition)
+
+my_genes <- c("HBB", "RETN", "LYZ")
+data.frame(
+  log2FC = round(log2fc[my_genes], 2),
+  round(percent_detected[my_genes, ], 1)
+)
+```
+
+HBB is higher in the affected brother but it is detected in **fewer** of his monocytes: `r round(percent_detected["HBB", "disease"], 1)`% compared with `r round(percent_detected["HBB", "control"], 1)`%. How can both be true? Look at the individual barcodes.
+
+```{r plot_hbb, fig.width=7, fig.height=4}
+tibble(condition, hbb = mono_counts["HBB", ]) |>
+  filter(hbb > 0) |>
+  ggplot(aes(condition, hbb, colour = condition)) +
+  geom_jitter(width = 0.2, height = 0, size = 2, alpha = 0.7) +
+  scale_y_log10() +
+  scale_colour_manual(values = c(control = "#257de0", disease = "#ec4647"), guide = "none") +
+  labs(x = NULL, y = "HBB counts (log scale)", title = "Monocytes with at least one HBB count")
+```
+
+```{r top_barcode}
+top_barcode <- names(which.max(mono_counts["HBB", ]))
+hbb_disease <- mono_counts["HBB", condition == "disease"]
+
+c(top_barcode = max(hbb_disease), all_disease_monocytes = sum(hbb_disease))
+```
+
+One barcode has `r round(100 * max(hbb_disease) / sum(hbb_disease), 1)`% of the HBB counts from all `r format(length(hbb_disease), big.mark = ",")` of the affected brother's monocytes. No other monocyte has more than `r max(mono_counts["HBB", colnames(mono_counts) != top_barcode])`.
+
+## Leave it out
+
+For each gene, remove the barcode with the most counts in the affected brother and calculate the fold change again.
+
+```{r leave_one_out}
+map(my_genes, function(g){
+  gene_top <- names(which.max(mono_counts[g, condition == "disease"]))
+  keep <- colnames(mono_counts) != gene_top
+  tibble(
+    gene = g,
+    all_barcodes = log2fc[[g]],
+    without_top_barcode = pseudobulk_log2fc(mono_counts[, keep], condition[keep])[[g]]
+  )
+}) |>
+  list_rbind() |>
+  mutate(across(where(is.numeric), \(x) round(x, 2))) |>
+  as.data.frame()
+```
+
+RETN and LYZ hardly change. HBB goes from strongly up to strongly down.
+
+### A p-value doesn't help
+
+Many people would use `FindMarkers()` for this comparison. Run it with and without the barcode.
+
+```{r find_markers, message=FALSE}
+run_markers <- function(x){
+  FindMarkers(x, ident.1 = "disease", ident.2 = "control", features = "HBB",
+              logfc.threshold = 0, min.pct = 0, verbose = FALSE)
+}
+
+rbind(
+  all_barcodes = run_markers(monocytes),
+  without_top_barcode = run_markers(monocytes[, colnames(monocytes) != top_barcode])
+) |>
+  select(avg_log2FC, pct.1, pct.2, p_val_adj)
+```
+
+Both p-values are tiny but the fold changes point in opposite directions. The p-value comes from a Wilcoxon test, which uses ranks. One extreme value is just one rank, so the barcode hardly affects the test. The fold change comes from the means, and one extreme value has a big effect on a mean. **The p-value and the fold change are answering different questions**, and with all the barcodes they disagree: the test is picking up that fewer of the affected brother's monocytes have HBB.
+
+These p-values also treat every cell as an independent sample, when there are only two people. Don't read them as evidence about the disorder.
+
+## What is this barcode?
+
+HBB is made by developing red blood cells, not by monocytes. What else is in the barcode?
+
+```{r barcode_profile}
+sort(mono_counts[, top_barcode], decreasing = TRUE) |> head(8)
+
+c(
+  without_hbb = sum(mono_counts[, top_barcode]) - max(hbb_disease),
+  median_monocyte = median(monocytes$nCount_RNA[condition == "disease"])
+)
+```
+
+The next genes, S100A8 and S100A9, are monocyte genes. Without HBB, the barcode has about as many counts as a typical monocyte. So it has the RNA of a monocyte plus a lot of HBB.
+
+If the HBB came from a red blood cell, there should also be some RNA from the alpha globin genes, HBA1 and HBA2. Compare the barcode with every other barcode in the whole dataset that has more than 1,000 HBB counts.
+
+```{r globins}
+all_counts <- LayerData(pbmc, layer = "counts")
+high_hbb <- names(which(all_counts["HBB", ] > 1000))
+
+all_counts[c("HBB", "HBA1", "HBA2", "S100A8", "S100A9", "CD3D"), high_hbb] |>
+  as.matrix() |>
+  t() |>
+  as.data.frame() |>
+  mutate(hba_percent_of_hbb = round(100 * (HBA1 + HBA2) / HBB, 1), total = pbmc$nCount_RNA[high_hbb]) |>
+  arrange(desc(HBB)) |>
+  rownames_to_column("barcode")
+```
+
+Only five barcodes have this much HBB, and their ratios of alpha to beta globin are similar (1 to 4%). Three have none of the monocyte or T cell genes, so they look like red blood cells on their own. One has CD3D and about twice as many counts as the others, which looks like a T cell and a red blood cell. Our barcode has the same globin ratio and is the only one with a lot of S100A8 and S100A9.
+
+The most likely explanation is a droplet that captured a monocyte and a young red blood cell together. The doublet filter missed it because none of its three lineages was red blood cells. I can't prove this from the counts alone.
+
+### Screen every barcode, not just this one
+
+Removing one barcode by hand because it changes a result isn't a good habit. Add red blood cells as a fourth lineage instead, and apply the same rule to every barcode from both brothers: at least two of the three genes detected.
+
+```{r red_cell_rule}
+red_cell_genes <- c("HBB", "HBA1", "HBA2")
+has_red_cell <- Matrix::colSums(all_counts[red_cell_genes, ] > 0) >= 2
+
+# all cells, then only the monocytes
+table(red_cell = has_red_cell, pbmc$condition)
+table(red_cell = has_red_cell[colnames(monocytes)], condition)
+
+keep <- !has_red_cell[colnames(monocytes)]
+round(pseudobulk_log2fc(mono_counts[, keep], condition[keep])[my_genes], 2)
+```
+
+The rule flags only a few barcodes, including this one, and gives nearly the same fold changes as removing it by hand. It isn't perfect: a cell with one stray count from each of two genes is flagged too.
+
+## Is HBB really lower, then?
+
+Without the barcode, HBB is four times lower in the affected brother's monocytes. Before believing that, check the other clusters. If this were about monocytes, the other cell types shouldn't show it.
+
+```{r hbb_by_cluster, fig.width=8, fig.height=4}
+hbb_by_cluster <- pbmc[[]] |>
+  mutate(hbb = all_counts["HBB", ] > 0, cluster = Idents(pbmc)) |>
+  group_by(cluster, condition) |>
+  summarise(cells = n(), percent = 100 * mean(hbb), .groups = "drop") |>
+  group_by(cluster) |>
+  filter(min(cells) >= 100) |>
+  ungroup()
+
+ggplot(hbb_by_cluster, aes(cluster, percent, fill = condition)) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(values = c(control = "#257de0", disease = "#ec4647")) +
+  labs(x = "Cluster", y = "Cells with HBB (%)", fill = NULL,
+       title = "HBB in clusters with at least 100 cells from each brother",
+       subtitle = paste("The CD14+ monocytes are cluster", monocyte_cluster))
+```
+
+HBB is detected in more of the healthy brother's cells in every one of these clusters, including T cells and B cells, and nearly always with only one or a few counts. Those cells don't make haemoglobin.
+
+Could his cells simply have been sequenced more deeply? Divide the HBB counts by the total counts to check. Leave out the barcodes with 20 or more HBB counts so that they don't dominate.
+
+```{r hbb_per_million}
+pbmc[[]] |>
+  mutate(hbb = all_counts["HBB", ], cluster = Idents(pbmc)) |>
+  filter(hbb < 20, cluster %in% hbb_by_cluster$cluster) |>
+  group_by(cluster, condition) |>
+  summarise(per_million = round(1e6 * sum(hbb) / sum(nCount_RNA), 1), .groups = "drop") |>
+  pivot_wider(names_from = condition, values_from = per_million) |>
+  as.data.frame()
+
+# barcodes with 20 or more HBB counts before any filtering
+table(high_hbb = counts["HBB", ] >= 20, str_remove(colnames(counts), "_.*"))
+```
+
+Sequencing depth doesn't explain it: HBB is also a larger share of his counts in every cluster. Before filtering, his sample also had about twice as many barcodes with a lot of HBB, although it had fewer barcodes in total.
+
+This looks like **ambient RNA**: RNA released by broken cells, in this case red blood cells, that can end up in any droplet. There was probably more of it in the healthy brother's sample. The empty droplets would be the best place to check, but only the filtered counts were deposited. Cluster 10 stands out in his sample. These are platelets, and I don't know why they have more HBB, but it doesn't change the pattern in the other clusters.
+
+So neither fold change tells us about monocytes. The first was one droplet and the second was background.
+
+## A quick check for your own data
+
+For each gene, work out the largest percentage of its counts that comes from a single barcode in either group. Use genes that are detected in at least 5% of the cells in one of the groups.
+
+```{r top_share}
+top_share <- function(mat){
+  # one gene at a time, so that the whole matrix isn't converted
+  apply(mat, 1, \(x) 100 * max(x) / max(1, sum(x)))
+}
+
+tested <- names(which(apply(percent_detected, 1, max) >= 5))
+
+shares <- tibble(
+  gene = tested,
+  log2FC = log2fc[tested],
+  control = top_share(mono_counts[tested, condition == "control"]),
+  disease = top_share(mono_counts[tested, condition == "disease"])
+) |>
+  mutate(highest = pmax(control, disease)) |>
+  arrange(desc(highest))
+
+shares |>
+  head(5) |>
+  mutate(across(where(is.numeric), \(x) round(x, 1))) |>
+  as.data.frame()
+```
+
+Out of `r format(nrow(shares), big.mark = ",")` genes, HBB is the only one where a single barcode has more than 20% of the counts. The next highest is `r shares$gene[2]` at `r round(shares$highest[2], 1)`%. The check found the problem without knowing which gene to look for.
+
+Does a high percentage matter for the fold change? Remove the top barcode for every gene, in each group in turn, and see how far the fold change moves. This uses simple counts per million so that it is quick to run for every gene.
+
+```{r leave_one_out_all}
+group_total <- tapply(monocytes$nCount_RNA, condition, sum)
+gene_sum <- sapply(groups, \(g) Matrix::rowSums(mono_counts[tested, condition == g]))
+gene_max <- sapply(groups, \(g) apply(mono_counts[tested, condition == g], 1, max))
+
+simple_log2fc <- function(control, disease){
+  log2((disease + 0.5) / group_total[["disease"]]) - log2((control + 0.5) / group_total[["control"]])
+}
+
+original <- simple_log2fc(gene_sum[, "control"], gene_sum[, "disease"])
+change <- pmax(
+  abs(simple_log2fc(gene_sum[, "control"] - gene_max[, "control"], gene_sum[, "disease"]) - original),
+  abs(simple_log2fc(gene_sum[, "control"], gene_sum[, "disease"] - gene_max[, "disease"]) - original)
+)
+
+round(head(sort(change, decreasing = TRUE), 5), 2)
+```
+
+The log2 fold change of HBB moves by `r round(change[["HBB"]], 1)`. No other gene moves by more than `r round(max(change[names(change) != "HBB"]), 2)`, so in this comparison HBB is the only fold change that depends on a single barcode.
+
+For genes that are detected in very few cells, a high percentage is expected: if a gene has two counts, one barcode has at least half of them. That is why the 5% filter is applied first.
+
+## What to do about it
+
+* **Compare the fold change with the detection percentages.** If they point in opposite directions, plot the individual cells. `FindMarkers()` already gives you both: check `avg_log2FC` against `pct.1` and `pct.2`.
+* **Find out what the barcode is before removing it.** Removing cells because they change a result lets you choose the answer. A doublet is a good reason to remove a barcode, but apply the same rule to every barcode in every sample.
+* **Include red blood cells when looking for doublets in blood**, as above. It is easy to only think about the cell types that you expect to find.
+* **Be suspicious of haemoglobin genes in cells that don't make haemoglobin.** Tools such as [SoupX](soupx.html) and [DecontX](decontx.html) estimate and remove ambient RNA.
+* **Report both numbers** if you can't explain the barcode.
+
+Having more people in each group helps too. A single barcode can still distort one person's pseudobulk profile, but it is then one sample out of many, and a gene that is high in only one person stands out.
+
+## Further reading
+
+* [Single-cell differential expression without biological replicates](gse250411.html), my longer notebook on this dataset
+* [Confronting false discoveries in single-cell differential expression](https://www.nature.com/articles/s41467-021-25960-2), on why cells are not replicates
+* [SoupX paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC7763177/), on haemoglobin and other ambient RNA

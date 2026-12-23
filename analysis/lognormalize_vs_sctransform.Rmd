@@ -1,0 +1,552 @@
+---
+title: "LogNormalize or SCTransform in Seurat?"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+Seurat gives you two main ways to normalise single-cell RNA-seq data: `NormalizeData()`, which uses `LogNormalize` by default, and `SCTransform()`. Does the choice change your clusters? I ran both on 2,638 peripheral blood mononuclear cells (PBMCs), and then checked the result on PBMCs from nine more people that also have protein measurements.
+
+* The main cell types come out the same with either method.
+* **Neither method is reliably better at finding a small population.** In the first dataset only `SCTransform()` separated the naive CD8+ T cells from the CD4+ T cells. In the second, log-normalisation did it more easily. In a third, with eight people, both methods did it in everyone.
+* **How rare the cells are and the clustering resolution mattered more than the method.** When I reduced the naive CD8+ T cells to about 2% of the cells, both methods needed a higher resolution and sometimes failed.
+* A cluster of rare cells can depend on a single gene, in this case CD8B. `SCTransform()` relied on it more than log-normalisation did.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "Seurat", "glmGamPoi", "mclust")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(Seurat)
+theme_set(theme_minimal())
+```
+
+{glmGamPoi} makes `SCTransform()` faster. {mclust} is only used for `adjustedRandIndex()` and is not loaded because it masks `purrr::map()`.
+
+```{r seurat_version}
+packageVersion("Seurat")
+```
+
+## What is the difference?
+
+A cell with twice as many unique molecular identifiers (UMIs) as another will have higher counts for most genes, even if the two cells are identical. Both methods remove this effect of sequencing depth.
+
+| Step | Log-normalisation | `SCTransform()` |
+|---|---|---|
+| Normalise | Divide by the cell's total, multiply by 10,000, and take the log | Fit a negative binomial model of each gene's counts given the cell's total |
+| Variable features | `FindVariableFeatures()`; 2,000 genes | Genes with the highest residual variance; 3,000 genes |
+| Input to PCA | Log-normalised values, scaled so that every gene has the same variance | Pearson residuals, which are not scaled to the same variance |
+
+A Pearson residual is how far a count is from what the model expects, divided by the standard deviation that the model expects. A gene that behaves like sequencing noise has residuals with a variance of around 1. A gene that marks a cell type has a much higher variance, and keeps it. This means that `SCTransform()` gives marker genes more weight in the PCA, whereas `ScaleData()` gives all variable features the same weight.
+
+`SCTransform()` replaces three functions: `NormalizeData()`, `FindVariableFeatures()`, and `ScaleData()`. The [sctransform v2 paper](https://doi.org/10.1186/s13059-021-02584-9) has the details, and I have [longer notes on the model](seurat_v4_vs_v5.html).
+
+## Data
+
+I will use the [pbmc3k dataset](pbmc3k.html) and the same filters as the [Seurat tutorial](https://satijalab.org/seurat/articles/pbmc3k_tutorial).
+
+```{r pbmc3k}
+seurat_obj <- readRDS(url("https://davetang.org/file/pbmc3k_seurat.rds", "rb"))
+
+pbmc3k <- CreateSeuratObject(
+  counts = seurat_obj@assays$RNA$counts,
+  min.cells = 3,
+  min.features = 200,
+  project = "pbmc3k"
+)
+pbmc3k[["percent.mt"]] <- PercentageFeatureSet(pbmc3k, pattern = "^MT-")
+pbmc3k <- subset(pbmc3k, subset = nFeature_RNA < 2500 & percent.mt < 5)
+pbmc3k
+```
+
+## Run both workflows
+
+Everything after the normalisation is the same: 30 principal components (PCs) and a resolution of 0.5.
+
+```{r workflows}
+run_log <- function(x, num_features = 2000){
+  x <- NormalizeData(x, verbose = FALSE)
+  x <- FindVariableFeatures(x, nfeatures = num_features, verbose = FALSE)
+  x <- ScaleData(x, verbose = FALSE)
+  RunPCA(x, verbose = FALSE)
+}
+
+run_sct <- function(x, num_features = 3000){
+  x <- SCTransform(x, variable.features.n = num_features, verbose = FALSE)
+  RunPCA(x, verbose = FALSE)
+}
+
+cluster_cells <- function(x, num_pcs = 30, cluster_res = 0.5){
+  x <- FindNeighbors(x, dims = 1:num_pcs, verbose = FALSE)
+  FindClusters(x, resolution = cluster_res, verbose = FALSE)
+}
+```
+
+Run each workflow with 2,000 and with 3,000 variable features. The defaults differ, so this separates the effect of the method from the effect of the number of features.
+
+```{r run_workflows, warning=FALSE}
+runs <- list(
+  log_2000 = run_log(pbmc3k, 2000),
+  log_3000 = run_log(pbmc3k, 3000),
+  sct_2000 = run_sct(pbmc3k, 2000),
+  sct_3000 = run_sct(pbmc3k, 3000)
+) |>
+  map(cluster_cells)
+
+map_int(runs, \(x) nlevels(Idents(x)))
+```
+
+## Do the clusters agree?
+
+Compare the two default workflows. Log-normalisation clusters are in the rows and `SCTransform()` clusters are in the columns.
+
+```{r cross_tabulate}
+table(log = Idents(runs$log_2000), sct = Idents(runs$sct_3000))
+```
+
+Most clusters have an obvious partner. The largest log-normalisation cluster is the exception, since `SCTransform()` splits it into two. Which genes separate those two clusters?
+
+```{r split_cluster, message=FALSE}
+tab <- table(Idents(runs$log_2000), Idents(runs$sct_3000))
+largest <- which.max(rowSums(tab))
+split_pair <- names(sort(tab[largest, ], decreasing = TRUE))[1:2]
+
+# use the same log-normalised values to describe both sets of clusters
+pbmc3k_log <- runs$log_2000
+pbmc3k_log$sct_3000 <- Idents(runs$sct_3000)
+Idents(pbmc3k_log) <- "sct_3000"
+
+FindMarkers(pbmc3k_log, ident.1 = split_pair[1], ident.2 = split_pair[2], verbose = FALSE) |>
+  rownames_to_column("gene") |>
+  filter(abs(avg_log2FC) > 1) |>
+  slice_min(p_val, n = 8, with_ties = FALSE) |>
+  select(gene, avg_log2FC, pct.1, pct.2)
+```
+
+A negative `avg_log2FC` means that the gene is higher in the second cluster. S100A4, IL32, and ANXA1 are higher in memory T cells than in naive T cells, so this looks like a split between naive and memory CD4+ T cells. Don't use the p-values from a comparison like this one: the same data were used to define the clusters and to test them, so the p-values are too small.
+
+The [Adjusted Rand Index](adjusted_rand_index.html) (ARI) summarises the agreement between two sets of clusters. It is 1 when they are identical and around 0 when they agree no more than expected by chance.
+
+```{r ari}
+ari <- sapply(runs, function(x){
+  sapply(runs, function(y) mclust::adjustedRandIndex(Idents(x), Idents(y)))
+})
+round(ari, 2)
+```
+
+Changing the number of features while keeping the method gives an ARI of `r round(ari["log_2000", "log_3000"], 2)` for log-normalisation and `r round(ari["sct_2000", "sct_3000"], 2)` for `SCTransform()`. Changing the method while keeping the number of features gives `r round(ari["log_2000", "sct_2000"], 2)` and `r round(ari["log_3000", "sct_3000"], 2)`. In this dataset the number of features matters at least as much as the method, so when you compare methods, keep the number of features the same. (It made little difference in the [eight people](#does-it-hold-in-more-people) below.)
+
+Is any of this just random variation? `FindClusters()` uses a random seed, so repeat the clustering with different seeds and compare each result with the original.
+
+```{r ari_seeds}
+sapply(runs, function(x){
+  seed_ari <- sapply(1:5, function(s){
+    reclustered <- FindClusters(x, resolution = 0.5, random.seed = s, verbose = FALSE)
+    mclust::adjustedRandIndex(Idents(x), Idents(reclustered))
+  })
+  round(min(seed_ari), 2)
+})
+```
+
+The lowest ARI is close to 1 for every run, so the differences above come from the workflows and not from the seed.
+
+## Finding the naive CD8+ T cells
+
+Naive CD8+ T cells express CD8B but not cytotoxic genes such as NKG7. They are a small population and otherwise look a lot like naive CD4+ T cells, which makes them a good test.
+
+For each set of clusters, find the cluster with the highest percentage of cells that have CD8B but not NKG7, and count how many of its cells have CD8B. Many CD8+ T cells will have no CD8B count because the data are sparse, but a cluster of naive CD8+ T cells should still have a much higher percentage than a mixed cluster. Repeat this for a range of resolutions, because a population that is hidden at one resolution might appear at another.
+
+```{r naive_cd8}
+counts <- pbmc3k@assays$RNA$counts
+has_cd8b <- counts["CD8B", ] > 0
+naive_like <- has_cd8b & counts["NKG7", ] == 0
+
+in_best_cluster <- function(x){
+  best <- names(which.max(tapply(naive_like, Idents(x), mean)))
+  Idents(x) == best
+}
+
+best_cluster <- function(x){
+  in_best <- in_best_cluster(x)
+  tibble(
+    clusters = nlevels(Idents(x)),
+    cells = sum(in_best),
+    percent_cd8b = round(100 * mean(has_cd8b[in_best]), 1)
+  )
+}
+
+resolutions <- c(0.3, 0.5, 0.8, 1, 1.2, 1.5, 2)
+
+sweep_res <- expand_grid(run = names(runs), resolution = resolutions) |>
+  mutate(result = map2(run, resolution, \(r, res){
+    best_cluster(FindClusters(runs[[r]], resolution = res, verbose = FALSE))
+  })) |>
+  unnest(result)
+```
+
+```{r plot_naive_cd8, fig.width=8, fig.height=4}
+sweep_res |>
+  separate_wider_delim(run, "_", names = c("method", "features")) |>
+  mutate(
+    method = recode_values(method, "log" ~ "Log-normalisation", "sct" ~ "SCTransform"),
+    features = paste(features, "features")
+  ) |>
+  ggplot(aes(resolution, percent_cd8b, colour = method)) +
+  geom_line() +
+  geom_point(size = 2) +
+  facet_wrap(~features) +
+  scale_colour_manual(values = c("Log-normalisation" = "#257de0", "SCTransform" = "#ec4647")) +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(x = "Clustering resolution", y = "Cells with CD8B (%)", colour = NULL,
+       title = "The cluster most like naive CD8+ T cells") +
+  theme(legend.position = "top")
+```
+
+```{r naive_cd8_table}
+sweep_res |>
+  filter(resolution %in% c(0.5, 0.8, 2)) |>
+  as.data.frame()
+```
+
+In this dataset, log-normalisation never finds the naive CD8+ T cells. Asking for more clusters divides other cells instead. `SCTransform()` finds them at every resolution when using 2,000 features. With 3,000 features, which is the default, it only finds them from a resolution of 0.8.
+
+Check the cluster using known markers.
+
+```{r dot_plot, fig.width=9, fig.height=5}
+pbmc3k_log$sct_2000 <- Idents(runs$sct_2000)
+Idents(pbmc3k_log) <- "sct_2000"
+
+DotPlot(
+  pbmc3k_log,
+  features = c("CD3D", "IL7R", "CCR7", "S100A4", "CD8A", "CD8B", "GZMK", "NKG7",
+               "GNLY", "MS4A1", "LYZ", "FCGR3A", "FCER1A", "PPBP")
+) +
+  RotatedAxis()
+```
+
+One cluster has CD3D, CCR7, CD8A, and CD8B but very little NKG7 or GNLY, as expected for naive CD8+ T cells.
+
+## Is the cluster real?
+
+There is a problem with the test above: I used CD8B to find the cluster and then used CD8B to score it. Nearly every cell in the cluster has a CD8B count, which is suspicious in data this sparse, where a gene is often missed in cells that express it. Has `SCTransform()` found a cell type, or just the cells where CD8B happened to be detected?
+
+First, look at other genes. RP11-291B21.2, now called LINC02446, is another marker of naive CD8+ T cells. Compare the cluster with the largest cluster, which is the CD4+ T cells (cluster 0 in the plot above), and with the CD8B+ NKG7- cells that ended up in other clusters.
+
+```{r independent_markers}
+sct_clusters <- Idents(runs$sct_2000)
+in_cd8 <- in_best_cluster(runs$sct_2000)
+cd4_cluster <- names(which.max(table(sct_clusters)))
+
+cell_groups <- list(
+  cd8_cluster = in_cd8,
+  cd4_cluster = sct_clusters == cd4_cluster & !naive_like,
+  missed_cd8b = naive_like & !in_cd8
+)
+marker_genes <- c("CD8B", "CD8A", "RP11-291B21.2", "CCR7", "CD4", "NKG7")
+
+sapply(cell_groups, sum)
+round(100 * sapply(cell_groups, \(i) Matrix::rowMeans(counts[marker_genes, i] > 0)), 1)
+```
+
+The cells are real naive CD8+ T cells. More than half of them have CD8A and RP11-291B21.2, which are rare in the CD4+ T cells, and none of them have CD4. CCR7, a marker of naive and central memory T cells, is also more common in them. The missed cells are more mixed, but CD8A and RP11-291B21.2 are about seven times as common in them as in the CD4+ T cells, so some of them are CD8+ T cells too.
+
+Next, remove CD8B from the variable features so that the PCA can't use it.
+
+```{r remove_cd8b, warning=FALSE}
+sct_without_cd8b <- runs$sct_2000
+VariableFeatures(sct_without_cd8b) <- setdiff(VariableFeatures(sct_without_cd8b), "CD8B")
+sct_without_cd8b <- RunPCA(sct_without_cd8b, verbose = FALSE)
+
+tibble(resolution = c(0.5, 0.8, 2)) |>
+  mutate(result = map(resolution, \(res) best_cluster(cluster_cells(sct_without_cd8b, cluster_res = res)))) |>
+  unnest(result) |>
+  as.data.frame()
+```
+
+Without this one gene, the cluster is gone at resolutions of 0.5 and 0.8, and only part of it comes back at 2. The other CD8+ T cell genes aren't enough to separate the cells from naive CD4+ T cells.
+
+So `SCTransform()` did find a real cell type, but the cluster is mostly the naive CD8+ T cells where CD8B was detected. Others are sitting in the CD4+ T cell cluster. Use the cluster to describe the cell type, but don't use its size to estimate how common these cells are.
+
+## Why does log-normalisation miss them?
+
+Is it because CD8B isn't one of the variable features? Look up its rank.
+
+```{r cd8b_rank}
+map_int(runs, \(x) match("CD8B", VariableFeatures(x)))
+```
+
+CD8B isn't in the top 2,000 for log-normalisation, so the PCA never sees it. `SCTransform()` ranks it much higher. But CD8B does make it into the top 3,000 for log-normalisation, and that wasn't enough. To check, swap the genes: give log-normalisation the variable features from `SCTransform()`, and the other way round. Also scale the `SCTransform()` residuals so that every gene has the same variance, as log-normalisation does.
+
+```{r swap_genes, warning=FALSE}
+log_genes <- VariableFeatures(runs$log_2000)
+sct_genes <- VariableFeatures(runs$sct_2000)
+
+log_with_sct_genes <- runs$log_2000
+VariableFeatures(log_with_sct_genes) <- sct_genes
+log_with_sct_genes <- ScaleData(log_with_sct_genes, verbose = FALSE) |>
+  RunPCA(verbose = FALSE)
+
+# some genes are not in the SCT model because too few cells express them
+sct_with_log_genes <- runs$sct_2000
+log_genes_in_sct <- intersect(log_genes, rownames(sct_with_log_genes))
+sct_with_log_genes <- GetResidual(sct_with_log_genes, features = log_genes_in_sct, verbose = FALSE)
+VariableFeatures(sct_with_log_genes) <- log_genes_in_sct
+sct_with_log_genes <- RunPCA(sct_with_log_genes, verbose = FALSE)
+
+# same genes and residuals, but every gene now has a variance of 1
+sct_scaled <- runs$sct_2000
+residuals <- GetAssayData(sct_scaled, assay = "SCT", layer = "scale.data")[sct_genes, ]
+sct_scaled <- SetAssayData(sct_scaled, assay = "SCT", layer = "scale.data", new.data = t(scale(t(residuals))))
+sct_scaled <- RunPCA(sct_scaled, features = sct_genes, verbose = FALSE)
+
+list(
+  log = runs$log_2000,
+  log_with_sct_genes = log_with_sct_genes,
+  sct_with_log_genes = sct_with_log_genes,
+  sct_scaled = sct_scaled,
+  sct = runs$sct_2000
+) |>
+  map(\(x) best_cluster(cluster_cells(x, cluster_res = 0.8))) |>
+  list_rbind(names_to = "run") |>
+  as.data.frame()
+```
+
+Neither swap works, and neither does scaling the residuals. The naive CD8+ T cells are only found when using the genes selected by `SCTransform()` **and** its residuals **without** scaling them. CD8B has a high residual variance, so it gets more weight in the PCA than most genes do. Give every gene the same weight and the cluster disappears.
+
+The number of PCs matters too.
+
+```{r num_pcs}
+expand_grid(run = c("log_2000", "sct_2000"), num_pcs = c(10, 20, 30, 50)) |>
+  mutate(result = map2(run, num_pcs, \(r, n){
+    best_cluster(cluster_cells(runs[[r]], num_pcs = n, cluster_res = 0.8))
+  })) |>
+  unnest(result) |>
+  as.data.frame()
+```
+
+With only 10 PCs, `SCTransform()` misses the naive CD8+ T cells as well. The [Seurat vignette](https://satijalab.org/seurat/articles/sctransform_vignette) suggests using more PCs with `SCTransform()` than with log-normalisation, and this is an example of why.
+
+## Check against protein measurements
+
+pbmc3k has no true labels, so I had to use RNA to judge clusters that were made from RNA. A CITE-seq dataset measures proteins on the surface of the same cells, which gives an independent answer. Use the 5k PBMC dataset with cell surface proteins from 10x Genomics ([data file, 16 MB](https://cf.10xgenomics.com/samples/cell-exp/3.0.2/5k_pbmc_protein_v3/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5)).
+
+```{r cite_data, message=FALSE, warning=FALSE}
+cite_file <- "data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5"
+if (!file.exists(cite_file)) {
+  download.file(
+    paste0("https://cf.10xgenomics.com/samples/cell-exp/3.0.2/5k_pbmc_protein_v3/", basename(cite_file)),
+    cite_file, mode = "wb"
+  )
+}
+cite <- Read10X_h5(cite_file)
+
+pbmc5k <- CreateSeuratObject(cite[["Gene Expression"]], min.cells = 3)
+pbmc5k[["percent.mt"]] <- PercentageFeatureSet(pbmc5k, pattern = "^MT-")
+pbmc5k <- subset(pbmc5k, subset = nFeature_RNA >= 500 & nFeature_RNA < 5000 & percent.mt < 20)
+
+c(cells = ncol(pbmc5k), median_umis = median(pbmc5k$nCount_RNA))
+```
+
+These cells have more than twice as many UMIs as the pbmc3k cells, which have a median of `r format(median(pbmc3k$nCount_RNA), big.mark = ",")`.
+
+Naive CD8+ T cells have the proteins CD3, CD8, CD45RA, and CD27, but not CD4 or CD45RO. CD45RA isn't enough by itself, because some effector CD8+ T cells have it too; most of those have lost CD27. I chose the cutoffs by eye, from the gaps between the groups of cells.
+
+```{r protein_labels, fig.width=8, fig.height=4}
+protein <- cite[["Antibody Capture"]][, colnames(pbmc5k)] |>
+  as.matrix() |>
+  t() |>
+  as.data.frame() |>
+  rename_with(\(x) str_remove(x, "_TotalSeqB")) |>
+  mutate(across(everything(), \(x) log10(x + 1))) |>
+  mutate(
+    cd8_t = CD3 > 2 & CD19 < 1.75 & CD4 < 2 & CD8a > 2,
+    naive_cd8 = cd8_t & CD45RA > 2.3 & CD45RO < 1.3 & CD27 > 2
+  )
+truth <- protein$naive_cd8
+
+protein |>
+  filter(cd8_t) |>
+  pivot_longer(c(CD45RO, CD27), names_to = "protein", values_to = "level") |>
+  ggplot(aes(CD45RA, level, colour = naive_cd8)) +
+  geom_point(size = 1, alpha = 0.7) +
+  facet_wrap(~protein) +
+  scale_colour_manual(values = c("FALSE" = "grey60", "TRUE" = "#ec4647"),
+                      labels = c("Other CD8+ T cells", "Naive CD8+ T cells")) +
+  labs(x = "CD45RA (log10 counts + 1)", y = "log10 counts + 1", colour = NULL,
+       title = "Protein levels in CD8+ T cells") +
+  theme(legend.position = "top")
+```
+
+There are `r sum(truth)` naive CD8+ T cells. Run the same four workflows, with and without CD8B, and find the cluster that matches them best (the highest F1 score, which balances the two percentages below).
+
+* **found**: the percentage of the naive CD8+ T cells that are in the cluster.
+* **pure**: the percentage of the cluster that is naive CD8+ T cells.
+
+```{r cite_runs, warning=FALSE}
+cite_runs <- list(
+  log_2000 = run_log(pbmc5k, 2000),
+  log_3000 = run_log(pbmc5k, 3000),
+  sct_2000 = run_sct(pbmc5k, 2000),
+  sct_3000 = run_sct(pbmc5k, 3000)
+)
+
+without_cd8b <- function(x){
+  VariableFeatures(x) <- setdiff(VariableFeatures(x), "CD8B")
+  RunPCA(x, verbose = FALSE)
+}
+
+in_matching_cluster <- function(x){
+  clusters <- Idents(x)
+  f1 <- sapply(levels(clusters), \(cl) 2 * sum(clusters == cl & truth) / (sum(clusters == cl) + sum(truth)))
+  clusters == names(which.max(f1))
+}
+
+score_runs <- function(x){
+  imap(x, function(run, name){
+    run <- FindNeighbors(run, dims = 1:30, verbose = FALSE)
+    map(c(0.5, 0.8, 1.2, 2), function(res){
+      in_cluster <- in_matching_cluster(FindClusters(run, resolution = res, verbose = FALSE))
+      tibble(run = name, resolution = res, cells = sum(in_cluster),
+             found = round(100 * mean(in_cluster[truth])),
+             pure = round(100 * mean(truth[in_cluster])))
+    }) |> list_rbind()
+  }) |> list_rbind()
+}
+
+cite_scores <- score_runs(cite_runs)
+as.data.frame(cite_scores)
+```
+
+A purity of 8% means that the cells are still mixed in with the CD4+ T cells. This time it is log-normalisation with 2,000 features, the default, that finds the naive CD8+ T cells at every resolution. `SCTransform()` doesn't separate them until a resolution of 1.2. This is the opposite of what happened with pbmc3k.
+
+Does the cluster still depend on CD8B?
+
+```{r cite_without_cd8b, warning=FALSE}
+score_runs(map(cite_runs, without_cd8b)) |>
+  as.data.frame()
+```
+
+Yes, for both methods. Without CD8B there is no usable cluster in any of these runs. Even with it, the clean clusters miss 30 to 50% of the naive CD8+ T cells. Are they the cells without CD8B counts?
+
+```{r cite_missed}
+log_run <- cluster_cells(cite_runs$log_2000)
+found_cells <- in_matching_cluster(log_run)
+missed_cells <- truth & !found_cells
+cite_counts <- LayerData(pbmc5k, assay = "RNA", layer = "counts")
+
+sapply(
+  list(found = truth & found_cells, missed = missed_cells),
+  \(i) c(cells = sum(i), round(100 * Matrix::rowMeans(
+    cite_counts[c("CD8B", "CD8A", "LINC02446", "CCR7", "NKG7", "GZMA"), i] > 0
+  )))
+)
+
+# which clusters are the missed cells in?
+tibble(cluster = Idents(log_run), missed_cells, cd4_protein = protein$CD4 > 2,
+       cd8_protein = protein$CD8a > 2, nkg7 = cite_counts["NKG7", ] > 0) |>
+  group_by(cluster) |>
+  summarise(missed = sum(missed_cells), cells = n(), across(cd4_protein:nkg7, \(x) round(100 * mean(x)))) |>
+  filter(missed > 0) |>
+  as.data.frame()
+```
+
+Not this time. Most of the missed cells do have CD8B. But many of them also have NKG7 and GZMA, which naive cells shouldn't have, so their proteins look naive while their RNA looks more like that of memory cells. The proteins aren't a perfect answer either, and some of these cells may have been left out of the cluster for a good reason. The others are in a cluster of CD4+ T cells, where they don't belong.
+
+I also randomly removed counts from this dataset until it was as shallow as pbmc3k, three times. Neither method found the cells reliably: log-normalisation gave a clean cluster in two of the three, only at high resolutions, and `SCTransform()` in none. So the good result for `SCTransform()` in pbmc3k is not simply because pbmc3k is shallow.
+
+## Does it hold in more people?
+
+The two datasets disagree about which method is better, and each is from one person. [Hao et al. (2021)](https://doi.org/10.1016/j.cell.2021.04.048) measured RNA and proteins in PBMCs from eight people, so the same test can be repeated eight times. I used the cells collected before the participants were vaccinated.
+
+Naive CD8+ T cells are 2 to 12% of the cells in these people. To see what happens when they are rare, I also randomly removed them until they were about 2% of the cells in each person.
+
+The data are a 1.2 GB download and the analysis takes over half an hour, so I ran it with [a separate script](https://github.com/davetang/muse/blob/main/code/hao2021_naive_cd8.R) and load the results here. As before, the naive CD8+ T cells are defined using proteins. I count a run as a success if at least half of the best matching cluster is naive CD8+ T cells.
+
+```{r hao_results}
+hao <- read_csv("data/hao2021_naive_cd8.csv", show_col_types = FALSE) |>
+  mutate(success = protein_pure >= 0.5)
+
+hao |>
+  summarise(people = sum(success), .by = c(abundance, cd8b, run, resolution)) |>
+  pivot_wider(names_from = resolution, values_from = people, names_prefix = "res_") |>
+  as.data.frame()
+```
+
+Plot the default settings of each method.
+
+```{r plot_hao, fig.width=8, fig.height=6}
+hao |>
+  filter(run %in% c("log_2000", "sct_3000")) |>
+  summarise(people = sum(success), .by = c(abundance, cd8b, run, resolution)) |>
+  mutate(
+    method = if_else(run == "log_2000", "Log-normalisation", "SCTransform"),
+    abundance = if_else(abundance == "all", "All naive CD8+ T cells", "Reduced to about 2% of cells"),
+    genes = if_else(cd8b, "With CD8B", "Without CD8B")
+  ) |>
+  ggplot(aes(factor(resolution), people, fill = method)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_text(aes(label = people), position = position_dodge(width = 0.8), vjust = -0.4, size = 3.2) +
+  facet_grid(genes ~ abundance) +
+  scale_fill_manual(values = c("Log-normalisation" = "#257de0", "SCTransform" = "#ec4647")) +
+  scale_y_continuous(limits = c(0, 9), breaks = c(0, 2, 4, 6, 8)) +
+  labs(x = "Clustering resolution", y = "People (out of 8)", fill = NULL,
+       title = "Were the naive CD8+ T cells separated?") +
+  theme(legend.position = "top", panel.grid.major.x = element_blank())
+```
+
+* **With all the cells, the method didn't matter.** Both methods separated the naive CD8+ T cells in all eight people at every resolution.
+* **When the cells were rare, resolution mattered most.** Both methods failed in about half of the people at a resolution of 0.5, and worked in seven or eight of them from 1.2.
+* **CD8B matters most when the cells are rare.** With all the cells, both methods could manage without it at a high enough resolution, but `SCTransform()` needed a higher one. With rare cells, log-normalisation found them in at most four people without CD8B, and `SCTransform()` in at most one.
+* **The number of variable features made little difference**, as the table shows.
+
+The results are the same if I use the cell labels published by the authors instead of my protein cutoffs, apart from one run in one person. The people are all from one study, and removing cells at random is only a rough imitation of a population that is naturally rare.
+
+## Which one should I use?
+
+* **For the main cell types**, either is fine.
+* **For small or similar populations**, neither is reliably better. Increase the resolution before you change the method, and use 30 or more PCs. If a population that you expect still isn't there, try the other method.
+* **If a population matters to you, don't rely on clusters to count it.** Use protein measurements if you have them, or label cells by comparing them with an annotated reference.
+* **Check any extra cluster using marker genes.** More clusters is not the same as better clusters. Include genes that you didn't use to find the cluster, and see if it survives without its best marker. When I ran the same comparison [without filtering on the mitochondrial percentage](seurat_v4_vs_v5.html), one of the additional `SCTransform()` clusters was partly made up of low quality cells.
+* **Don't compare the `data` layers of the two assays.** `NormalizeData()` scales each cell to 10,000 counts and `SCTransform()` corrects each cell to the median depth, so the values are on different scales.
+
+This is ten people, one tissue, and one cell type, so other populations may behave differently. If I had stopped after the first dataset, I would have recommended `SCTransform()`, and after the second, log-normalisation. With only one sample, a difference between methods can easily be a difference between samples.
+
+## Further reading
+
+* [Integrated analysis of multimodal single-cell data](https://doi.org/10.1016/j.cell.2021.04.048), the source of the data from eight people
+* [Comparison and evaluation of statistical error models for scRNA-seq](https://doi.org/10.1186/s13059-021-02584-9), the paper describing sctransform v2
+* [Seurat's `SCTransform()` vignette](https://satijalab.org/seurat/articles/sctransform_vignette)
+* [My longer comparison](seurat_v4_vs_v5.html), with notes on the statistical model
+* [Re-running Seurat](seurat_rerun.html), on whether you get the same clusters twice

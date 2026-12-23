@@ -1,0 +1,900 @@
+---
+title: "Analysing Atera spatial data with Seurat"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+
+# record how long each chunk takes, to show at the end
+chunk_minutes <- numeric()
+knitr::knit_hooks$set(time_it = function(before, options) {
+  if (before) {
+    chunk_start <<- Sys.time()
+  } else {
+    chunk_minutes[options$label] <<- as.numeric(difftime(Sys.time(), chunk_start, units = "mins"))
+  }
+  invisible(NULL)
+})
+knitr::opts_chunk$set(time_it = TRUE)
+```
+
+[Atera](https://www.10xgenomics.com/platforms/atera) is an in situ platform from 10x Genomics. Like Xenium, it finds the position of individual transcripts in a slice of tissue, but for around 18,000 genes. Seurat 6 can read the output, and the developers have written a [short guide](https://satijalab.org/seurat/articles/atera_tutorial) that loads a section of human kidney, plots some transcripts, and clusters the cells.
+
+I followed the guide with the same dataset and added the checks that I would want to make before trusting the results:
+
+* [How much of the signal is background?](#background) The guide loads the negative controls but doesn't use them.
+* [Can you compare two genes in a transcript plot?](#transcripts) Not with the default settings.
+* [Can you trust the cell type labels](#cell-type-labels) that come with the data? Some of them are for cells of the retina and the lungs.
+* [Does the sketch keep the rare cell types?](#sketch)
+* [Which cell types are found together?](#niches) The guide clusters the cells by their expression, which doesn't use their positions.
+
+## Packages
+
+Two of the packages need system libraries that aren't in the [RStudio image](https://github.com/davetang/learning_docker/blob/main/rstudio/Dockerfile) that I use. {blosc} reads the compressed Atera files, and Seurat uses {sf} to crop the tissue. Install the libraries from the host while the container is running. The container is removed when it stops, so this has to be repeated the next time.
+
+```{bash install_libraries, eval=FALSE}
+docker exec rstudio_muse bash -c "apt-get update && apt-get install -y libblosc-dev libudunits2-dev libgdal-dev libgeos-dev libproj-dev"
+```
+
+Install any packages that are missing; packages that are already installed are left as they are. {presto} isn't loaded but it makes `FindAllMarkers()` much faster.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "Seurat", "patchwork", "future", "blosc", "sf", "data.table", "remotes")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+
+# install {BPCells} and {presto} from GitHub, if they are missing
+if (!is_installed("BPCells")) {
+  remotes::install_github("bnprks/BPCells/r", upgrade = "never")
+}
+if (!is_installed("presto")) {
+  remotes::install_github("immunogenomics/presto", upgrade = "never")
+}
+
+# {blosc} and {sf} can be installed but not work if a system library is missing
+for (p in c("blosc", "sf")) {
+  if (!requireNamespace(p, quietly = TRUE)) {
+    stop("{", p, "} can't be loaded; install the system libraries as shown above")
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(Seurat)
+library(patchwork)
+library(future)
+theme_set(theme_minimal())
+```
+
+Version 6.0.0 of Seurat could return the wrong cell outlines, so use 6.0.1 or later.
+
+```{r seurat_version}
+stopifnot(packageVersion("Seurat") >= "6.0.1")
+packageVersion("Seurat")
+```
+
+## Data
+
+The [dataset](https://www.10xgenomics.com/datasets/atera-wta-ffpe-human-nd-kidney) is a section of non-diseased human kidney from 10x Genomics ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The tissue was fixed in formalin and embedded in paraffin (FFPE).
+
+It is a 45.7 GB zip file, and extracting it takes up as much space again. Seurat only reads five of the files, which add up to 15.7 GB.
+
+| File | Size | What Seurat uses it for |
+|---|---|---|
+| `csc_cell_feature_matrix.zarr.zip` | 1.1 GB | Counts |
+| `cell_feature_matrix.zarr.zip` | 1.3 GB | Cell type labels |
+| `cells.zarr.zip` | 0.5 GB | Positions and outlines of the cells |
+| `transcripts.zarr.zip` | 12.8 GB | Position and quality of every transcript |
+| `experiment.spatial` | 3 KB | Details of the run |
+
+Most of the rest is images, including a 20.8 GB 3D image of the nuclei. The files inside the zip file aren't compressed, so it is possible to download just the ones that are needed. This [script](https://github.com/davetang/muse/blob/main/script/download_atera.sh) does that and also gets a small file of quality metrics. Run it from the project root.
+
+```{bash download, eval=FALSE}
+./script/download_atera.sh
+```
+
+If you downloaded the whole bundle instead, change `data_dir` to the directory that you extracted it to.
+
+```{r data_files}
+data_dir <- "/data3/atera_kidney"
+metrics_file <- "metrics_summary_RnD_S2_S2B_kidney_ND.csv"
+
+atera_files <- c(
+  "csc_cell_feature_matrix.zarr.zip", "cell_feature_matrix.zarr.zip",
+  "cells.zarr.zip", "transcripts.zarr.zip", "experiment.spatial", metrics_file
+)
+missing_files <- atera_files[!file.exists(file.path(data_dir, atera_files))]
+if (length(missing_files) > 0) {
+  stop("Not found in ", data_dir, ": ", paste(missing_files, collapse = ", "))
+}
+
+# use the full path because Seurat stores it to look up transcripts later
+data_dir <- normalizePath(data_dir)
+```
+
+## Load the data
+
+`LoadAtera()` creates the Seurat object. As in the guide:
+
+* The counts stay on disk in the [{BPCells}](bpcells.html) format. They are converted the first time, which is slow, and after that the copy in `bpcells_dir` is used.
+* No transcripts are loaded yet. `molecule.coordinates = TRUE` just makes it possible to look them up later, one gene at a time.
+* Cell outlines aren't loaded either, because it takes too long to prepare them for every cell.
+
+`plan()` sets the number of R processes that read the files.
+
+```{r load_atera, message=FALSE, warning=FALSE}
+num_cores <- min(4, parallelly::availableCores())
+plan(multisession, workers = num_cores)
+
+# if the conversion is interrupted, delete this directory and start again
+bpcells_dir <- "/data3/atera_kidney_bpcells"
+
+atera_obj <- LoadAtera(
+  data.dir = data_dir,
+  fov = "fov",
+  assay = "Atera",
+  molecule.coordinates = TRUE,
+  segmentations = NULL,
+  bpcells.dir = bpcells_dir
+)
+atera_obj
+```
+
+Only the `Atera` assay contains genes. The other five assays are controls.
+
+```{r assays}
+sapply(Assays(atera_obj), \(x) nrow(atera_obj[[x]]))
+```
+
+Did everything load? `experiment.spatial` has a summary of the run to compare with.
+
+```{r check_run}
+run_info <- jsonlite::read_json(file.path(data_dir, "experiment.spatial"))
+
+data.frame(
+  row.names = c("Cells", "Median transcripts per cell", "Median genes per cell", "Transcripts in cells (%)"),
+  seurat = c(
+    ncol(atera_obj),
+    median(atera_obj$nCount_Atera),
+    median(atera_obj$nFeature_Atera),
+    round(100 * sum(atera_obj$nCount_Atera) / run_info$num_transcripts_high_quality, 1)
+  ),
+  run_summary = c(
+    run_info$num_cells,
+    run_info$transcripts_per_cell,
+    run_info$genes_per_cell,
+    round(100 * run_info$fraction_transcripts_assigned, 1)
+  )
+)
+```
+
+The two columns should be nearly the same. For the last row, use `num_transcripts_high_quality` and not `num_transcripts`. Only transcripts with a quality score of at least 20 are counted in cells, but `num_transcripts` includes the rest as well. Seurat only keeps `num_transcripts`, in `Misc(atera_obj, "run_metadata")`.
+
+## Cell type labels
+
+The Atera software labels human cells with [Pan-human Azimuth](https://satijalab.org/pan_human_azimuth/), and `LoadAtera()` adds the labels to the metadata.
+
+```{r azimuth_columns}
+azimuth_cols <- grep("^azimuth_", colnames(atera_obj[[]]), value = TRUE)
+tail(atera_obj[[]][, azimuth_cols])
+```
+
+The guide plots `azimuth_broad`, but at that level most of a kidney is just "Epithelial cell". `azimuth_coarse` is more useful because it separates the parts of the kidney. As a reminder, blood is filtered in the glomeruli, which are balls of capillaries covered by cells called podocytes. The fluid then flows through the proximal tubule, the loop of Henle, and the distal tubule.
+
+Shorten the longest labels and combine the cells that don't have a confident label.
+
+```{r label}
+short_labels <- c(
+  "Renal epithelial cell - proximal tubules" = "Proximal tubule",
+  "Renal epithelial cell - Loop of Henle" = "Loop of Henle",
+  "Renal epithelial cell - distal tubules" = "Distal tubule"
+)
+coarse <- as.character(atera_obj$azimuth_coarse)
+
+atera_obj$label <- case_when(
+  str_detect(coarse, "Unassigned|Unannotated|Not Confidently") ~ "Unassigned",
+  coarse %in% names(short_labels) ~ unname(short_labels[coarse]),
+  .default = coarse
+)
+
+label_summary <- atera_obj[[]] |>
+  summarise(
+    cells = n(),
+    median_transcripts = median(nCount_Atera),
+    median_score = round(median(azimuth_score), 2),
+    .by = label
+  ) |>
+  mutate(percent = round(100 * cells / sum(cells), 2), .after = cells) |>
+  arrange(desc(cells))
+
+head(label_summary, 15)
+```
+
+Pan-human Azimuth knows about cells from the whole body, and it isn't told that this is a kidney. Are there any labels that don't belong?
+
+```{r odd_labels}
+odd_labels <- c(
+  "AT1", "AT2", "Amacrine cell", "Cone-OFF-bipolar cell", "Horizontal cell",
+  "Ganglion cell", "Excitatory neuron", "Inhibitory neuron"
+)
+odd_summary <- label_summary |>
+  filter(label %in% odd_labels | str_starts(label, "Epithelial cell of"))
+odd_summary
+```
+
+AT1 and AT2 cells line the air sacs of the lungs. Amacrine, bipolar, horizontal, and ganglion cells are in the retina. Together, the labels in this table were given to `r format(sum(odd_summary$cells), big.mark = ",")` cells (`r round(100 * sum(odd_summary$cells) / ncol(atera_obj), 2)`%). I will come back to them [after clustering](#name-the-clusters).
+
+The score doesn't tell you which labels to trust. `Unassigned` is scored like any other label, so a cell can have a high score for not having a cell type.
+
+Now see where the cells are. With this many cell types, a single plot needs too many colours, so I prefer to plot each cell type separately.
+
+```{r plot_labels, fig.width=12, fig.height=6.5, message=FALSE, warning=FALSE}
+kidney_labels <- c(
+  "Podocyte", "Proximal tubule", "Loop of Henle", "Distal tubule",
+  "Type A intercalated cell", "Type B intercalated cell", "Endothelial cell", "Pericyte",
+  "Vascular smooth muscle cell", "Fibroblast", "Macrophage", "T cell"
+)
+atera_obj$panel <- factor(atera_obj$label, levels = kidney_labels)
+
+ImageDimPlot(
+  atera_obj,
+  fov = "fov",
+  group.by = "panel",
+  split.by = "panel",
+  cells = colnames(atera_obj)[!is.na(atera_obj$panel)],
+  cols = rep("#84b9f3", length(kidney_labels)),
+  size = 0.3
+) +
+  NoLegend()
+```
+
+Podocytes should be in small round groups, each of which is a glomerulus, and smooth muscle cells should outline the larger blood vessels.
+
+## Quality control
+
+### Transcripts and genes per cell
+
+Plot the number of transcripts and genes in each cell. In the guide's version, the colours go up to the cell with the most transcripts, which has over 25,000, so most cells look the same. `max.cutoff = "q95"` gives all cells above the 95th percentile the same colour.
+
+```{r plot_spatial_qc, fig.width=12, fig.height=4, message=FALSE, warning=FALSE}
+plot_count <- function(feature, title){
+  # use two colours; with three or more the values are replaced by bins
+  ImageFeaturePlot(
+    atera_obj, fov = "fov", features = feature, max.cutoff = "q95",
+    size = 0.3, cols = c("#0e3d7e", "#cce3fd")
+  ) +
+    ggtitle(title)
+}
+plot_count("nCount_Atera", "Transcripts per cell") + plot_count("nFeature_Atera", "Genes per cell")
+```
+
+The usual filter on the percentage of mitochondrial transcripts isn't possible, because the panel has `r sum(str_starts(rownames(atera_obj), "MT-"))` mitochondrial genes.
+
+### Background
+
+Each control assay measures a different type of error. 10x Genomics defines them in the [Xenium documentation](https://www.10xgenomics.com/support/software/xenium-onboard-analysis/latest/algorithms-overview/xoa-algorithms), and Atera uses the same types.
+
+* `ControlProbe`: probes for sequences that aren't in the tissue. They are only counted when they stick to something else.
+* `GenomicControl`: probes for the DNA between genes. They are counted when a probe binds to DNA instead of RNA.
+* `ControlCodeword` and `BlankCodeword`: barcodes that don't belong to any probe. They are counted when a barcode is read incorrectly.
+* `DeprecatedCodeword`: barcodes that 10x Genomics has stopped using.
+
+To estimate the background, take the average count of a control in a cell and multiply it by the number of genes. This is [how 10x Genomics does it](https://www.10xgenomics.com/support/software/xenium-onboard-analysis/latest/advanced/metric-calculations), so compare the result with the numbers in the metrics file.
+
+```{r background}
+feature_counts <- map(set_names(Assays(atera_obj)), \(x){
+  Matrix::rowSums(LayerData(atera_obj, assay = x, layer = "counts"))
+})
+metrics <- read_csv(file.path(data_dir, metrics_file), show_col_types = FALSE)
+
+background <- tibble(
+  assay = c("ControlProbe", "GenomicControl"),
+  controls = lengths(feature_counts[assay]),
+  per_control = map_dbl(feature_counts[assay], mean) / ncol(atera_obj),
+  background_per_cell = per_control * nrow(atera_obj),
+  reported = c(
+    metrics$estimated_number_of_false_positive_transcripts_per_cell,
+    metrics$estimated_number_of_genomic_control_probe_counts_per_cell
+  )
+)
+as.data.frame(background)
+```
+
+```{r background_values, include=FALSE}
+probe_background <- background$background_per_cell[1]
+genomic_background <- background$background_per_cell[2]
+```
+
+The two controls give very different answers: about `r round(probe_background, 1)` background transcripts per cell from the negative control probes and `r round(genomic_background, 1)` from the genomic controls. A probe that finds its own sequence in the DNA isn't sticking to the wrong thing, so the negative control probes can't detect it. Look at both.
+
+How do the genes compare with the controls?
+
+```{r plot_background, fig.width=7, fig.height=5}
+per_cell <- feature_counts[c("Atera", "GenomicControl", "ControlProbe")] |>
+  set_names(c("Genes", "Genomic controls", "Negative control probes")) |>
+  map(\(x) tibble(average = x / ncol(atera_obj))) |>
+  list_rbind(names_to = "type")
+
+genomic_cutoff <- quantile(per_cell$average[per_cell$type == "Genomic controls"], 0.95)
+low_genes <- sum(per_cell$average[per_cell$type == "Genes"] <= genomic_cutoff)
+
+per_cell |>
+  filter(average > 0) |>
+  ggplot(aes(average)) +
+  geom_histogram(bins = 60, fill = "#257de0") +
+  geom_vline(xintercept = genomic_cutoff, linetype = "dashed") +
+  scale_x_log10(labels = scales::label_number()) +
+  facet_wrap(~type, ncol = 1, scales = "free_y") +
+  labs(x = "Average count per cell (log scale)", y = "Number of genes or controls",
+       title = "Genes and controls")
+```
+
+The dashed line is the 95th percentile of the genomic controls. `r format(low_genes, big.mark = ",")` of the `r format(nrow(atera_obj), big.mark = ",")` genes (`r round(100 * low_genes / nrow(atera_obj))`%) are below it. This doesn't mean that they aren't expressed, because a gene that is only used by a rare cell type has a low average too. But a few scattered counts of one of these genes could easily be background.
+
+### Cell size
+
+A cell can have more transcripts simply because it is bigger, or because more of it is in the slice of tissue. `ReadAtera()` returns the outline of every cell, so calculate the areas.
+
+```{r cell_area, message=FALSE, warning=FALSE}
+outlines <- data.table::as.data.table(ReadAtera(data_dir, outs = "segmentations")$segmentations)
+
+# shoelace formula; each row is a point on the outline of a cell, in order
+cell_area <- outlines[, .(
+  area = abs(sum(x * data.table::shift(y, -1, fill = y[1]) - data.table::shift(x, -1, fill = x[1]) * y)) / 2
+), by = cell]
+rm(outlines)
+
+atera_obj$area <- cell_area$area[match(colnames(atera_obj), cell_area$cell)]
+
+# total area in square millimetres
+c(calculated = sum(cell_area$area), run_summary = run_info$total_cell_area) / 1e6
+```
+
+The outlines are simplified, so a small difference from the run summary is expected.
+
+```{r area_by_label}
+area_correlation <- cor(atera_obj$area, atera_obj$nCount_Atera, method = "spearman", use = "complete.obs")
+
+atera_obj[[]] |>
+  filter(label %in% c(kidney_labels, "Unassigned")) |>
+  summarise(
+    cells = n(),
+    median_area = round(median(area, na.rm = TRUE), 1),
+    median_transcripts = median(nCount_Atera),
+    transcripts_per_um2 = round(median(nCount_Atera / area, na.rm = TRUE), 1),
+    .by = label
+  ) |>
+  arrange(desc(median_transcripts))
+```
+
+The Spearman correlation between area and transcripts is `r round(area_correlation, 2)`. Compare the last column as well as the number of transcripts before deciding that one cell type has more RNA than another.
+
+### Remove cells with few transcripts
+
+The guide keeps every cell. I removed the ones with very few transcripts.
+
+```{r min_transcripts}
+min_transcripts <- 100
+```
+
+The average cell has about `r round(genomic_background)` background transcripts according to the genomic controls. In a cell with only `r min_transcripts` transcripts, that would be `r round(100 * genomic_background / min_transcripts)`% of them. The exact cutoff is a judgement call.
+
+```{r plot_filter, fig.width=7, fig.height=4}
+atera_obj[[]] |>
+  mutate(status = if_else(label == "Unassigned", "Unassigned", "Has a label")) |>
+  ggplot(aes(nCount_Atera + 1, fill = status)) +
+  geom_histogram(bins = 80) +
+  geom_vline(xintercept = min_transcripts, linetype = "dashed") +
+  scale_x_log10(labels = scales::label_comma()) +
+  scale_fill_manual(values = c("Has a label" = "grey75", "Unassigned" = "#ec4647")) +
+  labs(x = "Transcripts per cell + 1 (log scale)", y = "Cells", fill = NULL,
+       title = "Cells to the left of the line are removed") +
+  theme(legend.position = "top")
+```
+
+```{r filter_cells, message=FALSE, warning=FALSE}
+removed <- atera_obj$nCount_Atera < min_transcripts
+percent_unassigned <- c(
+  removed = 100 * mean(atera_obj$label[removed] == "Unassigned"),
+  kept = 100 * mean(atera_obj$label[!removed] == "Unassigned")
+)
+
+atera_obj <- subset(atera_obj, cells = colnames(atera_obj)[!removed])
+c(removed = sum(removed), kept = ncol(atera_obj))
+```
+
+`r round(percent_unassigned[["removed"]])`% of the removed cells were `Unassigned`, compared with `r round(percent_unassigned[["kept"]])`% of the cells that were kept.
+
+## Transcripts
+
+`LoadAteraMolecules()` looks up the position of every transcript of a gene. The guide uses PDK1 and COL4A5. COL4A5 encodes one of the collagens in the membrane that filters the blood, and mutations in it cause [Alport syndrome](https://www.ncbi.nlm.nih.gov/books/NBK1207/).
+
+```{r load_transcripts, message=FALSE, warning=FALSE}
+genes <- c("PDK1", "COL4A5")
+atera_obj <- LoadAteraMolecules(atera_obj, genes = genes)
+```
+
+```{r plot_transcripts, fig.width=9, fig.height=5, message=FALSE, warning=FALSE}
+ImageDimPlot(
+  atera_obj,
+  fov = "fov",
+  boundaries = NULL,
+  size = 0.1,
+  cols = "grey30",
+  molecules = genes,
+  mols.size = 0.5,
+  mols.cols = c(PDK1 = "#338ced", COL4A5 = "#e76624"),
+  axes = TRUE
+) +
+  guides(fill = "none") +
+  ggtitle("PDK1 and COL4A5 transcripts")
+```
+
+Which gene has more transcripts? **You can't tell from this plot.** `ImageDimPlot()` draws a random sample of up to 1,000 transcripts per gene (`nmols = 1000`), so two genes can look equally common when they aren't. Count them instead.
+
+```{r count_transcripts}
+transcripts <- Misc(atera_obj, "atera.molecules")$cache
+
+gene_counts <- tibble(
+  gene = genes,
+  transcripts = map_int(genes, \(x) sum(transcripts$gene == x)),
+  in_cells = feature_counts$Atera[genes],
+  percent_in_cells = round(100 * in_cells / transcripts, 1),
+  percent_plotted = round(100 * pmin(1000, transcripts) / transcripts, 1)
+)
+as.data.frame(gene_counts)
+```
+
+This also shows how many of the transcripts are inside a cell. The rest are between cells, or in parts of cells that the segmentation missed, and they aren't in the count matrix. For all genes together, `r round(100 * run_info$fraction_transcripts_assigned)`% are in cells.
+
+`nmols = Inf` draws every transcript, but the points soon cover each other. To compare genes, I would rather count the transcripts in squares and use the same colour scale for both.
+
+```{r plot_transcript_density, fig.width=12, fig.height=4.2}
+transcripts |>
+  ggplot(aes(x, y)) +
+  geom_bin_2d(binwidth = c(100, 100)) +
+  scale_y_reverse() +
+  scale_fill_gradient(low = "#cce3fd", high = "#0e3d7e") +
+  coord_fixed() +
+  facet_wrap(~gene) +
+  labs(x = "x (µm)", y = "y (µm)", fill = "Transcripts",
+       title = "Transcripts in each 100 µm square")
+```
+
+### Do the codewords agree?
+
+A codeword is the barcode that identifies a transcript, and a gene can have more than one. If one codeword is found in different places from the others, then it is probably measuring something else.
+
+```{r load_codewords, message=FALSE, warning=FALSE}
+atera_obj <- LoadAteraCodewords(atera_obj, data.dir = data_dir, genes = "COL4A5")
+
+codewords <- Misc(atera_obj, "atera.molecules")$cache |>
+  filter(str_starts(gene, "COL4A5_codeword_"))
+count(codewords, gene, name = "transcripts")
+```
+
+These add up to more than the number of COL4A5 transcripts above, because `LoadAteraCodewords()` doesn't filter on quality. `r round(100 * gene_counts$transcripts[2] / nrow(codewords), 1)`% of them have a quality score of at least 20.
+
+```{r plot_codewords, fig.width=12, fig.height=3.2, message=FALSE, warning=FALSE}
+map(sort(unique(codewords$gene)), \(x){
+  ImageDimPlot(
+    atera_obj, fov = "fov", boundaries = NULL, size = 0.1, cols = "grey30",
+    molecules = x, mols.size = 0.5, mols.cols = "#e76624"
+  ) +
+    ggtitle(x) +
+    NoLegend()
+}) |>
+  wrap_plots(nrow = 1)
+```
+
+The sample of 1,000 is helpful here because it gives every codeword the same number of points. To put a number on it, count each codeword in 200 µm squares and correlate the counts.
+
+```{r codeword_correlation}
+codewords |>
+  count(gene, square_x = x %/% 200, square_y = y %/% 200) |>
+  pivot_wider(names_from = gene, values_from = n, values_fill = 0) |>
+  select(-square_x, -square_y) |>
+  cor(method = "spearman") |>
+  round(2)
+```
+
+Look for a codeword with lower correlations than the others. The correlations won't be close to 1 if there are only a few transcripts in each square.
+
+## Zooming in
+
+Cell outlines can be loaded for a small region. `Crop()` makes a new field of view and `LoadAteraSegmentations()` adds the outlines.
+
+**Load the genes before you crop.** A crop contains the transcripts that have been loaded so far. If you load another gene later, it is only added to the full field of view and you won't see it in the crop.
+
+I will also need markers for three parts of the kidney: NPHS2 for podocytes, SLC34A1 for the proximal tubule, and SLC12A1 for the loop of Henle.
+
+```{r crop, message=FALSE, warning=FALSE}
+markers <- c("NPHS2", "SLC34A1", "SLC12A1")
+atera_obj <- LoadAteraMolecules(atera_obj, genes = markers)
+
+add_crop <- function(object, name, x, y){
+  object[[name]] <- Crop(object[["fov"]], x = x, y = y, coords = "tissue")
+  LoadAteraSegmentations(object, data.dir = data_dir, fov = name, segmentations = "cell")
+}
+
+# the region in the guide
+atera_obj <- add_crop(atera_obj, "crop", x = c(5000, 5200), y = c(2000, 2200))
+```
+
+The guide draws white cells with white outlines, so cells that touch each other can't be separated. Use a darker colour for the inside.
+
+```{r plot_crop, fig.width=7, fig.height=6, message=FALSE, warning=FALSE}
+ImageDimPlot(
+  atera_obj,
+  fov = "crop",
+  boundaries = "segmentations",
+  cols = "grey25",
+  border.color = "grey70",
+  molecules = "COL4A5",
+  mols.size = 1,
+  mols.cols = "#e76624",
+  axes = TRUE
+) +
+  ggtitle("COL4A5 transcripts")
+```
+
+### Find a glomerulus
+
+The guide picks a region using coordinates. It is more useful to be able to find a structure. Podocytes are only found in glomeruli, so the 100 µm square with the most NPHS2 transcripts should be in one. Crop 200 µm on each side of it.
+
+```{r find_glomerulus, message=FALSE, warning=FALSE}
+glomerulus <- Misc(atera_obj, "atera.molecules")$cache |>
+  filter(gene == "NPHS2") |>
+  mutate(square_x = x %/% 100, square_y = y %/% 100) |>
+  summarise(transcripts = n(), x = mean(x), y = mean(y), .by = c(square_x, square_y)) |>
+  slice_max(transcripts, n = 1, with_ties = FALSE)
+glomerulus
+
+atera_obj <- add_crop(
+  atera_obj, "glomerulus",
+  x = glomerulus$x + c(-200, 200),
+  y = glomerulus$y + c(-200, 200)
+)
+```
+
+```{r plot_glomerulus, fig.width=8, fig.height=7, message=FALSE, warning=FALSE}
+marker_cols <- c(NPHS2 = "#338ced", SLC34A1 = "#e76624", SLC12A1 = "#00a888")
+
+ImageDimPlot(
+  atera_obj,
+  fov = "glomerulus",
+  boundaries = "segmentations",
+  cols = "grey20",
+  border.color = "grey50",
+  molecules = markers,
+  mols.size = 0.8,
+  mols.cols = marker_cols,
+  axes = TRUE
+) +
+  ggtitle("Markers of three parts of the kidney")
+```
+
+The three genes should be in separate structures. Transcripts of the wrong gene inside a cell can be a sign that the outline includes part of a neighbouring cell. The plot shows up to 1,000 transcripts per gene, so again, don't use it to compare the amounts.
+
+## Clustering
+
+The guide normalises all of the cells but only clusters a sample of them, called a sketch, and then transfers the clusters to the rest.
+
+Nothing else is read from the Atera files, so stop the extra R processes. `setThreads()` is a separate setting for the calculations in Seurat.
+
+```{r normalise, message=FALSE, warning=FALSE}
+plan(sequential)
+setThreads(num_cores)
+
+DefaultAssay(atera_obj) <- "Atera"
+atera_obj <- NormalizeData(atera_obj, verbose = FALSE)
+atera_obj <- FindVariableFeatures(atera_obj, verbose = FALSE)
+```
+
+### Sketch
+
+The sketch isn't a random sample. `SketchData()` prefers cells that are different from the others, measured by a leverage score, so that rare cell types are kept ([Hao et al. 2024](https://doi.org/10.1038/s41587-023-01767-y)).
+
+```{r sketch, message=FALSE, warning=FALSE}
+atera_obj <- SketchData(
+  atera_obj,
+  assay = "Atera",
+  ncells = 50000,
+  method = "LeverageScore",
+  sketched.assay = "sketch",
+  verbose = FALSE
+)
+atera_obj$in_sketch <- colnames(atera_obj) %in% Cells(atera_obj[["sketch"]])
+percent_sketched <- 100 * mean(atera_obj$in_sketch)
+```
+
+Did it work? A random sample would include `r round(percent_sketched, 1)`% of every cell type, which is the dashed line.
+
+```{r plot_sketch, fig.width=8, fig.height=5}
+atera_obj[[]] |>
+  summarise(cells = n(), percent = 100 * mean(in_sketch), .by = label) |>
+  filter(cells >= 100) |>
+  ggplot(aes(cells, percent)) +
+  geom_hline(yintercept = percent_sketched, linetype = "dashed") +
+  geom_point(colour = "#257de0", size = 2) +
+  ggrepel::geom_text_repel(aes(label = label), size = 3.2, max.overlaps = 20) +
+  scale_x_log10(labels = scales::label_comma()) +
+  labs(x = "Number of cells (log scale)", y = "Cells in the sketch (%)",
+       title = "Cell types with at least 100 cells")
+```
+
+Cell types above the line are over-represented in the sketch. Cells of poor quality can also look different from the others, so check that the sketch isn't full of cells with few transcripts.
+
+```{r sketch_by_transcripts}
+atera_obj[[]] |>
+  mutate(transcripts = cut(nCount_Atera, c(min_transcripts, 200, 500, 1000, 2000, 5000, Inf),
+                           right = FALSE, dig.lab = 5)) |>
+  summarise(cells = n(), percent_in_sketch = round(100 * mean(in_sketch), 1), .by = transcripts) |>
+  arrange(transcripts)
+```
+
+If the first row has a much higher percentage than the others, increase `min_transcripts`.
+
+### Cluster the sketch
+
+The guide uses the first 10 principal components (PCs). I used 30, because there are a lot of cell types in a kidney and the [Seurat tutorial](https://satijalab.org/seurat/articles/pbmc3k_tutorial) recommends choosing a higher number when in doubt.
+
+```{r pca, message=FALSE, warning=FALSE, fig.width=6, fig.height=4}
+num_pcs <- 30
+
+DefaultAssay(atera_obj) <- "sketch"
+atera_obj <- FindVariableFeatures(atera_obj, verbose = FALSE) |>
+  ScaleData(verbose = FALSE) |>
+  RunPCA(npcs = 50, verbose = FALSE)
+
+ElbowPlot(atera_obj, ndims = 50) +
+  geom_vline(xintercept = c(10, num_pcs), linetype = c("dotted", "dashed"))
+```
+
+The dotted line is the guide's choice and the dashed line is mine. PCs that come after the curve has become flat don't add much.
+
+```{r cluster, message=FALSE, warning=FALSE}
+atera_obj <- FindNeighbors(atera_obj, dims = 1:num_pcs, verbose = FALSE) |>
+  FindClusters(verbose = FALSE) |>
+  RunUMAP(dims = 1:num_pcs, return.model = TRUE, verbose = FALSE)
+```
+
+### Transfer the clusters to all cells
+
+`ProjectData()` places every cell in the PCA and UMAP of the sketch. Each cell then gets the cluster of its closest neighbours in the sketch. `k.weight` is the number of neighbours, which the guide sets to 5.
+
+```{r project, message=FALSE, warning=FALSE}
+atera_obj <- ProjectData(
+  atera_obj,
+  assay = "Atera",
+  sketched.assay = "sketch",
+  sketched.reduction = "pca",
+  full.reduction = "pca.full",
+  dims = 1:num_pcs,
+  k.weight = 5,
+  umap.model = "umap",
+  refdata = list(cluster_full = "seurat_clusters"),
+  verbose = FALSE
+)
+DefaultAssay(atera_obj) <- "Atera"
+
+uncertain <- mean(atera_obj$cluster_full.score[!atera_obj$in_sketch] < 0.6)
+```
+
+There are `r nlevels(atera_obj$cluster_full)` clusters. `cluster_full.score` shows how well the neighbours agree, up to a maximum of 1. It is below 0.6 for `r round(100 * uncertain, 1)`% of the cells that weren't in the sketch. These cells are in between clusters.
+
+## Name the clusters
+
+The clusters were made without the Azimuth labels, so the two can be used to check each other. What are the labels of the cells in each cluster?
+
+```{r plot_cluster_labels, fig.width=10, fig.height=6}
+# use the same order of cell types in every plot
+label_order <- union(kidney_labels, sort(unique(atera_obj$label)))
+
+cluster_labels <- atera_obj[[]] |>
+  mutate(label = factor(label, levels = label_order)) |>
+  count(cluster_full, label) |>
+  mutate(percent = 100 * n / sum(n), .by = cluster_full)
+
+cluster_labels |>
+  filter(max(percent) >= 10, .by = label) |>
+  ggplot(aes(cluster_full, fct_rev(label), fill = percent)) +
+  geom_tile(colour = "white") +
+  scale_fill_gradient(low = "#eef5fe", high = "#0e3d7e", limits = c(0, 100)) +
+  labs(x = "Cluster", y = NULL, fill = "% of cluster",
+       title = "Azimuth labels in each cluster") +
+  theme(panel.grid = element_blank())
+```
+
+A cluster with one dark square is easy to name. A cluster that is split between several labels is either a mixture or something that Azimuth doesn't recognise.
+
+Name each cluster after its most common label. This also takes care of the labels that don't belong in a kidney, since a few wrong labels can't change the name of a cluster.
+
+```{r name_clusters}
+cluster_names <- cluster_labels |>
+  slice_max(percent, n = 1, by = cluster_full, with_ties = FALSE)
+
+atera_obj$cell_type <- fct_drop(cluster_names$label[match(atera_obj$cluster_full, cluster_names$cluster_full)])
+
+atera_obj[[]] |>
+  filter(label %in% odd_summary$label) |>
+  count(label, cell_type, name = "cells", sort = TRUE) |>
+  head(10)
+```
+
+The table shows where the lung, retina, and other out-of-place cells ended up. In total, `r round(100 * mean(atera_obj$label != as.character(atera_obj$cell_type) & atera_obj$label != "Unassigned"), 1)`% of the cells had a label that was different from their cluster. The disadvantage is that a cell type that is too rare to form its own cluster disappears.
+
+```{r plot_umap, fig.width=8, fig.height=6, message=FALSE, warning=FALSE}
+DimPlot(atera_obj, reduction = "full.umap", group.by = "cell_type", label = TRUE, repel = TRUE) +
+  NoLegend() +
+  ggtitle("All cells")
+```
+
+### Check the names with known markers
+
+The names come from Azimuth, so check them using genes that are well-known markers of kidney cells ([Lake et al. 2023](https://doi.org/10.1038/s41586-023-05769-3)). They are in the same order as the cell types, so the large dots should be on the diagonal.
+
+```{r plot_markers, fig.width=11, fig.height=5.5, message=FALSE, warning=FALSE}
+known_markers <- c(
+  "NPHS1", "NPHS2", "LRP2", "SLC34A1", "UMOD", "SLC12A1", "SLC12A3", "AQP2",
+  "SLC4A1", "SLC26A4", "PECAM1", "PLVAP", "PDGFRB", "MYH11", "DCN", "COL1A1",
+  "CD163", "CD3E", "MS4A1", "JCHAIN"
+)
+
+DotPlot(atera_obj, assay = "sketch", features = known_markers, group.by = "cell_type") +
+  RotatedAxis() +
+  scale_y_discrete(limits = rev) +
+  labs(x = NULL, y = NULL)
+```
+
+Small, pale dots away from the diagonal are expected, because the outline of a cell often includes a few transcripts from the cell next to it.
+
+One advantage of measuring most genes is that you can look for markers without choosing them first. List the five genes with the highest fold change for each cell type, out of the genes that are found in at least a quarter of its cells.
+
+```{r find_markers, message=FALSE, warning=FALSE}
+Idents(atera_obj) <- "cell_type"
+cell_type_markers <- FindAllMarkers(atera_obj, assay = "sketch", only.pos = TRUE, min.pct = 0.25, verbose = FALSE)
+
+cell_type_markers |>
+  filter(pct.1 >= 0.25) |>
+  slice_max(avg_log2FC, n = 5, by = cluster, with_ties = FALSE) |>
+  summarise(top_markers = paste(gene, collapse = ", "), .by = cluster)
+```
+
+I left out the p-values because they can't be trusted here: the same genes were used to define the clusters and to test them.
+
+### Back to the glomerulus
+
+Colour the cells by their cell type, using the same colours as the marker genes.
+
+```{r plot_glomerulus_types, fig.width=8, fig.height=7, message=FALSE, warning=FALSE}
+highlight_cols <- c(
+  "Podocyte" = marker_cols[["NPHS2"]],
+  "Proximal tubule" = marker_cols[["SLC34A1"]],
+  "Loop of Henle" = marker_cols[["SLC12A1"]],
+  "Other" = "grey25"
+)
+cell_type <- as.character(atera_obj$cell_type)
+atera_obj$highlight <- factor(
+  if_else(cell_type %in% names(highlight_cols), cell_type, "Other"),
+  levels = names(highlight_cols)
+)
+
+ImageDimPlot(
+  atera_obj,
+  fov = "glomerulus",
+  boundaries = "segmentations",
+  group.by = "highlight",
+  cols = highlight_cols,
+  border.color = "black",
+  axes = TRUE
+) +
+  ggtitle("Cell types")
+```
+
+Compare this with the plot of the transcripts. The clustering knew nothing about where the cells are, so cells of the same type forming a structure is good evidence that the cell types are real.
+
+If your own version of this plot has broken outlines, check the variable that you are colouring by. `ImageDimPlot()` mixes up the points of the outlines when some of the cells have a missing value. This happens with `seurat_clusters`, which is missing for all of the cells that aren't in the sketch.
+
+## Niches
+
+`BuildNicheAssay()` does use the positions. It counts the cell types among the 30 nearest neighbours of every cell and then groups the cells that have similar neighbours, using k-means. The guide doesn't include this, but it is in the [Seurat vignette](https://satijalab.org/seurat/articles/spatial_vignette_2) on image-based data. You have to choose the number of niches; I used 6.
+
+```{r niches, message=FALSE, warning=FALSE, results='hide'}
+atera_obj <- BuildNicheAssay(
+  atera_obj,
+  fov = "fov",
+  group.by = "cell_type",
+  neighbors.k = 30,
+  niches.k = 6
+)
+DefaultAssay(atera_obj) <- "Atera"
+atera_obj$niches <- factor(atera_obj$niches)
+```
+
+```{r plot_niche_composition, fig.width=7, fig.height=5}
+niche_types <- atera_obj[[]] |>
+  count(niches, cell_type) |>
+  mutate(percent = 100 * n / sum(n), .by = niches)
+
+ggplot(niche_types, aes(niches, fct_rev(cell_type), fill = percent)) +
+  geom_tile(colour = "white") +
+  geom_text(
+    data = filter(niche_types, percent >= 10),
+    aes(label = round(percent), colour = percent > 45), size = 3.2, show.legend = FALSE
+  ) +
+  scale_fill_gradient(low = "#eef5fe", high = "#0e3d7e", limits = c(0, 100)) +
+  scale_colour_manual(values = c("FALSE" = "black", "TRUE" = "white")) +
+  labs(x = "Niche", y = NULL, fill = "% of niche", title = "Cell types in each niche") +
+  theme(panel.grid = element_blank())
+```
+
+```{r plot_niches, fig.width=12, fig.height=5.2, message=FALSE, warning=FALSE}
+ImageDimPlot(
+  atera_obj,
+  fov = "fov",
+  group.by = "niches",
+  split.by = "niches",
+  cols = rep("#84b9f3", nlevels(atera_obj$niches)),
+  size = 0.3
+) +
+  NoLegend()
+```
+
+A niche with most of the podocytes is the glomeruli, and it should look like small, separate circles. A niche with a lot of smooth muscle cells should follow the blood vessels.
+
+## Saving the object
+
+Use `saveRDS()` and not `SaveSeuratRds()`, even though `SaveSeuratRds()` was made for counts that are on disk. In Seurat 6.0.1, `LoadSeuratRds()` stops with an error when opening an Atera object with controls. The names of the controls have underscores on disk but dashes in Seurat, so they don't match.
+
+```{r save, eval=FALSE}
+saveRDS(atera_obj, "data/atera_kidney.rds")
+```
+
+The saved object isn't complete by itself. It contains the paths to `bpcells_dir`, which has the counts, and to `transcripts.zarr.zip`, so don't move or delete them.
+
+## Summary
+
+This is what I would add to the guide when using it with other data:
+
+* Compare the object with `experiment.spatial` to check that everything was loaded.
+* Estimate the background using the genomic controls as well as the negative control probes.
+* Remove cells with very few transcripts before making a sketch.
+* Count transcripts instead of judging them by eye, because plots show up to 1,000 per gene.
+* Load the genes that you need before cropping.
+* Don't rely on the cell type labels of single cells. Use the most common label in each cluster, and check the names with marker genes.
+
+```{r chunk_times, echo=FALSE, time_it=FALSE}
+slowest <- sort(chunk_minutes, decreasing = TRUE) |> head(8)
+```
+
+It took `r round(sum(chunk_minutes))` minutes to run this notebook using `r num_cores` cores. These were the slowest steps.
+
+```{r chunk_times_table, echo=FALSE, time_it=FALSE}
+knitr::kable(data.frame(step = names(slowest), minutes = round(unname(slowest), 1)))
+```

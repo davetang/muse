@@ -1,23 +1,32 @@
 ---
-title: "Getting started with the R arrow package"
+title: "Querying large genomics tables with arrow and Parquet"
 date: "`r Sys.Date()`"
 output:
   workflowr::wflow_html:
-    toc: false
-editor_options:
-  chunk_output_type: console
+    toc: true
 ---
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
 ```
+
+Genomics is full of tab-delimited files that are too big to open comfortably. The ClinVar variant summary is one of them: it has over 9 million rows and 43 columns, and takes up 4.1 GB. I usually want a small piece of it, such as the variants in one gene.
+
+The [{arrow} package](https://arrow.apache.org/docs/r/) can query a file like this without loading it into R, and can convert it to Parquet, a compressed format that stores each column separately. Is it worth converting?
+
+* Yes, if you will query the table many times. The BRCA1 query below went from several seconds to a fraction of a second, and the time spent converting was recovered after a handful of queries.
+* **Set `min_rows_per_group` when you write the file.** With the default settings, my queries on the Parquet file took about three times as long.
+* **Set `compression = "zstd"` too.** The file was almost 30% smaller and just as fast to query.
+* For a single query, stay with the text file. `data.table::fread()` with `select` was the fastest way to read it.
 
 ## Packages
 
 Install any packages that are missing; packages that are already installed are left as they are.
 
 ```{r install_packages, message=FALSE}
-my_packages <- c("arrow")
+my_packages <- c("arrow", "dplyr", "data.table", "callr", "curl")
 
 # check without loading the packages
 is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
@@ -42,113 +51,305 @@ Load packages.
 
 ```{r load_packages, message=FALSE, warning=FALSE}
 library(arrow)
+library(dplyr)
 ```
 
-## Introduction
+## Download ClinVar
 
-The [{arrow} package](https://cran.r-project.org/web/packages/arrow/index.html) provides an interface to the Arrow C++ library.
+ClinVar updates `variant_summary.txt.gz` every week and [archives a copy every month](https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/). Use an archived copy so that the results can be reproduced. The download is 459 MB, and you need about 7 GB of free disk space for everything in this post.
 
-> [Apache Arrow](https://arrow.apache.org/) is a cross-language development platform for in-memory data. It specifies a standardized language-independent columnar memory format for flat and hierarchical data, organized for efficient analytic operations on modern hardware.
+```{r download}
+gz_file <- "data/variant_summary_2026-12.txt.gz"
+tsv_file <- "data/variant_summary_2026-12.txt"
 
-An example file was downloaded using [curl](curl.html).
+if (!file.exists(gz_file)) {
+  curl::curl_download(
+    paste0("https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/", basename(gz_file)),
+    gz_file
+  )
+}
 
-```{r multi_download}
-outdir <- 'data'
-library_file <- "seattle-library-checkouts.csv"
-outfile <- paste0(outdir, '/', library_file)
-stopifnot(file.exists(outfile))
+# decompress and keep the original
+if (!file.exists(tsv_file)) {
+  system2("gunzip", c("-k", gz_file))
+}
 ```
 
-File size.
+## Query a text file without loading it
 
-```{r file_size}
-file.size(outfile) |> utils:::format.object_size(units = 'Gb')
+`open_tsv_dataset()` looks at the start of the file to work out the columns. It doesn't read the rest.
+
+```{r open_tsv}
+clinvar_tsv <- open_tsv_dataset(tsv_file)
+dim(clinvar_tsv)
 ```
 
-`arrow::open_dataset()` will scan a the input file and figure out the structure of the dataset; it will only read further rows if specified. Code below from a [GitHub issue](https://github.com/hadley/r4ds/issues/1374#issuecomment-1479893607).
+Write the query using {dplyr}. Nothing is read until you call `collect()`. How have the BRCA1 variants been classified?
 
-```{r seattle_csv}
-opts <- CsvConvertOptions$create(col_types = schema(ISBN = string())) 
-
-seattle_csv <- open_dataset( 
-  sources = "data/seattle-library-checkouts.csv",  
-  format = "csv", 
-  convert_options = opts 
-) 
-seattle_csv
+```{r brca1}
+clinvar_tsv |>
+  filter(Assembly == "GRCh38", GeneSymbol == "BRCA1") |>
+  count(ClinicalSignificance, sort = TRUE) |>
+  head(8) |>
+  collect()
 ```
 
-Get a glimpse of the data.
+A `-` means that ClinVar has no germline classification for that variant. Three more things to know about this table:
 
-```{r seattle_csv_glimpse}
-seattle_csv |> dplyr::glimpse()
+* **Most variants are listed twice**, once for GRCh37 and once for GRCh38. If you don't filter on `Assembly`, your counts will be about double what they should be.
+* **Some variants overlap more than one gene**, and `GeneSymbol` then lists several genes or describes them as a subset. An exact match on `BRCA1` leaves these out. There are only a few for BRCA1, including large deletions and duplications.
+* **A few variants are listed twice even within GRCh38.** Nearly all of them are in the pseudoautosomal regions, which are on both X and Y, so they have one row for each chromosome. Count distinct values of `#AlleleID` if you need the number of variants.
+
+```{r assembly_and_genes}
+clinvar_tsv |>
+  count(Assembly, sort = TRUE) |>
+  collect()
+
+clinvar_tsv |>
+  filter(Assembly == "GRCh38", grepl("BRCA1", GeneSymbol), GeneSymbol != "BRCA1") |>
+  count(GeneSymbol, sort = TRUE) |>
+  head(5) |>
+  collect()
+
+# variants with more than one row in GRCh38
+clinvar_tsv |>
+  filter(Assembly == "GRCh38") |>
+  group_by(`#AlleleID`) |>
+  summarise(rows = n(), on_x = any(Chromosome == "X"), on_y = any(Chromosome == "Y")) |>
+  filter(rows > 1) |>
+  count(on_x_and_y = on_x & on_y) |>
+  collect()
 ```
 
-Use `collect()` to force arrow to perform a computation to return some data.
+## Convert to Parquet
 
-```{r seattle_csv_collect}
-seattle_csv |>
-  dplyr::count(CheckoutYear, wt = Checkouts) |>
-  dplyr::arrange(CheckoutYear) |>
-  dplyr::collect()
+`write_dataset()` reads and writes the data in pieces, so the whole table never has to fit in memory. The first column is called `#AlleleID`, which is awkward to use in R, so rename it.
+
+```{r write_parquet}
+default_dir <- "data/clinvar_parquet_default"
+
+if (!dir.exists(default_dir)) {
+  clinvar_tsv |>
+    rename(AlleleID = `#AlleleID`) |>
+    write_dataset(default_dir, format = "parquet")
+}
 ```
 
-## The Parquet Format
+### Check the row groups
 
-The parquet format is used for rectangular data and is a custom binary format designed specifically for large datasets.
+A Parquet file is divided into blocks of rows called row groups. Within a row group, each column is compressed separately and stored with its smallest and largest value. Lots of small row groups means a lot of extra information to read, and the data may not compress as well. How many are there?
 
-* Parquet files are usually smaller than the equivalent CSV file because of efficient encodings and file compression.
-* Parquet files have a rich type system.
-* Parquet files are "column-oriented", like R's data frame.
-* Parquet files are chunked making it possible to work on different parts of the file at the same time.
+```{r row_groups}
+row_groups <- function(x){
+  files <- list.files(x, recursive = TRUE, full.names = TRUE)
+  readers <- lapply(files, \(f) ParquetFileReader$create(f))
+  rows <- sum(sapply(readers, \(r) r$num_rows))
+  groups <- sum(sapply(readers, \(r) r$num_row_groups))
+  c(rows = rows, row_groups = groups, rows_per_group = round(rows / groups))
+}
 
-Partition the Seattle library data by `CheckoutYear`, since it is likely some analyses will want to only look at recent data and partitioning by year yields 18 chunks of reasonable size.
-
-```{r partition_seattle_csv_by_checkout_year}
-pq_path <- 'data/seattle-library-checkouts'
-
-seattle_csv |>
-  dplyr::group_by(CheckoutYear) |>
-  arrow::write_dataset(path = pq_path, format = "parquet")
+row_groups(default_dir)
 ```
 
-Examine files.
+That is only a few thousand rows in each group. arrow writes the data in whatever sized pieces it receives them, and the pieces from this text file are small. Ask for at least 100,000 rows in each group instead.
 
-```{r parquet_files}
-tibble::tibble(
-  files = list.files(pq_path, recursive = TRUE),
-  size_MB = file.size(file.path(pq_path, files)) / 1024^2
+```{r write_parquet_tuned}
+pq_dir <- "data/clinvar_parquet"
+
+if (!dir.exists(pq_dir)) {
+  clinvar_tsv |>
+    rename(AlleleID = `#AlleleID`) |>
+    write_dataset(pq_dir, format = "parquet", min_rows_per_group = 100000)
+}
+
+row_groups(pq_dir)
+```
+
+### Change the compression
+
+arrow compresses Parquet files with snappy by default, which is fast but doesn't make the smallest files. Try zstd, and time it to see what the conversion costs.
+
+```{r write_parquet_zstd}
+zstd_dir <- "data/clinvar_parquet_zstd"
+
+# always write this one so that it can be timed
+conversion_seconds <- system.time(
+  clinvar_tsv |>
+    rename(AlleleID = `#AlleleID`) |>
+    write_dataset(zstd_dir, format = "parquet", min_rows_per_group = 100000, compression = "zstd")
+)[["elapsed"]]
+
+conversion_seconds
+```
+
+### Compare the sizes
+
+How much space do they take up?
+
+```{r file_sizes}
+size_mb <- function(x){
+  files <- if (dir.exists(x)) list.files(x, recursive = TRUE, full.names = TRUE) else x
+  round(sum(file.size(files)) / 1e6)
+}
+
+data.frame(
+  format = c("TSV", "TSV, gzipped", "Parquet, default", "Parquet, larger row groups",
+             "Parquet, larger row groups, zstd"),
+  MB = sapply(c(tsv_file, gz_file, default_dir, pq_dir, zstd_dir), size_mb),
+  row.names = NULL
 )
 ```
 
-### Using dplyr with Arrow
+The Parquet file with zstd is close to the gzipped TSV file, which is still the smallest. If you only want to archive a file, keep it gzipped.
 
-Open parquet files.
+## Is it faster?
 
-```{r seattle_pq}
-seattle_pq <- open_dataset(pq_path)
+Run three queries on each file:
+
+* **gene**: classify the BRCA1 variants.
+* **region**: count the types of variants in a region of chromosome 17.
+* **types**: count the types of variants in the whole genome.
+
+Each query runs in a new R session, and the memory it uses is checked every 20 milliseconds.
+
+```{r benchmark_functions}
+queries <- list(
+  gene = function(x) x |>
+    filter(Assembly == "GRCh38", GeneSymbol == "BRCA1") |>
+    count(ClinicalSignificance),
+  region = function(x) x |>
+    filter(Assembly == "GRCh38", Chromosome == "17",
+           PositionVCF >= 43044295, PositionVCF <= 43125364) |>
+    count(Type),
+  types = function(x) x |>
+    filter(Assembly == "GRCh38") |>
+    count(Type)
+)
+
+query_columns <- list(
+  gene = c("Assembly", "GeneSymbol", "ClinicalSignificance"),
+  region = c("Assembly", "Chromosome", "PositionVCF", "Type"),
+  types = c("Assembly", "Type")
+)
+
+files <- c(
+  fread = tsv_file, arrow_gz = gz_file, arrow_tsv = tsv_file,
+  parquet_default = default_dir, parquet = pq_dir, parquet_zstd = zstd_dir
+)
+
+# memory allocated by a process in MB; Linux only
+memory_mb <- function(pid){
+  status <- tryCatch(
+    suppressWarnings(readLines(sprintf("/proc/%d/status", pid))),
+    error = function(e) character()
+  )
+  max(0, as.numeric(gsub("[^0-9]", "", grep("^RssAnon", status, value = TRUE))) / 1024)
+}
+
+run_query <- function(method, query){
+  process <- callr::r_bg(
+    function(method, query, columns, file){
+      suppressPackageStartupMessages({
+        library(arrow)
+        library(dplyr)
+      })
+      seconds <- system.time({
+        x <- if (method == "fread") {
+          data.table::fread(file, select = columns, data.table = FALSE)
+        } else if (startsWith(method, "parquet")) {
+          open_dataset(file)
+        } else {
+          open_tsv_dataset(file)
+        }
+        result <- collect(query(x))
+      })[["elapsed"]]
+      list(seconds = seconds, variants = sum(result$n))
+    },
+    args = list(method, queries[[query]], query_columns[[query]], files[[method]])
+  )
+  
+  peak <- 0
+  while (process$is_alive()) {
+    peak <- max(peak, memory_mb(process$get_pid()))
+    Sys.sleep(0.02)
+  }
+  res <- process$get_result()
+  data.frame(query = query, method = method, seconds = round(res$seconds, 2),
+             peak_mb = round(peak), variants = res$variants)
+}
 ```
 
-Write a dplyr query.
+`data.table::fread()` is a fair competitor because `select` tells it to only keep the columns that are needed.
 
-```{r query}
-seattle_pq |>
-  dplyr::count(CheckoutYear, wt = Checkouts) |>
-  dplyr::arrange(CheckoutYear) -> query
+```{r benchmark}
+to_run <- expand.grid(method = names(files), query = names(queries), stringsAsFactors = FALSE)
+
+benchmark <- do.call(rbind, Map(run_query, to_run$method, to_run$query))
+rownames(benchmark) <- NULL
+
+# every method should find the same number of variants
+stopifnot(all(tapply(benchmark$variants, benchmark$query, \(x) length(unique(x))) == 1))
+
+benchmark
 ```
 
-Collect.
+These are single runs on one machine, with the files already cached in memory by the operating system, so only pay attention to the big differences. Reading 4.1 GB of text from a slow disk will take longer.
 
-```{r query_collect}
-query |> dplyr::collect() |> system.time()
+```{r benchmark_summary, echo=FALSE, results='asis'}
+get_seconds <- function(m) benchmark$seconds[benchmark$query == "gene" & benchmark$method == m]
+cat(sprintf(
+  "For the gene query, Parquet with larger row groups took %.2f seconds (%.2f with zstd). The default Parquet file took %.2f seconds, `fread()` took %.1f seconds, and arrow took %.1f seconds on the TSV file.\n",
+  get_seconds("parquet"), get_seconds("parquet_zstd"), get_seconds("parquet_default"), get_seconds("fread"), get_seconds("arrow_tsv")
+))
 ```
 
-Compare runtime.
+A query that uses three columns only has to read those three columns from a Parquet file, whereas a text file has to be read from start to finish to find them.
 
-```{r compare_runtime}
-seattle_csv |>
-  dplyr::count(CheckoutYear, wt = Checkouts) |>
-  dplyr::arrange(CheckoutYear) |>
-  dplyr::collect() |>
-  system.time()
+None of the methods came close to using 4.1 GB of memory. arrow used the least on the text files because it reads them in small pieces and discards what it doesn't need. If memory is the problem rather than time, you can query the text file and skip the conversion.
+
+### How many queries before it pays off?
+
+Divide the time taken to convert the file by the time saved on each query, compared with `fread()`.
+
+```{r break_even}
+ceiling(conversion_seconds / (get_seconds("fread") - get_seconds("parquet_zstd")))
 ```
+
+## When is it not worth it?
+
+Small files. This is a differential expression results table with one row per gene.
+
+```{r small_file}
+csv_file <- "data/13970886_edger_res.csv"
+small <- data.table::fread(csv_file, data.table = FALSE)
+small_pq <- tempfile(fileext = ".parquet")
+write_parquet(small, small_pq)
+
+dim(small)
+c(csv_mb = file.size(csv_file), parquet_mb = file.size(small_pq)) / 1e6
+system.time(data.table::fread(csv_file))
+system.time(read_parquet(small_pq))
+```
+
+Both take a fraction of a second, and you can open the CSV file in anything.
+
+Also keep the text file if:
+
+* **You will only read it once.** Converting means reading the whole file, so it only pays off after several queries. For a single query, use `fread()` with `select`.
+* **Other tools need it.** Command line tools such as `grep`, `awk`, and `bedtools` don't read Parquet.
+* **You only look up regions.** A file that is sorted by position, compressed with `bgzip`, and indexed with `tabix` already does this well.
+
+Convert it if you will query a large table many times, usually need a few of its columns, or want to share it between R and Python.
+
+## Things to watch out for
+
+* **Column types are guessed from the start of the file.** A column that looks like numbers at first but has text further down will cause an error like `CSV conversion error to int64: invalid value 'X'`. Chromosomes are a typical example, since `X` and `Y` may come much later. ClinVar only avoids this because it has an `na` in the first few hundred rows. If this happens, set the type yourself with `col_types = schema(Chromosome = string())`.
+* **Missing values are written in different ways.** ClinVar uses `-`, `na`, and `-1`. arrow only treats empty fields and `NA` as missing and reads these as ordinary values, so filter them out where it matters.
+* **Splitting the data into files can backfire.** `group_by(Chromosome)` before `write_dataset()` creates one directory per chromosome. When I tried this on the GRCh38 rows with the default settings, there were only 66 rows in each row group, and the files took up 1.3 GB for half of the data. Setting `min_rows_per_group = 50000` reduced this to 0.45 GB. Writing the files also took several GB of memory.
+* **Sorting needs the whole table in memory.** `arrange()` before `write_dataset()` ran out of memory with a limit of 16 GB. Sorting lets arrow use the smallest and largest values to skip row groups, but it only helps queries on the sorted columns. I sorted the GRCh38 rows by position, one chromosome at a time, and the region query took about half as long as on an unsorted file with the same rows. The other two queries did not get faster. It is only worth doing if you look up a lot of regions.
+
+## Further reading
+
+* [Arrow chapter in R for Data Science](https://r4ds.hadley.nz/arrow), where I first learned about using {arrow} with {dplyr}
+* [{arrow} documentation](https://arrow.apache.org/docs/r/)
+* [ClinVar README](https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/README), which describes every column in the table
