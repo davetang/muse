@@ -239,9 +239,71 @@ cat("LRT p-value:", round(lrt_p_value, 4), "\n")
 cat("prop.test p-value:", round(prop_test$p.value, 4), "\n")
 ```
 
+### Why are the p-values different?
+
+The exact test and the likelihood ratio test give similar p-values for 65 heads in 100 flips. With less data they can be quite different. Compare them for every result from 5 to 10 heads in 10 flips. By symmetry, 3 heads is the same as 7 heads.
+
+```{r lrt_vs_exact}
+get_lrt_p <- function(heads, flips){
+  log_ratio <- dbinom(heads, flips, heads / flips, log = TRUE) - dbinom(heads, flips, 0.5, log = TRUE)
+  pchisq(2 * log_ratio, df = 1, lower.tail = FALSE)
+}
+
+# for a fair coin, this is the same as binom.test() but faster
+get_exact_p <- function(heads, flips){
+  pmin(1, 2 * pbinom(pmin(heads, flips - heads), size = flips, prob = 0.5))
+}
+
+tibble(heads = 5:10) |>
+  mutate(
+    lrt = round(get_lrt_p(heads, 10), 4),
+    exact = round(get_exact_p(heads, 10), 4)
+  ) |>
+  as.data.frame()
+```
+
+The exact test adds up the probabilities of all the results that are at least as far from 5 heads as the one that we got. For 7 heads, that is 7 or more, and 3 or fewer. The number of heads has to be a whole number, so with only 10 flips the p-value moves in large steps. The chi-squared distribution is a smooth curve that ignores the steps, and here it gives a p-value that is too small for every result except 5 heads.
+
+This matters for 8 heads. The likelihood ratio test gives a p-value just below 0.05, but a fair coin is at least this lopsided `r round(100 * get_exact_p(8, 10), 1)`% of the time.
+
+Does the approximation get better with more flips? If the coin is fair, a test that uses a cut-off of 0.05 should be wrong 5% of the time. The real figure doesn't need a simulation: add up the probabilities of all the results that have a p-value below 0.05.
+
+```{r false_positive_rate, fig.width=8, fig.height=4}
+false_positive_rate <- function(p_value, flips){
+  results <- 0:flips
+  sum(dbinom(results, size = flips, prob = 0.5)[p_value(results, flips) < 0.05])
+}
+
+rates <- tibble(flips = 5:300) |>
+  mutate(
+    lrt = map_dbl(flips, \(n) false_positive_rate(get_lrt_p, n)),
+    exact = map_dbl(flips, \(n) false_positive_rate(get_exact_p, n))
+  )
+lrt_100_to_300 <- range(rates$lrt[rates$flips >= 100])
+
+rates |>
+  pivot_longer(-flips, names_to = "test", values_to = "rate") |>
+  mutate(test = if_else(test == "lrt", "Likelihood ratio test", "Exact test")) |>
+  ggplot(aes(flips, 100 * rate, colour = test)) +
+  geom_hline(yintercept = 5, linetype = "dashed", colour = "grey40") +
+  geom_line() +
+  scale_colour_manual(values = c("Likelihood ratio test" = "#257de0", "Exact test" = "#ec4647")) +
+  labs(x = "Number of flips", y = "Fair coins called biased (%)", colour = NULL,
+       title = "How often is each test wrong about a fair coin?") +
+  theme_minimal() +
+  theme(legend.position = "top")
+```
+
+With 10 flips, the likelihood ratio test is wrong `r round(100 * rates$lrt[rates$flips == 10], 1)`% of the time. Between 100 and 300 flips it is wrong `r round(100 * lrt_100_to_300[1], 1)`% to `r round(100 * lrt_100_to_300[2], 1)`% of the time. The lines zigzag because of the steps. The exact test is never wrong more than 5% of the time, but it is usually too cautious, so it will miss some biased coins.
+
+The improvement is around the cut-off of 0.05. Very small p-values are still off: with 700 heads in 1,000 flips, the exact p-value is `r round(get_exact_p(700, 1000) / get_lrt_p(700, 1000), 1)` times the approximate one. Both are tiny, so it doesn't matter.
+
+For coin flips, use the exact test. The likelihood ratio test is useful because it works for many other models, including ones without an exact test. It is also used to find differentially expressed genes, where it can give too many false positives if there are few samples. The reason there is different: it treats the estimated variability of each gene as if it were the true value ([edgeR versus DESeq2](edger_vs_deseq2.html)).
+
 ## Summary
 
 * The **test statistic** summarises data in a way that helps detect departures from the null hypothesis.
 * The **null distribution** shows what values we'd expect by chance alone.
 * The **LRT** is a principled way to compare models by looking at their relative likelihoods.
 * Under regularity conditions, the LRT statistic has a known null distribution (chi-squared), making it easy to calculate p-values.
+* The chi-squared distribution is an **approximation**, and it is [poor with little data](#why-are-the-p-values-different). With only 10 flips, the LRT calls a fair coin biased `r round(100 * rates$lrt[rates$flips == 10], 1)`% of the time instead of 5%, so use the exact test for coin flips.

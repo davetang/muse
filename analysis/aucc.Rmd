@@ -1,0 +1,654 @@
+---
+title: "Area Under the Concordance Curve"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+How well do two rankings of the same genes agree? The Area Under the Concordance Curve (AUCC) counts the genes shared by the top of both lists at every cutoff (top 1, top 2, $\ldots$, top $K$) and summarises the counts as a single number in $[0, 1]$. This post explains how to calculate it and what counts as a high value, and then uses it to compare five ways of finding differentially expressed (DE) genes.
+
+* Two random lists don't have an AUCC of 0. They score about $2K/(3N)$, where $N$ is the number of genes. That is 0.33 for the top 500 of 1,000 genes, and 0.02 for the top 500 of 20,000.
+* Very different curves can have the same AUCC, so plot the curve as well.
+* A version that uses the Jaccard index has a lower random baseline, but that doesn't make it better. What really differs is that it gives more weight to the very top of the lists.
+* **A high AUCC doesn't mean that the results are right.** {edgeR}, {limma}, and {DESeq2} agreed nearly as well when I compared normal samples with other normal samples as when I compared cancer with normal.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are. {statmod} is needed for `robust = TRUE` in {edgeR}.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "limma", "edgeR", "DESeq2", "statmod")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages. {tidyverse} is last because {DESeq2} loads packages that mask some of its functions.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(limma)
+library(edgeR)
+library(DESeq2)
+library(tidyverse)
+theme_set(theme_minimal())
+```
+
+## Introduction
+
+Think of two critics independently ranking the same 1,000 films from best to worst. You want to know how much they agree. One way is to pick an arbitrary threshold -- say the top 100 films -- and count the overlap. But that is sensitive to the choice of threshold and ignores whether agreement is concentrated in the very top ranks or spread evenly throughout. Instead, slide the threshold from 1 to some chosen maximum $K$, one step at a time: how many films appear in both top-1 lists? Both top-2 lists? Both top-3 lists? And so on up to top-$K$. The overlap at every step traces a curve; the AUCC is the area under that curve, normalised so that perfect agreement scores 1.
+
+Reducing the curve to a single number also discards information. Two pairs of critics could have the same AUCC yet very different profiles -- one pair might agree closely on the top films and diverge after that, another might show moderate agreement throughout ([example below](#same-aucc-different-curves)). The scalar summary is most useful when comparing many pairs of methods at once; for any individual comparison, the full curve is more revealing.
+
+[Soneson and Robinson (2018)](https://doi.org/10.1038/nmeth.4612) proposed the AUCC to compare DE methods for single-cell data. It is related to the correspondence at the top (CAT) plot of [Irizarry et al. (2005)](https://doi.org/10.1038/nmeth756), which shows the proportion of genes in common instead of the number. [Squair et al. (2021)](https://doi.org/10.1038/s41467-021-25960-2) used the AUCC to compare single-cell results with bulk RNA-seq of the same populations of cells.
+
+Let $L_1$ and $L_2$ be two ranked lists of $N$ genes, ordered from most to least statistically significant. Define the concordance at cutoff $k$ as the size of the intersection between the top-$k$ genes in each list:
+
+$$C(k) = \left| L_1[1:k] \cap L_2[1:k] \right|$$
+
+A perfectly concordant pair ($L_1 = L_2$) satisfies $C(k) = k$ for all $k$. The concordance curve plots $C(k)$ against $k$; the area under the diagonal ($C(k) = k$) is the maximum achievable.
+
+The raw area under the concordance curve for cutoffs $k = 1, \ldots, K$ is:
+
+$$\text{Area} = \sum_{k=1}^{K} C(k)$$
+
+The maximum possible area (perfect concordance) is:
+
+$$\text{Area}_{\max} = \sum_{k=1}^{K} k = \frac{K(K+1)}{2}$$
+
+The **AUCC** is the normalised area:
+
+$$\text{AUCC} = \frac{\displaystyle\sum_{k=1}^{K} C(k)}{\dfrac{K(K+1)}{2}} \in [0, 1]$$
+
+This is the version used by Squair et al. Soneson and Robinson join the points with straight lines and divide by $K^2/2$, but that hardly matters: with $K = 500$, the two versions can't differ by more than 0.001.
+
+## Implementation
+
+Two functions cover everything needed: one to compute the full concordance curve as a data frame, and one to reduce it to the scalar AUCC.
+
+The obvious way to compute the curve is to call `intersect()` at every cutoff, but that repeats most of the work each time. A gene that is 3rd in one list and 10th in the other is shared from the top 10 onwards, so all we need is the later of its two ranks. Count the genes at each later rank and add them up with `cumsum()`.
+
+```{r aucc_functions}
+# Compute the concordance curve between two ranked gene lists.
+# list1, list2 : vectors of unique genes ordered from most to least significant.
+# max_k        : maximum cutoff to evaluate (default: length of shorter list).
+# Returns a data frame with columns k and overlap.
+concordance_curve <- function(list1, list2, max_k = min(length(list1), length(list2))) {
+  stopifnot(
+    !anyDuplicated(list1),
+    !anyDuplicated(list2),
+    max_k <= min(length(list1), length(list2))
+  )
+
+  # genes that are missing from list2 are NA, which tabulate() ignores
+  later_rank <- pmax(seq_along(list1), match(list1, list2))
+  data.frame(k = seq_len(max_k), overlap = cumsum(tabulate(later_rank, nbins = max_k)))
+}
+
+# Compute the scalar AUCC from two ranked gene lists.
+aucc <- function(list1, list2, max_k = min(length(list1), length(list2))) {
+  curve <- concordance_curve(list1, list2, max_k)
+  sum(curve$overlap) / sum(curve$k)
+}
+```
+
+Check the curve against the version that follows the definition literally, using two random lists of 1,000 genes.
+
+```{r check_functions}
+genes <- paste0("gene_", sprintf("%04d", 1:1000))
+
+set.seed(1984)
+list1 <- sample(genes)
+list2 <- sample(genes)
+simple_overlap <- sapply(1:500, \(k) length(intersect(list1[1:k], list2[1:k])))
+
+all.equal(simple_overlap, concordance_curve(list1, list2, 500)$overlap)
+```
+
+The results are the same, and doing it in one pass is much faster. That matters below, where I compare thousands of random lists.
+
+## Choosing K and possible values
+
+The maximum cutoff $K$ is the only free parameter in AUCC. It should reflect the number of top-ranked genes that you actually care about, and there is no standard value. Squair et al. used $K = 500$ for genes and $K = 100$ for Gene Ontology terms, and report that the exact value made little difference. Soneson and Robinson's [scripts](https://github.com/csoneson/conquer_comparison/blob/master/scripts/summarize_crossmethod_consistency.R) use 100 and 1,000. I use 500 in this post, but it is worth trying more than one.
+
+$K$ should be kept well below $N$: as $k$ approaches $N$, both top-$k$ lists are forced to converge toward full overlap simply because there are fewer and fewer genes left to exclude, which inflates the AUCC without reflecting genuine agreement in the rankings.
+
+$K$ also decides which values are possible. $C(k)$ is always a whole number and the denominator is fixed, so AUCC can only take the discrete values $0, \frac{1}{K(K+1)/2}, \frac{2}{K(K+1)/2}, \ldots, 1$. That is $K(K+1)/2 + 1$ values. With $K = 2$ there are only four, $\{0, \frac{1}{3}, \frac{2}{3}, 1\}$, and 0.5 is not achievable. With $K = 500$ there are `r format(500 * 501 / 2 + 1, big.mark = ",")`, so AUCC is effectively continuous.
+
+The formula only holds if $K$ is at most half of $N$. After that the two lists have to overlap, because there aren't enough genes for them not to, and the lowest values become impossible.
+
+## Understanding the AUCC scale
+
+### Perfect concordance
+
+When both lists have exactly the same ranking, $C(k) = k$ at every cutoff and AUCC = 1.
+
+```{r perfect}
+aucc(genes, genes, max_k = 500)
+```
+
+### The random baseline
+
+A critical property: **the random baseline is not 0**, and its exact value depends on both $K$ (the maximum cutoff used) and $N$ (the total number of genes in the list). If $L_1$ and $L_2$ are independent random permutations of the same $N$-gene set, the expected overlap at cutoff $k$ follows from a simple probability argument: each of the $k$ genes in one list's top-$k$ is in the other's top-$k$ with probability $k/N$, giving:
+
+$$
+\mathbb{E}[C(k)] = k \cdot \frac{k}{N} = \frac{k^2}{N}
+$$
+
+Summing over $k = 1, \ldots, K$ and dividing by the maximum area $K(K+1)/2$:
+
+$$
+\mathbb{E}[\text{AUCC}_{\text{random}}] = \frac{\displaystyle\sum_{k=1}^{K} k^2/N}{\,K(K+1)/2\,} = \frac{K(K+1)(2K+1)/6N}{K(K+1)/2} = \frac{2K + 1}{3N}
+$$
+
+This approaches $2/3$ as $K/N \to 1$ for large $N$ (all genes evaluated). Compare it with the average of 1,000 pairs of random lists.
+
+```{r random_baseline}
+aucc_baseline <- function(K, N) (2 * K + 1) / (3 * N)
+
+K <- 500
+N <- length(genes)
+
+set.seed(1984)
+random_auccs <- replicate(1000, aucc(sample(genes), sample(genes), max_k = K))
+
+round(c(simulated = mean(random_auccs), expected = aucc_baseline(K, N), sd = sd(random_auccs)), 3)
+```
+
+The random baseline scales with $K/N$: the more of the gene list you evaluate, the higher the baseline. With the same $K$ but 20,000 genes it is only `r round(aucc_baseline(500, 20000), 3)`. An AUCC of 0.3 would be no better than random in the first case and far above it in the second, so always report $K$ and $N$ with an AUCC.
+
+A value well above the baseline means that the two rankings are related. It doesn't tell you why, which I come back to [with real data](#does-a-high-aucc-mean-that-the-results-are-right).
+
+### Can you compare datasets with different numbers of genes?
+
+The [Adjusted Rand Index](adjusted_rand_index.html) corrects for chance by subtracting the expected value and rescaling, so that random is 0 and perfect agreement is still 1. The same can be done with the AUCC:
+
+$$\text{AUCC}_{\text{corrected}} = \frac{\text{AUCC} - \mathbb{E}[\text{AUCC}_{\text{random}}]}{1 - \mathbb{E}[\text{AUCC}_{\text{random}}]}$$
+
+Is that enough to make values from different datasets comparable? Simulate pairs of scores that always have the same correlation (0.6), rank them, and change the number of genes. Do this with $K = 500$ and then with $K$ at 10% of the genes.
+
+```{r different_n}
+correlated_aucc <- function(K, N, correlation = 0.6) {
+  shared <- rnorm(N)
+  score <- \() sqrt(correlation) * shared + sqrt(1 - correlation) * rnorm(N)
+  aucc(order(score()), order(score()), K)
+}
+
+set.seed(1984)
+different_n <- tibble(
+  setting = rep(c("K = 500", "K = 10% of N"), each = 3),
+  N = rep(c(1000, 5000, 20000), 2),
+  K = c(500, 500, 500, 100, 500, 2000)
+) |>
+  mutate(
+    baseline = aucc_baseline(K, N),
+    AUCC = map2_dbl(K, N, \(K, N) mean(replicate(100, correlated_aucc(K, N)))),
+    corrected = (AUCC - baseline) / (1 - baseline)
+  )
+
+different_n |>
+  mutate(across(baseline:corrected, \(x) round(x, 2))) |>
+  as.data.frame()
+```
+
+The agreement is the same in every row, but with $K = 500$ the AUCC drops from `r round(different_n$AUCC[1], 2)` to `r round(different_n$AUCC[3], 2)` as the number of genes goes up. Correcting for the baseline makes the difference smaller but doesn't remove it. Using the same $K/N$ does, without any correction.
+
+So **AUCC values are only directly comparable between analyses using the same $K/N$**. This also assumes that the smaller set of genes is like a random sample of the larger one, which isn't true of a targeted panel.
+
+### Concordance spectrum
+
+Compare three scenarios using 1,000 genes and $K = 500$:
+
+- **High concordance**: both lists share the same 200 "truly DE" genes at the top, with the rest randomly ordered.
+- **Low concordance**: each list has a different random half of the true genes at the top, with the rest randomly ordered.
+- **No concordance**: both lists are random permutations.
+
+```{r concordance_spectrum}
+true_de <- genes[1:200]
+null_genes <- genes[201:1000]
+
+find_all <- function() c(sample(true_de), sample(null_genes))
+find_half <- function() {
+  found <- sample(true_de, 100)
+  c(found, sample(setdiff(genes, found)))
+}
+
+set.seed(1984)
+scenarios <- list(
+  "High concordance" = list(find_all(), find_all()),
+  "Low concordance" = list(find_half(), find_half()),
+  "No concordance" = list(sample(genes), sample(genes))
+)
+
+spectrum <- sapply(scenarios, \(x) aucc(x[[1]], x[[2]], K))
+round(spectrum, 3)
+```
+
+```{r plot_spectrum, fig.width=7, fig.height=5}
+map(scenarios, \(x) concordance_curve(x[[1]], x[[2]], K)) |>
+  list_rbind(names_to = "scenario") |>
+  ggplot(aes(k, overlap)) +
+  geom_line(data = tibble(k = 1:K, overlap = k), linetype = "dashed") +
+  geom_line(aes(colour = scenario), linewidth = 1) +
+  geom_line(data = tibble(k = 1:K, overlap = k^2 / N), linetype = "dotted", linewidth = 0.8) +
+  annotate("text", x = 365, y = 400, label = "Identical lists", hjust = 1) +
+  annotate("text", x = 400, y = 90, label = "Random lists\n(expected)", hjust = 0) +
+  scale_colour_manual(values = c("High concordance" = "#257de0", "Low concordance" = "#ec4647",
+                                 "No concordance" = "grey60")) +
+  labs(x = "Number of top genes (k)", y = "Genes in common, C(k)", colour = NULL,
+       title = "Concordance curves") +
+  theme(legend.position = "top")
+```
+
+The high concordance curve touches the diagonal at $k = 200$, where both lists contain exactly the same genes. It is below the diagonal everywhere else because the order within the 200 genes is random, and so is everything after them. That is why the AUCC is `r round(spectrum[["High concordance"]], 2)` and not 1. The number alone wouldn't tell you that there are 200 shared genes, but the curve does. The low concordance curve starts in the same way, because the top 100 genes of each list are true genes, and then falls back towards the random line.
+
+What if one list has all the true genes at the top and the other is random? Repeat this 1,000 times.
+
+```{r one_good_list}
+set.seed(1984)
+one_good_list <- replicate(1000, aucc(find_all(), sample(genes), K))
+round(mean(one_good_list), 3)
+```
+
+This is the same as two random lists. The AUCC only measures agreement, so it can't tell you that one of the lists was perfect.
+
+### Same AUCC, different curves
+
+Back to the film critics, with $K = 100$. The first pair has the same top seven films and nothing else in common in the top 100. The second pair agrees on every seventh film: the 7th, 14th, 21st, and so on.
+
+```{r same_aucc}
+films <- 1:1000
+
+# keep the films at these ranks and swap the rest of the top 100 with films from further down
+keep_ranks <- function(ranks) {
+  others <- setdiff(1:100, ranks)
+  new_list <- films
+  new_list[c(others, others + 100)] <- films[c(others + 100, others)]
+  new_list
+}
+
+critics <- list(
+  "Same top seven films" = keep_ranks(1:7),
+  "Every seventh film" = keep_ranks(seq(7, 100, by = 7))
+)
+critic_curves <- map(critics, \(x) concordance_curve(films, x, 100))
+
+sapply(critics, \(x) aucc(films, x, 100))
+sapply(critic_curves, \(x) c(top_10 = x$overlap[10], top_100 = x$overlap[100]))
+```
+
+```{r plot_same_aucc, fig.width=8, fig.height=4}
+critic_curves |>
+  list_rbind(names_to = "critics") |>
+  mutate(critics = factor(critics, levels = names(critic_curves))) |>
+  ggplot(aes(k, overlap, fill = critics, colour = critics)) +
+  geom_area(alpha = 0.3, linewidth = 1) +
+  facet_wrap(~critics) +
+  scale_fill_manual(values = c("#257de0", "#ec4647"), aesthetics = c("fill", "colour"), guide = "none") +
+  labs(x = "Number of top films (k)", y = "Films in common, C(k)",
+       title = "Two pairs of critics with the same AUCC")
+```
+
+The areas are exactly the same. But if you only watch ten films a year, the first pair agrees on seven of them and the second pair on just one.
+
+## Jaccard curve
+
+Instead of summing raw overlap counts at each cutoff, we can normalise each step by dividing the intersection by the union of the two top-$k$ sets. Since both lists contain exactly $k$ genes at cutoff $k$, the union has size $2k - C(k)$, giving the Jaccard index at cutoff $k$:
+
+$$J(k) = \frac{C(k)}{2k - C(k)}$$
+
+$J(k)$ always lies in $[0, 1]$ regardless of $k$, so every cutoff contributes equally when summing the curve. The area under the Jaccard curve (AUJC) is normalised by $K$ (the maximum possible area when $J(k) = 1$ for all $k$):
+
+$$\text{AUJC} = \frac{\displaystyle\sum_{k=1}^{K} J(k)}{K} \in [0, 1]$$
+
+```{r jaccard_functions}
+jaccard_curve <- function(list1, list2, max_k) {
+  concordance_curve(list1, list2, max_k) |>
+    mutate(jaccard = overlap / (2 * k - overlap))
+}
+
+aujc <- function(list1, list2, max_k) mean(jaccard_curve(list1, list2, max_k)$jaccard)
+```
+
+### Comparison with AUCC
+
+Using the same three scenarios as before:
+
+```{r compare_scalar}
+sapply(scenarios, \(x) c(AUCC = aucc(x[[1]], x[[2]], K), AUJC = aujc(x[[1]], x[[2]], K))) |>
+  round(3)
+```
+
+Both metrics agree on the ordering of scenarios, but AUJC is lower, and so is its random baseline. For random lists $C(k)$ is around $k^2/N$. Put that into $J(k)$ to get $k/(2N - k)$, and take the average:
+
+$$
+\mathbb{E}[\text{AUJC}_{\text{random}}] \approx \frac{1}{K} \sum_{k=1}^{K} \frac{k}{2N - k}
+$$
+
+If $K$ is much smaller than $N$, the $k$ in the denominator hardly matters and this is roughly $(K+1)/(4N)$. Compare both with random lists.
+
+```{r jaccard_baseline}
+aujc_baseline <- function(K, N) mean(1:K / (2 * N - 1:K))
+
+set.seed(1984)
+random_aujcs <- replicate(1000, aujc(sample(genes), sample(genes), K))
+
+c(simulated = mean(random_aujcs), baseline = aujc_baseline(K, N), rough = (K + 1) / (4 * N)) |>
+  round(3)
+
+# how far off is the rough version when there are more genes?
+tibble(N = c(1000, 2000, 5000, 10000, 20000), K = 500) |>
+  mutate(
+    baseline = map2_dbl(K, N, aujc_baseline),
+    rough = (K + 1) / (4 * N),
+    percent_too_low = 100 * (1 - rough / baseline),
+    across(baseline:rough, \(x) round(x, 4)),
+    percent_too_low = round(percent_too_low, 1)
+  ) |>
+  as.data.frame()
+```
+
+The rough version is fine when $K$ is 10% of $N$ or less, but not here, where $K$ is half of $N$.
+
+A lower baseline doesn't make the AUJC better. At any cutoff, $J(k)$ and the proportion of shared genes, $C(k)/k$, always go up and down together, so what really differs is the weighting. The AUCC is an average of $C(k)/k$ in which each cutoff has a weight of $k$. The AUJC gives every cutoff the same weight, so it depends more on the very top of the lists. The AUCC is a sensible default, because it is the one that other people report. The AUJC is a better choice if you mostly care about the first few genes.
+
+## A real example: DE methods
+
+Which DE methods rank genes in a similar way? Use the same data and design as [edgeR versus DESeq2](edger_vs_deseq2.html): RNA-seq of [lung adenocarcinoma and normal lung](https://zenodo.org/records/24731121) from four patients (GSE40419). The design includes the patient, so each cancer sample is compared with the normal sample from the same person.
+
+```{r gene_counts}
+my_url <- "https://zenodo.org/records/24731121/files/rsem.merged.gene_counts.tsv?download=1"
+my_file <- "data/24731121_rsem.merged.gene_counts.tsv"
+if (!file.exists(my_file)) {
+  download.file(url = my_url, destfile = my_file, mode = "wb")
+}
+
+samples <- tibble(
+  run_id = c("ERR164473", "ERR164474", "ERR164475", "ERR164476", "ERR164550", "ERR164551", "ERR164552", "ERR164554"),
+  patient = factor(rep(c("C1", "C2", "C3", "C5"), 2)),
+  group = factor(rep(c("normal", "cancer"), each = 4), levels = c("normal", "cancer"))
+)
+
+gene_counts <- read_tsv(my_file, show_col_types = FALSE)
+counts <- round(as.matrix(gene_counts[, samples$run_id]))
+storage.mode(counts) <- "integer"
+dimnames(counts) <- list(gene_counts$gene_id, paste(samples$patient, samples$group, sep = "_"))
+
+counts <- counts[filterByExpr(counts, group = samples$group), ]
+dim(counts)
+```
+
+I will compare five methods:
+
+* `edgeR_QL`: the {edgeR} quasi-likelihood F-test
+* `edgeR_LRT`: the {edgeR} likelihood ratio test
+* `limma`: `voomLmFit()`, which the {limma} authors now recommend instead of `voom()`
+* `DESeq2`: the {DESeq2} Wald test
+* `t_test`: an ordinary t-test on log counts per million, one gene at a time (with this design, a paired t-test). The other four all share information between genes to get a better estimate of the variance.
+
+```{r run_methods}
+de_methods <- c("edgeR_QL", "edgeR_LRT", "limma", "DESeq2", "t_test")
+
+# test the last coefficient of the design; returns one column of p-values per method
+run_methods <- function(counts, design) {
+  last <- ncol(design)
+  y <- DGEList(counts) |> normLibSizes() |> estimateDisp(design, robust = TRUE)
+
+  ql <- glmQLFit(y, design, robust = TRUE) |> glmQLFTest(coef = last)
+  lrt <- glmFit(y, design) |> glmLRT(coef = last)
+  voom_fit <- voomLmFit(y, design) |> eBayes()
+  dds <- DESeqDataSetFromMatrix(counts, data.frame(row.names = colnames(counts)), design) |>
+    DESeq(quiet = TRUE)
+
+  gene_fit <- lmFit(cpm(y, log = TRUE), design)
+  t_statistic <- gene_fit$coefficients[, last] / (gene_fit$stdev.unscaled[, last] * gene_fit$sigma)
+
+  data.frame(
+    gene = rownames(counts),
+    log2fc = ql$table$logFC,
+    edgeR_QL = ql$table$PValue,
+    edgeR_LRT = lrt$table$PValue,
+    limma = voom_fit$p.value[, last],
+    DESeq2 = results(dds)$pvalue,
+    t_test = 2 * pt(-abs(t_statistic), df = gene_fit$df.residual)
+  )
+}
+
+cancer <- run_methods(counts, model.matrix(~ patient + group, data = samples))
+
+# genes without a p-value
+colSums(is.na(cancer[de_methods]))
+```
+
+### What to rank by
+
+Use the p-values and not the adjusted p-values. Adjusted p-values have many ties, and `order()` leaves ties in their original order, which is usually the same for both lists. Here are two sets of random p-values that have nothing to do with each other.
+
+```{r ties}
+set.seed(1984)
+random_p <- replicate(2, runif(20000), simplify = FALSE)
+bonferroni <- map(random_p, \(p) p.adjust(p, method = "bonferroni"))
+
+ties <- c(
+  p_value = aucc(order(random_p[[1]]), order(random_p[[2]]), K),
+  bonferroni = aucc(order(bonferroni[[1]]), order(bonferroni[[2]]), K)
+)
+round(ties, 3)
+```
+
+Nearly all of the Bonferroni-adjusted p-values are 1, so both "rankings" are just the order of the genes in the table, and the AUCC is `r round(ties[["bonferroni"]], 3)`. [`FindMarkers()`](https://satijalab.org/seurat/reference/findmarkers) in {Seurat} uses this correction for `p_val_adj`. Unadjusted p-values can have ties too, for example if several are so small that they are stored as 0. Squair et al. [broke ties](https://github.com/neurorestore/DE-analysis/blob/master/R/functions/calculate_overlap.R) using the size of the test statistic.
+
+There is also a choice to make about genes that only one method reports. {DESeq2}, for example, doesn't give a p-value to genes with an extreme outlier. Squair et al. only used the genes in both lists, which asks if the methods agree about the genes that they both tested. Soneson and Robinson [gave missing genes a p-value of 1](https://github.com/csoneson/conquer_comparison/blob/master/scripts/calculate_concordances.R), so that they are ranked last and a difference in filtering counts as a disagreement. Here I filtered the genes first and every method has a p-value for every gene, so it doesn't matter.
+
+### Do the methods agree?
+
+```{r method_aucc}
+rank_genes <- function(results) {
+  map(set_names(de_methods), \(m) results$gene[order(results[[m]])])
+}
+
+cancer_ranked <- rank_genes(cancer)
+cancer_aucc <- sapply(cancer_ranked, \(x) sapply(cancer_ranked, \(y) aucc(x, y, K)))
+round(cancer_aucc, 2)
+```
+
+With `r format(nrow(counts), big.mark = ",")` genes the random baseline is `r round(aucc_baseline(K, nrow(counts)), 3)`, so all of the methods agree far more than expected by chance. The four methods that share information between genes agree closely, and the t-test is the odd one out.
+
+The quasi-likelihood F-test is more similar to {limma} (`r round(cancer_aucc["edgeR_QL", "limma"], 2)`) than to the other {edgeR} test (`r round(cancer_aucc["edgeR_QL", "edgeR_LRT"], 2)`). This fits what I found in [edgeR versus DESeq2](edger_vs_deseq2.html): the test matters more than the package. The F-test and {limma} both allow for the uncertainty in the variance of each gene, whereas the likelihood ratio test and the {DESeq2} Wald test don't.
+
+Now look at the curves. Dividing by $k$ makes it easier to see the top of the lists, and gives the CAT plot of Irizarry et al.
+
+```{r plot_methods, fig.width=8, fig.height=4.5}
+method_pairs <- list(
+  "edgeR_QL and limma" = c("edgeR_QL", "limma"),
+  "edgeR_LRT and DESeq2" = c("edgeR_LRT", "DESeq2"),
+  "edgeR_QL and DESeq2" = c("edgeR_QL", "DESeq2"),
+  "limma and t_test" = c("limma", "t_test")
+)
+
+map(method_pairs, \(m) concordance_curve(cancer_ranked[[m[1]]], cancer_ranked[[m[2]]], K)) |>
+  list_rbind(names_to = "pair") |>
+  mutate(pair = factor(pair, levels = names(method_pairs))) |>
+  ggplot(aes(k, overlap / k, colour = pair)) +
+  geom_line(linewidth = 0.8) +
+  scale_colour_manual(values = c("#257de0", "#ec4647", "#f47230", "grey60")) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Number of top genes (k)", y = "Proportion in common, C(k) / k", colour = NULL,
+       title = "Agreement between DE methods")
+```
+
+The red line starts above the blue line, and they cross before the top 100. Does the choice of $K$ matter, then? Calculate the AUCC for every pair of methods, leaving out the t-test, using different values of $K$.
+
+```{r different_k}
+all_pairs <- function(rankings, max_k) {
+  combn(de_methods, 2, simplify = FALSE) |>
+    map(\(m) tibble(method1 = m[1], method2 = m[2], AUCC = aucc(rankings[[m[1]]], rankings[[m[2]]], max_k))) |>
+    list_rbind() |>
+    mutate(with_t_test = method2 == "t_test")
+}
+
+map(c(100, 200, 500, 1000), \(max_k) mutate(all_pairs(cancer_ranked, max_k), K = max_k)) |>
+  list_rbind() |>
+  filter(!with_t_test) |>
+  mutate(AUCC = round(AUCC, 2)) |>
+  pivot_wider(id_cols = c(method1, method2), names_from = K, values_from = AUCC, names_prefix = "K_") |>
+  as.data.frame()
+```
+
+Yes. With $K = 100$ the closest pair is the likelihood ratio test and {DESeq2}, and from $K = 200$ it is the quasi-likelihood F-test and {limma}. The AUCC also goes up with $K$ for most pairs, because the methods agree less about the very top genes than about the rest.
+
+### Does a high AUCC mean that the results are right?
+
+Not by itself. All five methods used the same samples, so they also share the same noise. To show this, compare normal samples with normal samples. There are three ways to divide the four normal samples into two groups of two. The groups are made up, so none of the genes should be DE because of the group.
+
+```{r mock}
+normal_counts <- counts[, samples$group == "normal"]
+
+mock_groups <- list(
+  "C1 and C2 v C3 and C5" = c("a", "a", "b", "b"),
+  "C1 and C3 v C2 and C5" = c("a", "b", "a", "b"),
+  "C1 and C5 v C2 and C3" = c("a", "b", "b", "a")
+)
+mock <- map(mock_groups, \(g) run_methods(normal_counts, model.matrix(~ g)))
+```
+
+A better test is to use the same method on different patients. Compare cancer with normal in two of the patients, and then again in the other two. Divide the patients in the same three ways.
+
+```{r different_patients}
+two_patients <- function(patients) {
+  use <- samples$patient %in% patients
+  run_methods(counts[, use], model.matrix(~ patient + group, data = droplevels(samples[use, ])))
+}
+
+patients_aucc <- map(mock_groups, function(g) {
+  half_1 <- two_patients(levels(samples$patient)[g == "a"])
+  half_2 <- two_patients(levels(samples$patient)[g == "b"])
+  ranked_1 <- rank_genes(half_1)
+  ranked_2 <- rank_genes(half_2)
+
+  map(set_names(de_methods), function(m) {
+    shared <- intersect(ranked_1[[m]][1:K], ranked_2[[m]][1:K])
+    # use the fold changes from {edgeR} for all of the methods
+    direction_1 <- sign(half_1$log2fc[match(shared, half_1$gene)])
+    direction_2 <- sign(half_2$log2fc[match(shared, half_2$gene)])
+    tibble(
+      AUCC = aucc(ranked_1[[m]], ranked_2[[m]], K),
+      percent_same_direction = 100 * mean(direction_1 == direction_2)
+    )
+  }) |>
+    list_rbind(names_to = "method")
+}) |>
+  list_rbind(names_to = "patients")
+
+patients_aucc |>
+  mutate(AUCC = round(AUCC, 3)) |>
+  pivot_wider(id_cols = method, names_from = patients, values_from = AUCC) |>
+  as.data.frame()
+```
+
+Put the three kinds of comparison together.
+
+```{r plot_comparisons, fig.width=8, fig.height=4}
+cancer_pairs <- all_pairs(cancer_ranked, K)
+mock_pairs <- map(mock, \(x) all_pairs(rank_genes(x), K)) |> list_rbind()
+
+comparisons <- list(
+  "Two methods, same samples\ncancer v normal" = cancer_pairs,
+  "Two methods, same samples\nnormal v normal" = mock_pairs,
+  "One method, different patients\ncancer v normal" = mutate(patients_aucc, with_t_test = method == "t_test")
+) |>
+  list_rbind(names_to = "comparison") |>
+  mutate(comparison = fct_rev(fct_inorder(comparison)))
+
+ggplot(comparisons, aes(AUCC, comparison, colour = with_t_test)) +
+  geom_vline(xintercept = aucc_baseline(K, nrow(counts)), linetype = "dashed") +
+  geom_point(size = 3, alpha = 0.7) +
+  scale_colour_manual(values = c("FALSE" = "#257de0", "TRUE" = "grey60"),
+                      labels = c("Methods that share information between genes", "With the t-test")) +
+  scale_x_continuous(limits = c(0, 1)) +
+  labs(x = "AUCC (K = 500)", y = NULL, colour = NULL,
+       title = "Methods agree even when the groups are made up",
+       subtitle = "The dashed line is the random baseline") +
+  theme(legend.position = "top")
+```
+
+```{r comparison_ranges}
+comparison_ranges <- comparisons |>
+  filter(!with_t_test) |>
+  summarise(lowest = min(AUCC), highest = max(AUCC), .by = comparison) |>
+  mutate(comparison = str_replace(comparison, "\n", ", "), across(where(is.numeric), \(x) round(x, 2)))
+
+as.data.frame(comparison_ranges)
+```
+
+The table leaves out the t-test. The methods agree nearly as well when the groups are made up as they do for cancer versus normal. A high AUCC between methods says that they use the same data in the same way. It doesn't say that the groups really differ.
+
+Do the methods report significant genes in the made-up groups?
+
+```{r mock_significant}
+map(mock, function(x) {
+  significant <- map(x[de_methods], \(p) p.adjust(p, method = "BH") < 0.05)
+  significant$LRT_and_DESeq2 <- significant$edgeR_LRT & significant$DESeq2
+  map(significant, \(s) sum(s, na.rm = TRUE)) |> as_tibble()
+}) |>
+  list_rbind(names_to = "groups") |>
+  as.data.frame()
+```
+
+The likelihood ratio test and {DESeq2} do in all three comparisons, and many of the genes are the same. In the first comparison they agree on hundreds of genes. One possible reason is that some of the samples contain more airway than others. Many of the cells that line the airways have cilia, so look at two cilia genes (FOXJ1 and DNAH5), a gene from another type of airway cell (SCGB1A1), and one from the alveoli (SFTPC).
+
+```{r airway_genes}
+lung_genes <- c(FOXJ1 = "ENSG00000129654", DNAH5 = "ENSG00000039139",
+                SCGB1A1 = "ENSG00000149021", SFTPC = "ENSG00000168484")
+
+log_cpm <- cpm(normLibSizes(DGEList(normal_counts)), log = TRUE)[lung_genes, ]
+
+# significant in the first comparison using both the likelihood ratio test and DESeq2
+first <- mock[[1]]
+in_both <- p.adjust(first$edgeR_LRT, method = "BH") < 0.05 & p.adjust(first$DESeq2, method = "BH") < 0.05
+
+data.frame(round(log_cpm, 1), significant = lung_genes %in% first$gene[in_both], row.names = names(lung_genes))
+```
+
+The airway genes are much higher in the samples from C3 and C5, so these pieces of normal lung probably contained more airway. The likelihood ratio test and {DESeq2} both call all three of them significant, but not the gene from the alveoli. The methods agree because the samples really are different. But that has nothing to do with the groups, which I made up, and a paper that said it did would be wrong whichever method it used.
+
+Now look at the bottom row of the plot. With different patients, the AUCCs are only `r comparison_ranges$lowest[3]` to `r comparison_ranges$highest[3]`, again leaving out the t-test. That looks poor next to the other rows, but it is much better evidence, because the two lists don't share any samples. It is still more than ten times the random baseline, and nearly all of the shared genes change in the same direction (at least `r floor(min(patients_aucc$percent_same_direction[patients_aucc$method != "t_test"]))`% for each method). The AUCC ignores direction, so this has to be checked separately. The t-test is little better than random. With two patients it has only one degree of freedom left to estimate the variance of each gene.
+
+{DESeq2} had the highest AUCC all three times, but four patients aren't enough to choose a method. A method can also agree with itself because it always prefers the same kind of genes; Squair et al. found that methods that compare individual cells favour highly expressed genes, for example.
+
+## Using the AUCC
+
+* Report $K$ and the number of genes along with the AUCC, and try more than one $K$.
+* Plot the curves if you only have a few comparisons. $C(k)/k$ is easier to read than $C(k)$ when the lists agree closely.
+* Use the same $K/N$ to compare datasets with different numbers of genes.
+* Rank by p-values that aren't adjusted, and decide what to do about ties and missing genes before you start.
+* Use it to find out which methods behave alike, not which one is right. For that you need something independent, such as other samples, another technology, or data where the answer is known.
+
+## Further reading
+
+* [Bias, robustness and scalability in single-cell differential expression analysis](https://doi.org/10.1038/nmeth.4612), where the AUCC comes from
+* [Confronting false discoveries in single-cell differential expression](https://doi.org/10.1038/s41467-021-25960-2), which uses the AUCC to compare single-cell and bulk RNA-seq
+* [Multiple-laboratory comparison of microarray platforms](https://doi.org/10.1038/nmeth756), the source of the CAT plot
+* [A similarity measure for indefinite rankings](https://www.williamwebber.com/research/papers/wmz10_tois.pdf), on the average overlap (the plain average of $C(k)/k$) and an extension called rank-biased overlap, which also gives more weight to the top of the lists
+* [edgeR versus DESeq2](edger_vs_deseq2.html), my longer comparison of the two packages on the same data

@@ -1,0 +1,418 @@
+---
+title: "What does modelling mean?"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+What does it mean when we say modelling?
+
+In everyday language, a **model** is a simplified representation of something more complex. Think about a globe sitting on a desk. It's a model of Earth. It doesn't capture every mountain, river, or city, but it captures enough of the essential features (shape, continents, oceans) to be useful for understanding geography.
+
+Statistical and machine learning models work the same way. They are simplified mathematical descriptions of real-world phenomena. We use them to **understand** (what factors influence an outcome?) and to **predict** (given new information, what outcome should we expect?).
+
+This post covers how to fit a model, check it, and compare it with other models, and ends with a guide to [which model to use](#which-model-should-i-use) for different kinds of data. Some of the things that I found along the way:
+
+* With 50 cars, the error of the same model could be as low as 8 feet or as high as 23 feet, depending on which cars were in the test set.
+* A straight line and a curve described the stopping distances of those cars about equally well, but at twice the highest speed in the data their predictions were over 100 feet apart.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(tidyverse)
+theme_set(theme_minimal())
+```
+
+## The map analogy
+
+The statistician George Box used this as a heading in a [1979 paper](https://doi.org/10.1016/B978-0-12-438150-6.50018-2):
+
+> All models are wrong but some are useful
+
+Consider a map of a city. The map is "wrong" in the sense that it's not actually the city. It leaves out buildings, people, sounds, smells, and countless details. But the map is incredibly useful for navigation.
+
+Similarly, a statistical model will never perfectly capture the complexity of real data. There will always be noise, unmeasured variables, and simplifications. The goal is to capture enough of the important patterns to be useful for understanding or prediction.
+
+What matters is how a model is wrong. Box put it like this in [1976](https://doi.org/10.1080/01621459.1976.10480949): "Since all models are wrong the scientist must be alert to what is importantly wrong. It is inappropriate to be concerned about mice when there are tigers abroad."
+
+## A simple example: height and weight
+
+We might expect that taller people tend to weigh more. Here is some simulated data, so I know the truth: the average weight in kg is 0.8 times the height in cm, minus 60. Individual people differ from the average for their height, with a standard deviation of 5 kg.
+
+```{r height_weight_scatter, fig.width=6, fig.height=3.5}
+simulate_people <- function(n){
+  height <- rnorm(n, mean = 170, sd = 10)
+  weight <- 0.8 * height - 60 + rnorm(n, sd = 5)
+  data.frame(height, weight)
+}
+
+set.seed(1)
+people <- simulate_people(50)
+
+ggplot(people, aes(height, weight)) +
+  geom_point() +
+  labs(x = "Height (cm)", y = "Weight (kg)", title = "Heights and weights of 50 simulated people")
+```
+
+As height increases, weight tends to increase, but the relationship isn't perfect. (A recipe for making data, such as `simulate_people()`, is also a model, called a [generative model](generative_models.html).)
+
+### What does "fitting a model" mean?
+
+When we "fit a model", we're finding the mathematical description that best captures the pattern in our data. Here we might hypothesise that the relationship is approximately linear:
+
+$$\text{weight} = \beta_0 + \beta_1 \times \text{height} + \varepsilon$$
+
+* $\beta_0$ is the **intercept**, the average weight when height is 0. That isn't meaningful here, but if you subtract the mean height from every height first, it becomes the average weight at the average height.
+* $\beta_1$ is the **slope**, the change in the average weight for each 1 cm increase in height.
+* $\varepsilon$ is the **error**, the difference between a person's weight and the average for their height.
+
+Fitting finds the values of $\beta_0$ and $\beta_1$ that make the line fit the data as closely as possible.
+
+### How does fitting work?
+
+For linear regression, the most common method is **ordinary least squares** (OLS). For each data point, calculate the **residual**, the vertical distance between the observed value and the predicted value (the hats mean "estimated from the data"):
+
+$$\text{residual}_i = y_i - \hat{y}_i = y_i - (\hat{\beta}_0 + \hat{\beta}_1 x_i)$$
+
+OLS finds the parameter values that minimise the **sum of squared residuals**:
+
+$$\text{minimise} \sum_{i=1}^{n} (y_i - \beta_0 - \beta_1 x_i)^2$$
+
+Squaring stops positive and negative residuals from cancelling out, and penalises large errors more heavily than small ones. If the errors follow a normal distribution, it also gives the line that makes the data [most likely](likelihood.html). I worked through the calculation by hand in [another post](lm.html).
+
+```{r height_weight_fitted, fig.width=6, fig.height=3.5}
+model <- lm(weight ~ height, data = people)
+
+people$fitted <- fitted(model)
+people$residual <- residuals(model)
+
+ggplot(people, aes(height, weight)) +
+  geom_segment(aes(xend = height, yend = fitted), colour = "grey60") +
+  geom_line(aes(y = fitted), colour = "#257de0", linewidth = 1) +
+  geom_point() +
+  labs(x = "Height (cm)", y = "Weight (kg)", title = "The fitted line and the residuals")
+```
+
+The blue line is our model and the grey lines are the residuals.
+
+### Did we get the right answer?
+
+With real data you never find out, but with simulated data you can compare the estimates with the truth.
+
+```{r compare_with_truth}
+data.frame(truth = c(-60, 0.8), estimate = coef(model), confint(model), check.names = FALSE) |>
+  round(2)
+```
+
+For every 1 cm increase in height, we expect weight to increase by about `r round(coef(model)[["height"]], 2)` kg, which is close to the true value of 0.8. The last two columns are the 95% **confidence interval**, the range of values that are compatible with the data. Both intervals contain the truth. The one for the intercept is wide because nobody in the data is anywhere near 0 cm tall.
+
+What does 95% mean? Repeat the experiment 1,000 times with new people, and count how often the interval contains the true slope.
+
+```{r coverage}
+set.seed(2)
+contains_truth <- replicate(1000, {
+  interval <- confint(lm(weight ~ height, data = simulate_people(50)))["height", ]
+  interval[1] < 0.8 & interval[2] > 0.8
+})
+mean(contains_truth)
+```
+
+The method is right about 95% of the time. With real data we only have one experiment, and can't tell whether it is one of the unlucky ones.
+
+### Examining residuals
+
+We can't see the errors in real data because we don't know the true line. The residuals are our best estimates of them, so we use the residuals to check the model.
+
+```{r residual_plot, fig.width=6, fig.height=3.5}
+ggplot(people, aes(fitted, residual)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey60") +
+  geom_point() +
+  labs(x = "Fitted weight (kg)", y = "Residual (kg)", title = "Residual plot")
+```
+
+The residuals of a good model are scattered around zero without a pattern, and have about the same spread everywhere, like these. Curves, funnels, or clusters suggest that the model is missing something important.
+
+### An average or one person?
+
+There are two kinds of interval for a prediction, and they are often confused.
+
+```{r prediction_uncertainty, fig.width=7, fig.height=4}
+heights <- data.frame(height = 147:187)
+average_band <- cbind(heights, predict(model, heights, interval = "confidence"))
+person_band <- cbind(heights, predict(model, heights, interval = "prediction"))
+
+ggplot(people, aes(height)) +
+  geom_ribbon(data = person_band, aes(ymin = lwr, ymax = upr, fill = "One new person"), alpha = 0.4) +
+  geom_ribbon(data = average_band, aes(ymin = lwr, ymax = upr, fill = "The average"), alpha = 0.4) +
+  geom_line(data = average_band, aes(y = fit), colour = "#257de0", linewidth = 1) +
+  geom_point(aes(y = weight)) +
+  scale_fill_manual(values = c("The average" = "#257de0", "One new person" = "grey60")) +
+  labs(x = "Height (cm)", y = "Weight (kg)", fill = NULL, title = "95% intervals for the average and for one new person") +
+  theme(legend.position = "top")
+
+# how many of the 50 people are inside each band?
+count_inside <- function(interval){
+  band <- predict(model, people, interval = interval)
+  sum(people$weight > band[, "lwr"] & people$weight < band[, "upr"])
+}
+inside <- c(average = count_inside("confidence"), one_person = count_inside("prediction"))
+inside
+```
+
+The blue band is the 95% confidence interval for the **average** weight at each height, which is narrowest near the centre of the data. The grey band is the 95% **prediction interval** for **one new person**. Only `r inside[["average"]]` of the 50 people are inside the blue band, compared with `r inside[["one_person"]]` inside the grey band. More data would shrink the blue band but hardly change the grey one, because people of the same height don't all weigh the same.
+
+Why go through all this trouble instead of just looking at the data? Because we can't plot 20 variables at once, "0.8 kg per cm" is more useful than "weight increases with height", and a plot doesn't tell us how confident we should be.
+
+## Key components of a model
+
+A model learns its **parameters**, such as the intercept and the slope, from **data**, by making some **assumptions**.
+
+The data limit what a model can learn. If we only had data from professional basketball players, our model would not generalise well to the broader population. A model with more parameters can capture more complex patterns, but it can also learn the noise, which is called **overfitting**.
+
+The key assumptions of linear regression are often summarised as **LINE**:
+
+| Assumption | What it means | If it doesn't hold |
+|----|--------|--------------|
+| **L**inearity | The average outcome follows a straight line | Predictions are systematically wrong, and more data doesn't help |
+| **I**ndependence | One person's error tells you nothing about another person's | Standard errors are wrong, [sometimes badly](choosing_a_model.html#several-measurements-from-the-same-person-or-animal) |
+| **N**ormality | The errors follow a normal distribution | Coefficients and their confidence intervals are usually fine, unless there are few observations or extreme values. Prediction intervals can be wrong, even with a lot of data |
+| **E**qual variance | The errors have the same spread everywhere | Coefficients are still right on average, but their standard errors are wrong. Prediction intervals are too narrow in some places and too wide in others |
+
+Normality is about the errors, not the outcome or the predictors. Linearity is less strict than it sounds: you can add a term such as height squared, and it is still a linear model. A residual plot can show problems with linearity and equal variance, but to judge independence you need to know how the data were collected.
+
+## The bias-variance tradeoff
+
+When a model predicts new observations, its average squared error has three parts:
+
+$$\text{Expected squared error} = \text{Bias}^2 + \text{Variance} + \text{Irreducible noise}$$
+
+* **Bias** is the error from oversimplifying. A model that is too simple will systematically miss patterns (underfitting).
+* **Variance** is how much the predictions change from one dataset to the next. A model that is too complex will fit the noise in whatever data it is given (overfitting).
+* **Irreducible noise** is the randomness that no model can capture.
+
+A single dataset can't show bias or variance, because both are about what happens over many datasets. So simulate 1,000 datasets from the same curve and fit three models to each of them: a straight line, a quadratic, and a polynomial of degree 10.
+
+```{r bias_variance, fig.width=9, fig.height=3.5}
+truth <- function(x) 2 + 0.5 * x - 0.05 * x^2
+
+# simulate a dataset of 20 points, fit a polynomial, and predict along the whole curve
+simulate_fit <- function(dataset, degree){
+  x <- seq(0, 10, length.out = 20)
+  y <- truth(x) + rnorm(20, sd = 0.5)
+  fit <- lm(y ~ poly(x, degree))
+  new_data <- data.frame(x = seq(0, 10, by = 0.1))
+  mutate(new_data, dataset = dataset, predicted = predict(fit, new_data))
+}
+
+set.seed(42)
+predictions <- c("Straight line" = 1, "Quadratic" = 2, "Degree 10" = 10) |>
+  map(\(degree) list_rbind(map(1:1000, simulate_fit, degree = degree))) |>
+  list_rbind(names_to = "model") |>
+  mutate(model = fct_inorder(model))
+
+ggplot(predictions, aes(x, predicted)) +
+  geom_line(data = filter(predictions, dataset <= 50), aes(group = dataset), colour = "grey60", alpha = 0.4) +
+  stat_summary(fun = mean, geom = "line", colour = "#257de0", linewidth = 1.2) +
+  geom_function(fun = truth, colour = "#ec4647", linewidth = 1, linetype = "dashed") +
+  facet_wrap(~model) +
+  scale_x_continuous(breaks = c(0, 5, 10)) +
+  labs(y = "Prediction", title = "Three models fitted to many datasets",
+       subtitle = "Grey: 50 of the fits. Blue: the average of all 1,000 fits. Dashed red: the truth.")
+```
+
+The straight lines all look similar, but their average misses the curve. That is bias. The degree 10 curves are right on average, but any one of them can be far from the truth, especially near the edges. That is variance. In numbers:
+
+```{r bias_variance_table}
+predictions |>
+  summarise(average = mean(predicted), variance = var(predicted), .by = c(model, x)) |>
+  summarise(bias_squared = mean((average - truth(x))^2), variance = mean(variance), .by = model) |>
+  mutate(noise = 0.5^2, total = bias_squared + variance + noise) |>
+  mutate(across(where(is.numeric), \(x) round(x, 3))) |>
+  as.data.frame()
+```
+
+As the model gets more complex, the bias falls and the variance rises. The quadratic has the lowest error because it is just flexible enough to describe the truth. After that there is no bias left to remove, and more parameters only add variance.
+
+## Explanatory and predictive modelling
+
+**Explanatory modelling** asks what factors influence the outcome, and by how much, so the focus is on the parameters. Be careful: a parameter only describes an association. Children with bigger feet are better at reading, but only because both increase with age. To call an association a cause, you need a randomised experiment, or good reasons to believe that nothing important is missing from the model.
+
+**Predictive modelling** asks what outcome to expect for a new observation. The focus is on accuracy, and the model may be a "black box".
+
+These goals sometimes conflict, and [Shmueli (2010)](https://doi.org/10.1214/10-STS330) explains why. But a complex model doesn't always predict better than a simple one: the degree 10 polynomial above had a higher error than the quadratic.
+
+## A real example: stopping distances
+
+The built-in `cars` dataset has the speeds and stopping distances of 50 cars from the 1920s. Compare three models, plus one that always predicts the average distance as a baseline.
+
+* **line** is a straight line.
+* **quadratic** adds a term for speed squared.
+* **physics** comes from what happens when a car stops. The distances were measured from when the driver was given a signal ([page 43](https://archive.org/details/in.ernet.dli.2015.531433) of the book that the data come from). While the driver reacts, the car covers a distance that is proportional to its speed. Once the brakes are on, the distance is proportional to speed squared, like kinetic energy. A parked car needs no distance, so there is no intercept. A [later edition](https://archive.org/details/in.ernet.dli.2015.137861) of the book works out the same equation on pages 79 and 80.
+
+```{r cars_models, fig.width=8, fig.height=4.5}
+models <- list(
+  average = dist ~ 1,
+  line = dist ~ speed,
+  quadratic = dist ~ speed + I(speed^2),
+  physics = dist ~ 0 + speed + I(speed^2) # the 0 removes the intercept
+)
+fits <- map(models, \(f) lm(f, data = cars))
+
+speeds <- data.frame(speed = 0:50)
+map(fits[-1], \(fit) mutate(speeds, dist = predict(fit, speeds))) |>
+  list_rbind(names_to = "model") |>
+  mutate(model = fct_inorder(model)) |>
+  ggplot(aes(speed, dist)) +
+  geom_vline(xintercept = max(cars$speed), linetype = "dotted", colour = "grey60") +
+  geom_point(data = cars, alpha = 0.6) +
+  geom_line(aes(colour = model, linetype = model), linewidth = 1) +
+  scale_colour_manual(values = c(line = "#257de0", quadratic = "#f47230", physics = "#ec4647")) +
+  scale_linetype_manual(values = c(line = "solid", quadratic = "dashed", physics = "solid")) +
+  labs(x = "Speed (mph)", y = "Stopping distance (ft)", colour = NULL, linetype = NULL,
+       title = "Three models of stopping distance", subtitle = "There are no data to the right of the dotted line") +
+  theme(legend.position = "top")
+```
+
+### Which model fits best?
+
+Compare the fits using three common measures.
+
+```{r compare_fits}
+map(fits, \(fit) tibble(
+  coefficients = length(coef(fit)),
+  r_squared = 1 - deviance(fit) / deviance(fits$average), # 1 - residual / total sum of squares
+  AIC = AIC(fit),
+  BIC = BIC(fit)
+)) |>
+  list_rbind(names_to = "model") |>
+  mutate(r_squared = round(r_squared, 3), across(c(AIC, BIC), \(x) round(x, 1))) |>
+  as.data.frame()
+```
+
+R² is the proportion of the variance that the model explains. The quadratic has a higher R² than the line, but that was guaranteed: adding a parameter never lowers R², even if the parameter is useless. AIC and BIC are fairer because they penalise each additional parameter. Lower is better.
+
+AIC prefers the quadratic to the line by `r round(AIC(fits$line) - AIC(fits$quadratic), 1)`, but BIC prefers the line to the quadratic by `r round(BIC(fits$quadratic) - BIC(fits$line), 1)`. Differences of less than 2 are [usually considered small](mixed_effects_models.html), and an F-test of the additional term, `anova(fits$line, fits$quadratic)`, has a p-value of `r round(anova(fits$line, fits$quadratic)[2, "Pr(>F)"], 2)`. So these data don't settle whether the curve is better. (The spread also grows with speed, which breaks the equal variance assumption, so treat these numbers as approximate.)
+
+### Which model predicts best?
+
+For prediction, the key question is how well the model performs on **new data**. We typically split the data into a training set (e.g. 80%) and a test set (20%), fit the model to the training set, and evaluate it on the test set. This prevents us from being fooled by overfitting.
+
+```{r train_test_split}
+split_rmse <- function(){
+  train <- sample(nrow(cars), size = 0.8 * nrow(cars))
+  map_dbl(models, \(f){
+    fit <- lm(f, data = cars[train, ])
+    sqrt(mean((cars$dist[-train] - predict(fit, cars[-train, ]))^2))
+  })
+}
+
+set.seed(123)
+one_split <- split_rmse()
+round(one_split, 1)
+```
+
+These are root mean squared errors (RMSE), the typical size of an error in feet. The line is much better than the baseline, and also beats the quadratic. But there are only ten cars in the test set. What if we had picked ten others?
+
+```{r many_splits}
+many_splits <- replicate(1000, split_rmse())
+split_range <- apply(many_splits, 1, quantile, probs = c(0.025, 0.5, 0.975))
+round(split_range, 1)
+```
+
+The error of the line was between `r round(split_range["2.5%", "line"], 1)` and `r round(split_range["97.5%", "line"], 1)` feet in 95% of the splits. Our first split was an unlucky one, since only `r round(100 * mean(many_splits["line", ] > one_split[["line"]]))`% gave a higher error. The line beat the quadratic in only `r round(100 * mean(many_splits["line", ] < many_splits["quadratic", ]))`% of the splits.
+
+**Cross-validation** makes better use of the data. Divide the cars into ten groups (folds), hold out one fold at a time, and fit the model to the other nine, so that every car is tested once. The result still depends a little on how the folds were made, so take the average of 100 repeats.
+
+```{r cross_validation}
+cross_validate <- function(models, data, outcome, num_folds = 10){
+  fold <- sample(rep(1:num_folds, length.out = nrow(data)))
+  map_dbl(models, \(f){
+    errors <- map(1:num_folds, \(k){
+      fit <- lm(f, data = data[fold != k, ])
+      test_data <- data[fold == k, ]
+      test_data[[outcome]] - predict(fit, test_data)
+    })
+    sqrt(mean(unlist(errors)^2))
+  })
+}
+
+set.seed(123)
+cars_cv <- replicate(100, cross_validate(models, cars, "dist"))
+cv_rmse <- rowMeans(cars_cv)
+round(cv_rmse, 1)
+```
+
+The 100 results for the line are all between `r round(min(cars_cv["line", ]), 1)` and `r round(max(cars_cv["line", ]), 1)` feet, which is much more stable than a single split. The three models are within `r round(max(cv_rmse[-1]) - min(cv_rmse[-1]), 1)` feet of each other.
+
+### So which model is better?
+
+The data don't clearly favour any of the three. The physics model is slightly ahead on AIC, BIC, and cross-validation, because it fits as well as the quadratic with one parameter fewer, but the lead is too small to be convincing. There are better reasons to choose it, and they don't come from the fit.
+
+First, its parameters mean something. The coefficient for speed is `r round(coef(fits$physics)[["speed"]], 2)` feet per mph, which is a reaction time of `r round(coef(fits$physics)[["speed"]] * 3600 / 5280, 1)` seconds. That is believable for a driver, although the confidence interval is wide (`r paste(round(confint(fits$physics)["speed", ] * 3600 / 5280, 1), collapse = " to ")` seconds).
+
+Second, it makes sense outside the data. The line predicts that a parked car needs `r round(predict(fits$line, data.frame(speed = 0)))` feet to stop. At 50 mph, twice the highest speed in the data, it predicts `r round(predict(fits$line, data.frame(speed = 50)))` feet and the physics model predicts `r round(predict(fits$physics, data.frame(speed = 50)))`. The data can't say which is right because there are no cars at that speed. All we have there is our reason for choosing the model.
+
+## Which model should I use?
+
+A city needs more than one map. A tourist map and an underground map leave out different things, and which one is more useful depends on where you are going. In the same way, the right model depends on the type of outcome and on how the data were collected.
+
+| What you have | Start with | Why not just a straight line? | More |
+|-------|--------|--------|-----|
+| A measurement, such as weight or log expression | Linear model, `lm()` | It's fine. The t-test and ANOVA are linear models too | [Linear models](linear_models.html), [ANOVA](anova.html), [design matrices](design.html) |
+| [Yes or no](choosing_a_model.html#the-outcome-is-yes-or-no), such as affected or healthy | Logistic regression, `glm(family = binomial)` | It predicts probabilities below 0 and above 1 | [Odds ratios](odds_ratio.html), [GLMs](glm.html) |
+| [A count](choosing_a_model.html#the-outcome-is-a-count), such as reads or colonies | Negative binomial regression, `MASS::glm.nb()`, or {edgeR} and {DESeq2} for RNA-seq | Larger counts vary more | [Poisson](poisson.html), [edgeR](edger_de.html), [DESeq2](deseq2.html) |
+| Time until an event, such as relapse | Cox regression, `survival::coxph()` | Some people haven't had the event yet, and leaving them out makes the times look too short | [Survival analysis](survival.html) |
+| [Several measurements](choosing_a_model.html#several-measurements-from-the-same-person-or-animal) from each person or animal | Mixed-effects model, `lme4::lmer()` | The errors aren't independent | [Mixed-effects models](mixed_effects_models.html) |
+| [Hidden groups](choosing_a_model.html#there-are-groups-that-you-cant-see) and no outcome | Mixture model, or a hidden Markov model if the order matters | There is nothing to predict | [Mixture models](gmm.html), [HMMs](hmm.html) |
+| [Many variables](choosing_a_model.html#there-are-almost-as-many-variables-as-samples) and few samples | Penalised regression or a random forest | It can fit pure noise perfectly | [tidymodels](tidymodels.html), [random forests](tss_predict.html) |
+
+[Choosing a model](choosing_a_model.html) has an example for five of these rows, and shows how the simpler choice is importantly wrong in each one. The links in the first column go straight to them.
+
+## Summary
+
+Modelling is the process of creating a simplified mathematical description of something, so that we can understand it or predict it. A typical project follows these steps, but you'll often go back to an earlier one:
+
+1. **Define the question.** Are you trying to explain something or predict it?
+2. **Explore the data.** [Very different data can have the same fitted line](anscombes_quartet.html), so plot it first.
+3. **Choose a model** that suits the outcome and how the data were collected.
+4. **Fit the model.** You can try it on simulated data first, where you know the answer.
+5. **Evaluate the model.** Look at the residuals, and ask which assumptions could be importantly wrong. Compare it with simpler models using cross-validation. Sometimes the data can't decide.
+6. **Interpret or predict**, and report the uncertainty: a confidence interval for an average, or a prediction interval for an individual. Be careful outside the range of the data.
+
+## Further reading
+
+* [An Introduction to Statistical Learning](https://www.statlearning.com/), a free book that covers the bias-variance tradeoff, cross-validation, the lasso, and random forests
+* [Common statistical tests are linear models](https://lindeloev.github.io/tests-as-linear/), on how the t-test, ANOVA, and other tests are related

@@ -1,0 +1,227 @@
+---
+title: "Choosing a model: five examples"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+Which model to use depends on the type of outcome and on how the data were collected. My post [What does modelling mean?](modelling.html#which-model-should-i-use) has a table of which model to start with. This post has an example for five of the rows, and shows what goes wrong with a simpler choice:
+
+* **Yes or no:** a straight line predicted that 110% of the oldest girls in a survey had started menstruating.
+* **Counts:** Poisson regression called about 60% of the genes significant when there was nothing to find.
+* **Several measurements from each animal:** when I treated 20 cells from the same mouse as independent samples, over a third of the comparisons were "significant" when there was no real difference between the groups.
+* **Hidden groups:** the average eruption of Old Faithful lasts 3.5 minutes, but very few eruptions last about that long.
+* **Many variables:** with only 20 samples, 15 genes made of random numbers explained about 80% of the variance.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "MASS")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(tidyverse)
+theme_set(theme_minimal())
+```
+
+I only use a few functions from {MASS}, so it isn't loaded. It would also mask `dplyr::select()`.
+
+## The outcome is yes or no
+
+The `menarche` dataset in {MASS} has the number of girls in Warsaw who had started menstruating at different ages. Fit a straight line to the proportions, and a logistic regression.
+
+```{r yes_or_no, fig.width=7, fig.height=4}
+menarche <- mutate(MASS::menarche, proportion = Menarche / Total)
+
+line <- lm(proportion ~ Age, data = menarche, weights = Total)
+# each row is an age group; with one row per girl, the outcome would be a column of 0s and 1s
+logistic <- glm(cbind(Menarche, Total - Menarche) ~ Age, data = menarche, family = binomial)
+
+ages <- data.frame(Age = seq(9, 18, by = 0.1))
+ages$line <- predict(line, ages)
+ages$logistic <- predict(logistic, ages, type = "response")
+
+ggplot(menarche, aes(Age, proportion)) +
+  geom_hline(yintercept = c(0, 1), linetype = "dashed", colour = "grey60") +
+  geom_line(data = ages, aes(y = line, colour = "Straight line"), linewidth = 1) +
+  geom_line(data = ages, aes(y = logistic, colour = "Logistic regression"), linewidth = 1) +
+  geom_point() +
+  scale_colour_manual(values = c("Straight line" = "#257de0", "Logistic regression" = "#ec4647")) +
+  labs(x = "Age (years)", y = "Proportion", colour = NULL, title = "Girls who had started menstruating") +
+  theme(legend.position = "top")
+```
+
+The line predicts `r round(100 * min(fitted(line)))`% for the youngest group and `r round(100 * max(fitted(line)))`% for the oldest. Logistic regression fits a straight line to the logarithm of the odds instead, which always converts back to a probability between 0 and 1. It also tells us that half of the girls had started by the age of `r sprintf("%.1f", -coef(logistic)[[1]] / coef(logistic)[[2]])`.
+
+This is a **generalised linear model** (GLM). You write the [formula](formula.html) as you would for `lm()`, and choose a distribution that suits the outcome.
+
+## The outcome is a count
+
+Poisson regression assumes that the variance is equal to the mean, which is about right if you sequence the same library twice. Samples from different people vary more than that, which is called **overdispersion**. The negative binomial model has an additional parameter for it, the dispersion.
+
+Simulate 1,000 genes in two groups of five samples, with no difference between the groups, so about 5% of the genes should have a p-value below 0.05. I used a dispersion of 0.16, which is typical for human samples (the [edgeR user's guide](https://bioconductor.org/packages/release/bioc/vignettes/edgeR/inst/doc/edgeRUsersGuide.pdf) gives the square root, 0.4).
+
+```{r count_models}
+group <- gl(2, 5, labels = c("control", "treated"))
+get_p <- function(fit) coef(summary(fit))["grouptreated", 4]
+
+set.seed(1)
+count_p <- replicate(1000, {
+  counts <- rnbinom(10, mu = 100, size = 1 / 0.16)
+  c(
+    poisson = get_p(glm(counts ~ group, family = poisson)),
+    negative_binomial = get_p(MASS::glm.nb(counts ~ group))
+  )
+})
+
+# percentage of genes with p < 0.05
+count_positives <- 100 * rowMeans(count_p < 0.05)
+count_positives
+```
+
+The Poisson model calls `r round(count_positives[["poisson"]])`% of the genes significant when there is nothing to find. The negative binomial model is far better, but `r round(count_positives[["negative_binomial"]])`% is still more than twice what it should be. With only ten samples, `glm.nb()` tends to underestimate the dispersion, and then treats its estimate as exact. {edgeR} and {DESeq2} get better estimates by sharing information between genes, so use them for RNA-seq. ({limma} takes a different route and [fits linear models to log counts](limma.html).)
+
+## Several measurements from the same person or animal
+
+Suppose that we measure 20 cells from each of five treated and five control mice. That is 200 cells but only ten mice. Simulate this with no effect of the treatment, and compare the groups using a t-test on all of the cells, and a t-test on the average of each mouse.
+
+```{r cells_and_mice}
+simulate_cells <- function(cells_per_mouse){
+  tibble(
+    mouse = rep(1:10, each = cells_per_mouse),
+    treated = mouse > 5,
+    # each mouse has its own average, and its cells vary around that
+    expression = 10 + rnorm(10, sd = 1)[mouse] + rnorm(length(mouse), sd = 2)
+  )
+}
+
+get_positives <- function(cells_per_mouse){
+  p_values <- replicate(1000, {
+    cells <- simulate_cells(cells_per_mouse)
+    averages <- tapply(cells$expression, cells$mouse, mean)
+    c(
+      all_cells = t.test(expression ~ treated, data = cells)$p.value,
+      mouse_averages = t.test(averages[1:5], averages[6:10])$p.value
+    )
+  })
+  100 * rowMeans(p_values < 0.05)
+}
+
+# percentage of experiments with p < 0.05
+set.seed(1)
+cell_positives <- sapply(c("20 cells" = 20, "200 cells" = 200), get_positives)
+cell_positives
+```
+
+Treating the cells as independent gives a "significant" difference in `r round(cell_positives["all_cells", "20 cells"])`% of the experiments, and measuring more cells makes it worse. The averages are fine. For single-cell RNA-seq, this is the idea behind [pseudobulking](edger_pb.html).
+
+A [mixed-effects model](mixed_effects_models.html) also works, and it uses the individual cells.
+
+## There are groups that you can't see
+
+Sometimes there is no outcome, and the question is whether the data contain groups. Fit one normal distribution to the lengths of the eruptions of the Old Faithful geyser, and a mixture of two.
+
+```{r hidden_groups, fig.width=7, fig.height=4}
+two_normals <- function(x, share, mean1, sd1, mean2, sd2){
+  share * dnorm(x, mean1, sd1) + (1 - share) * dnorm(x, mean2, sd2)
+}
+
+one_group <- MASS::fitdistr(faithful$eruptions, "normal")$estimate
+two_groups <- MASS::fitdistr(
+  faithful$eruptions, two_normals,
+  start = list(share = 0.5, mean1 = 2, sd1 = 0.5, mean2 = 4.5, sd2 = 0.5),
+  lower = 0.01, upper = c(0.99, Inf, Inf, Inf, Inf)
+)$estimate
+round(two_groups, 2)
+
+ggplot(faithful, aes(eruptions)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 0.2, fill = "grey80") +
+  geom_function(aes(colour = "One group"), fun = dnorm, args = as.list(one_group), linewidth = 1) +
+  geom_function(aes(colour = "Two groups"), fun = two_normals, args = as.list(two_groups), linewidth = 1) +
+  scale_colour_manual(values = c("One group" = "#257de0", "Two groups" = "#ec4647")) +
+  labs(x = "Length of eruption (minutes)", y = "Density", colour = NULL, title = "Eruptions of Old Faithful") +
+  theme(legend.position = "top")
+```
+
+The average is `r round(mean(faithful$eruptions), 1)` minutes, which falls between the short and the long eruptions and describes neither. Only `r sum(abs(faithful$eruptions - mean(faithful$eruptions)) < 0.25)` of the `r nrow(faithful)` eruptions are within 15 seconds of it. The **mixture model** estimates that `r round(100 * two_groups[["share"]])`% of the eruptions last around `r round(two_groups[["mean1"]], 1)` minutes and the rest around `r round(two_groups[["mean2"]], 1)`. A gene that is only expressed in some of your cells can look like this too.
+
+I told the model that there were two groups, but {mclust} can choose the number for you, as in my post on [Gaussian mixture models](gmm.html). If the order of the observations matters, as it does along a chromosome, use a [hidden Markov model](hmm.html), which also takes the neighbouring positions into account.
+
+## There are almost as many variables as samples
+
+What happens if we predict an outcome using more and more genes? Here the outcome and the genes are random numbers, so there is nothing to learn. For each number of genes, simulate 50 datasets of 20 samples and take the average.
+
+Measure the error with [cross-validation](modelling.html#which-model-predicts-best): hold out a tenth of the samples at a time, and predict them using a model that was fitted to the rest.
+
+```{r cross_validate}
+cross_validate <- function(models, data, outcome, num_folds = 10){
+  fold <- sample(rep(1:num_folds, length.out = nrow(data)))
+  map_dbl(models, \(f){
+    errors <- map(1:num_folds, \(k){
+      fit <- lm(f, data = data[fold != k, ])
+      test_data <- data[fold == k, ]
+      test_data[[outcome]] - predict(fit, test_data)
+    })
+    sqrt(mean(unlist(errors)^2))
+  })
+}
+```
+
+```{r noise_genes}
+fit_noise <- function(num_genes){
+  noise <- data.frame(outcome = rnorm(20), matrix(rnorm(20 * num_genes), nrow = 20))
+  c(
+    num_genes = num_genes,
+    r_squared = summary(lm(outcome ~ ., data = noise))$r.squared,
+    cross_validate(list(cv_error = outcome ~ ., cv_error_baseline = outcome ~ 1), noise, "outcome")
+  )
+}
+
+set.seed(1)
+noise_fits <- map(c(1, 5, 10, 15), \(n) rowMeans(replicate(50, fit_noise(n)))) |>
+  bind_rows()
+
+noise_fits |>
+  round(2) |>
+  as.data.frame()
+```
+
+With 15 genes of pure noise, the model explains `r round(100 * noise_fits$r_squared[4])`% of the variance in the data that it was fitted to. With 19 genes it would explain all of it. Cross-validation isn't fooled: the error gets worse as genes are added, and always predicting the average is better.
+
+Penalised regression, such as the lasso, limits the damage by shrinking the coefficients towards zero. A random forest is another common choice. My [tidymodels post](tidymodels.html) fits random forests, and tunes a decision tree using cross-validation.
+
+Keep the test samples out of every step, including choosing the genes. If you choose the genes using all of the samples and only then cross-validate, the test samples have already influenced the model, and even random numbers can look predictive. Choose the genes again in each fold, using only the training samples. [Ambroise and McLachlan (2002)](https://pmc.ncbi.nlm.nih.gov/articles/PMC124442/) describe this problem in published studies.
+
+## Further reading
+
+* [A practical solution to pseudoreplication bias in single-cell studies](https://www.nature.com/articles/s41467-021-21038-1), on mixed-effects models for cells from the same individual
+* [An Introduction to Statistical Learning](https://www.statlearning.com/), a free book that covers logistic regression, the lasso, and random forests
