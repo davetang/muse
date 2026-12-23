@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-23" />
+
+<title>Likelihoods</title>
+
+<script src="site_libs/header-attrs-2.33/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<link href="site_libs/jqueryui-1.13.2/jquery-ui.min.css" rel="stylesheet" />
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse"
+              data-target="#navbar" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false"
+              aria-label="Toggle navigation">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Likelihoods</h1>
+<h4 class="date">2026-12-23</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-23
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree20cc9be7a3ad06b5696feb5121fafd647e481d7atargetblank20cc9bea">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/20cc9be7a3ad06b5696feb5121fafd647e481d7a" target="_blank">20cc9be</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree20cc9be7a3ad06b5696feb5121fafd647e481d7atargetblank20cc9bea"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/20cc9be7a3ad06b5696feb5121fafd647e481d7a" target="_blank">20cc9be</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  code/hao2021_naive_cd8.R
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/clinvar_parquet/
+    Untracked:  data/clinvar_parquet_default/
+    Untracked:  data/clinvar_parquet_zstd/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/hao2021_naive_cd8.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  data/variant_summary_2026-12.txt
+    Untracked:  data/variant_summary_2026-12.txt.gz
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/download_atera.sh
+    Untracked:  women.json
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/likelihood.Rmd</code>) and HTML
+(<code>docs/likelihood.html</code>) files. If you’ve configured a remote
+Git repository (see <code>?wflow_git_remote</code>), click on the
+hyperlinks in the table below to view the files as they were in that
+past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/20cc9be7a3ad06b5696feb5121fafd647e481d7a/analysis/likelihood.Rmd" target="_blank">20cc9be</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-23
+</td>
+<td>
+Add AUCC, likelihood and modelling posts
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p>Likelihood is a fundamental concept in statistics, especially in
+parameter estimation and model fitting, and it is easy to confuse with
+probability. This post introduces it with coin flips, and then uses it
+to fit models, test a hypothesis, choose between distributions, and
+calculate a confidence interval. All of the data are simulated or made
+up.</p>
+<ul>
+<li><strong>A likelihood is not a probability.</strong> For 7 heads in
+10 flips, the area under the likelihood curve is 1/11 and not 1. One
+likelihood means little by itself, so compare it with another one.</li>
+<li><strong>The width of the curve shows how uncertain the estimate
+is.</strong> 7 heads in 10 flips and 700 heads in 1,000 flips give the
+same estimate, but the second curve is about ten times narrower.</li>
+<li><strong>The best fit always wins, so a likelihood ratio above 1
+isn’t evidence by itself.</strong> It needs a test, and the usual one is
+an approximation that is <a
+href="lrt.html#why-are-the-p-values-different">poor with little
+data</a>.</li>
+<li>Maximum likelihood gives a slightly smaller standard deviation than
+<code>sd()</code> and <code>lm()</code> do, because it divides by the
+number of observations, n, and they divide by n - 1 or n - 2.</li>
+</ul>
+<div id="packages" class="section level2">
+<h2>Packages</h2>
+<p>Install any packages that are missing; packages that are already
+installed are left as they are.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;tidyverse&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}</code></pre>
+<p>Load packages.</p>
+<pre class="r"><code>library(tidyverse)
+theme_set(theme_minimal())</code></pre>
+</div>
+<div id="probability-versus-likelihood" class="section level2">
+<h2>Probability versus likelihood</h2>
+<p>Probability:</p>
+<ul>
+<li>Given parameters, what’s the chance of observing certain data?</li>
+<li>Parameters are fixed and the data varies</li>
+<li>Given a fair coin (p = 0.5), what’s the probability of 7 heads in 10
+flips?</li>
+</ul>
+<p>Likelihood:</p>
+<ul>
+<li>Given observed data, how plausible are different parameter
+values?</li>
+<li>Data is fixed and the parameters vary</li>
+<li>Given 7 heads in 10 flips, how likely is p = 0.5 compared with p =
+0.7?</li>
+</ul>
+<p><strong>Likelihood answers “which parameter values make the observed
+data most plausible?”</strong></p>
+</div>
+<div id="coin-flips" class="section level2">
+<h2>Coin flips</h2>
+<p>Start with the probability. <code>dbinom()</code> calculates the
+probability mass function for the binomial distribution. It answers:
+“What’s the probability of getting exactly <code>x</code> successes in
+<code>n</code> trials with probability <code>p</code>?” For a fair
+coin:</p>
+<pre class="r"><code>heads &lt;- 7
+flips &lt;- 10
+
+dbinom(heads, size = flips, prob = 0.5)</code></pre>
+<pre><code>[1] 0.1171875</code></pre>
+<p>For the likelihood, keep the data and try every value of p from 0 to
+1 in steps of 0.01.</p>
+<pre class="r"><code>p_grid &lt;- seq(0, 1, by = 0.01)
+likelihoods &lt;- dbinom(heads, size = flips, prob = p_grid)
+
+mle &lt;- p_grid[which.max(likelihoods)]
+mle</code></pre>
+<pre><code>[1] 0.7</code></pre>
+<p><strong>The arguments:</strong></p>
+<ul>
+<li><code>heads</code> = 7 (the number of successes we observed)</li>
+<li><code>size = flips</code> = 10 (total number of trials)</li>
+<li><code>prob = p_grid</code> = a vector like
+<code>[0, 0.01, 0.02, ..., 0.99, 1.0]</code> (different possible values
+for the probability parameter)</li>
+</ul>
+<p><strong>What’s happening:</strong> Since <code>p_grid</code> is a
+vector (not a single number), <code>dbinom()</code> calculates the
+probability for each value in that vector. So it’s computing:</p>
+<ul>
+<li>P(7 heads | p = 0.00, n = 10)</li>
+<li>P(7 heads | p = 0.01, n = 10)</li>
+<li>P(7 heads | p = 0.02, n = 10)</li>
+<li>…</li>
+<li>P(7 heads | p = 1.00, n = 10)</li>
+</ul>
+<p><strong>Why they are called likelihoods:</strong> Even though
+<code>dbinom()</code> returns probabilities, we’re treating them as
+likelihoods because we’re holding the data fixed (7 heads in 10 flips)
+and varying the parameter (p). We’re asking “given this data, which
+value of p makes it most plausible?”</p>
+<p>The result is a vector of likelihoods, one for each value of p. The
+value of p with the highest likelihood is called the <strong>maximum
+likelihood estimate</strong> (MLE). Here it is 0.7, which makes
+intuitive sense because 7 out of 10 flips were heads.</p>
+</div>
+<div id="visualising-the-likelihood" class="section level2">
+<h2>Visualising the likelihood</h2>
+<pre class="r"><code>likelihood_fair &lt;- dbinom(heads, size = flips, prob = 0.5)
+likelihood_best &lt;- dbinom(heads, size = flips, prob = heads / flips)
+
+ggplot(tibble(p = p_grid, likelihood = likelihoods), aes(p, likelihood)) +
+  geom_line(colour = &quot;#257de0&quot;, linewidth = 1) +
+  annotate(&quot;point&quot;, x = c(0.5, mle), y = c(likelihood_fair, likelihood_best),
+           colour = c(&quot;grey40&quot;, &quot;#ec4647&quot;), size = 3) +
+  annotate(&quot;text&quot;, x = c(0.48, mle), y = c(likelihood_fair, likelihood_best + 0.018),
+           label = c(&quot;Fair coin&quot;, paste(&quot;MLE =&quot;, mle)), colour = c(&quot;grey40&quot;, &quot;#ec4647&quot;), hjust = c(1, 0.5)) +
+  labs(x = &quot;Probability of heads (p)&quot;, y = &quot;Likelihood&quot;,
+       title = &quot;Likelihood of each value of p&quot;, subtitle = &quot;Observed: 7 heads in 10 flips&quot;)</code></pre>
+<p><img src="figure/likelihood.Rmd/plot_likelihood-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p>The fair coin is one point on this curve, with a likelihood of 0.117.
+The highest point is 0.267.</p>
+</div>
+<div id="a-likelihood-is-not-a-probability" class="section level2">
+<h2>A likelihood is not a probability</h2>
+<p>Fix the coin, and the probabilities of all the possible results add
+up to 1. Fix the result instead, and the area under the curve above is
+not 1.</p>
+<pre class="r"><code># one coin, every possible number of heads
+sum(dbinom(0:flips, size = flips, prob = 0.5))</code></pre>
+<pre><code>[1] 1</code></pre>
+<pre class="r"><code># one result, every possible coin
+area &lt;- integrate(\(p) dbinom(heads, size = flips, prob = p), lower = 0, upper = 1)$value
+area</code></pre>
+<pre><code>[1] 0.09090909</code></pre>
+<p>This is 1/11, so the curve doesn’t tell you how probable each value
+of p is. For that you also need a prior, which is what you believed
+about p before you saw the data, and <a href="bayes.html">Bayes’
+theorem</a> to combine the two.</p>
+<p>A likelihood isn’t “high” or “low” by itself either. Even for the
+best value of p, the probability of getting exactly 7 heads is only
+0.267. What matters is that this is 2.3 times the likelihood of a fair
+coin.</p>
+</div>
+<div id="log-likelihood" class="section level2">
+<h2>Log-likelihood</h2>
+<p>In practice, we often use the <strong>log-likelihood</strong>
+because:</p>
+<ol style="list-style-type: decimal">
+<li>Products become sums (easier maths)</li>
+<li>It avoids numerical underflow, where a number is too small for the
+computer to store and becomes 0 (there is an <a
+href="#underflow">example below</a>)</li>
+<li>The maximum stays at the same location</li>
+</ol>
+<pre class="r"><code>tibble(
+  p = p_grid,
+  Likelihood = likelihoods,
+  `Log-likelihood` = dbinom(heads, size = flips, prob = p_grid, log = TRUE)
+) |&gt;
+  pivot_longer(-p, names_to = &quot;scale&quot;) |&gt;
+  # the log-likelihood is minus infinity at p = 0 and p = 1
+  filter(is.finite(value)) |&gt;
+  ggplot(aes(p, value)) +
+  geom_line(colour = &quot;#257de0&quot;, linewidth = 1) +
+  geom_vline(xintercept = mle, colour = &quot;#ec4647&quot;, linetype = &quot;dashed&quot;) +
+  facet_wrap(~scale, scales = &quot;free_y&quot;) +
+  labs(x = &quot;Probability of heads (p)&quot;, y = NULL, title = &quot;The maximum is at p = 0.7 on both scales&quot;)</code></pre>
+<p><img src="figure/likelihood.Rmd/plot_log_likelihood-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+</div>
+<div id="more-data-narrower-curve" class="section level2">
+<h2>More data, narrower curve</h2>
+<p>What if we flipped the coin 100 or 1,000 times and still got 70%
+heads? Divide each likelihood by its highest value so that the curves
+can be compared.</p>
+<pre class="r"><code>same_proportion &lt;- tibble(heads = c(7, 70, 700), flips = c(10, 100, 1000))
+
+same_proportion |&gt;
+  expand_grid(p = seq(0, 1, by = 0.001)) |&gt;
+  mutate(
+    likelihood = dbinom(heads, size = flips, prob = p),
+    relative = likelihood / max(likelihood),
+    .by = flips
+  ) |&gt;
+  mutate(result = fct_inorder(paste(heads, &quot;heads in&quot;, format(flips, big.mark = &quot;,&quot;, trim = TRUE)))) |&gt;
+  ggplot(aes(p, relative, colour = result)) +
+  geom_line(linewidth = 1) +
+  scale_colour_manual(values = c(&quot;grey60&quot;, &quot;#257de0&quot;, &quot;#ec4647&quot;)) +
+  labs(x = &quot;Probability of heads (p)&quot;, y = &quot;Likelihood / highest likelihood&quot;, colour = NULL,
+       title = &quot;The same estimate with different amounts of data&quot;) +
+  theme(legend.position = &quot;top&quot;)</code></pre>
+<p><img src="figure/likelihood.Rmd/plot_sample_size-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p>The estimate is 0.7 each time, but the more flips there are, the
+fewer other values of p fit almost as well. With 10 flips, the
+likelihood of a fair coin is 44% of the highest likelihood. With 100
+flips, it is only 0.03%.</p>
+<p>With 100 times as many flips, the curve is about ten times narrower.
+This width is what the <strong>standard error</strong> of an estimate
+measures. It can be calculated from how sharply the log-likelihood bends
+at its peak, which is called the observed Fisher information.</p>
+</div>
+<div id="normal-distribution-example" class="section level2">
+<h2>Normal distribution example</h2>
+<p>Likelihood works in the same way for continuous data. Simulate 50
+measurements from a normal distribution with a mean (mu) of 10 and a
+standard deviation (sigma) of 2.</p>
+<pre class="r"><code>set.seed(42)
+measurements &lt;- rnorm(50, mean = 10, sd = 2)
+
+c(mean = mean(measurements), sd = sd(measurements))</code></pre>
+<pre><code>    mean       sd 
+9.928656 2.302953 </code></pre>
+<p>This time <code>dnorm()</code> gives a density, which is the height
+of the distribution’s curve at each value. A density isn’t a probability
+and can be higher than 1; for example, <code>dnorm(0, sd = 0.1)</code>
+is 3.99. When the measurements are independent, the likelihood is the
+product of their densities, and the log-likelihood is the sum of their
+log densities.</p>
+<pre class="r"><code>likelihood_normal &lt;- function(mu, x, sigma){
+  prod(dnorm(x, mean = mu, sd = sigma))
+}
+
+# more stable
+log_likelihood_normal &lt;- function(mu, x, sigma){
+  sum(dnorm(x, mean = mu, sd = sigma, log = TRUE))
+}</code></pre>
+<p>Fix sigma at 2 and find the value of mu with the highest
+log-likelihood. Try a grid first, as before, and then
+<code>optimize()</code>, which searches between two limits.</p>
+<pre class="r"><code>mu_grid &lt;- seq(8, 12, by = 0.1)
+log_liks &lt;- map_dbl(mu_grid, log_likelihood_normal, x = measurements, sigma = 2)
+mu_from_grid &lt;- mu_grid[which.max(log_liks)]
+
+mu_from_optimize &lt;- optimize(
+  log_likelihood_normal, interval = c(8, 12), x = measurements, sigma = 2, maximum = TRUE
+)$maximum
+
+c(grid = mu_from_grid, optimize = mu_from_optimize, sample_mean = mean(measurements))</code></pre>
+<pre><code>       grid    optimize sample_mean 
+   9.900000    9.928656    9.928656 </code></pre>
+<p>The MLE of mu is the sample mean. The grid gives 9.9 because it moves
+in steps of 0.1 and can’t get any closer. A grid is good for seeing the
+shape of a likelihood but not for finding an exact answer.</p>
+<pre class="r"><code>ggplot(tibble(mu = mu_grid, log_likelihood = log_liks), aes(mu, log_likelihood)) +
+  stat_function(fun = \(m) map_dbl(m, log_likelihood_normal, x = measurements, sigma = 2),
+                n = 500, colour = &quot;#257de0&quot;, linewidth = 1) +
+  geom_point(colour = &quot;#257de0&quot;, size = 2) +
+  geom_vline(xintercept = mean(measurements), colour = &quot;#ec4647&quot;, linetype = &quot;dashed&quot;) +
+  annotate(&quot;text&quot;, x = mean(measurements) + 0.03, y = -114.5, hjust = 0, colour = &quot;#ec4647&quot;,
+           label = paste(&quot;Sample mean =&quot;, round(mean(measurements), 2))) +
+  coord_cartesian(xlim = c(9.4, 10.6), ylim = c(-115, -113)) +
+  labs(x = &quot;Mean (mu)&quot;, y = &quot;Log-likelihood&quot;, title = &quot;The grid (points) misses the peak&quot;)</code></pre>
+<p><img src="figure/likelihood.Rmd/plot_normal-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<div id="underflow" class="section level3">
+<h3>Underflow</h3>
+<p>What happens if we use the likelihood and not its log? Calculate both
+with more and more data.</p>
+<pre class="r"><code>set.seed(42)
+more_measurements &lt;- rnorm(1000, mean = 10, sd = 2)
+
+tibble(n = c(50, 200, 300, 400, 1000)) |&gt;
+  mutate(
+    likelihood = map_dbl(n, \(i) likelihood_normal(10, more_measurements[1:i], 2)),
+    log_likelihood = map_dbl(n, \(i) log_likelihood_normal(10, more_measurements[1:i], 2))
+  ) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>     n    likelihood log_likelihood
+1   50  7.453325e-50      -113.1206
+2  200 7.933428e-182      -416.9994
+3  300 4.465697e-274      -629.4119
+4  400  0.000000e+00      -828.6770
+5 1000  0.000000e+00     -2114.4411</code></pre>
+<p>With 400 measurements the likelihood is exactly 0, because it is
+below the smallest number that R can store, which is about 5 ×
+10<sup>-324</sup>. R doesn’t warn you about this. Here is what it does
+to the estimate of mu from all 1,000 measurements:</p>
+<pre class="r"><code>c(
+  from_likelihood = mu_grid[which.max(map_dbl(mu_grid, likelihood_normal, x = more_measurements, sigma = 2))],
+  from_log_likelihood = mu_grid[which.max(map_dbl(mu_grid, log_likelihood_normal, x = more_measurements, sigma = 2))]
+)</code></pre>
+<pre><code>    from_likelihood from_log_likelihood 
+                8.0                 9.9 </code></pre>
+<p>The likelihood is 0 for every value of mu, so
+<code>which.max()</code> returns the first value in the grid.</p>
+</div>
+</div>
+<div id="maximum-likelihood-estimation-with-optim"
+class="section level2">
+<h2>Maximum likelihood estimation with <code>optim()</code></h2>
+<p>Maximum likelihood estimation finds the parameter values that
+maximise the likelihood of the observed data. To estimate mu and sigma
+together, use <code>optim()</code>. It looks for the lowest value of a
+function, so give it the negative log-likelihood. I start it a long way
+from the answer; if it starts at the answer, you can’t tell whether it
+works. Lowering <code>reltol</code> makes it search for longer before it
+stops.</p>
+<pre class="r"><code>neg_log_lik &lt;- function(params, x){
+  if (params[[&quot;sigma&quot;]] &lt;= 0) return(Inf)  # sigma must be positive
+  -sum(dnorm(x, mean = params[[&quot;mu&quot;]], sd = params[[&quot;sigma&quot;]], log = TRUE))
+}
+
+result &lt;- optim(c(mu = 0, sigma = 1), neg_log_lik, x = measurements, control = list(reltol = 1e-12))
+
+mle_sd &lt;- function(x) sqrt(mean((x - mean(x))^2))
+
+rbind(
+  optim = result$par,
+  divide_by_n = c(mean(measurements), mle_sd(measurements)),
+  mean_and_sd = c(mean(measurements), sd(measurements))
+) |&gt;
+  round(3)</code></pre>
+<pre><code>               mu sigma
+optim       9.929 2.280
+divide_by_n 9.929 2.280
+mean_and_sd 9.929 2.303</code></pre>
+<p><code>optim()</code> finds the sample mean, but its sigma is smaller
+than the sample SD. This isn’t a mistake. The MLE of sigma divides the
+sum of squared differences from the mean by n, and <code>sd()</code>
+divides it by n - 1.</p>
+<p>Dividing by n gives a variance that is too low on average. The
+differences are measured from the sample mean, and the measurements as a
+whole are always closer to their own mean than to the true mean.
+Dividing by n - 1 corrects this. With 50 measurements the MLE is only 1%
+smaller than the sample SD, but with 5 it would be 11% smaller.</p>
+<p>Some likelihoods have several peaks, and then <code>optim()</code>
+can stop at the wrong one without telling you, as in <a
+href="em.html#local-optima">this example</a>. Use a few starting points
+and keep the result with the highest likelihood.</p>
+</div>
+<div id="likelihood-ratio-test" class="section level2">
+<h2>Likelihood ratio test</h2>
+<p>Likelihood ratios compare competing models or hypotheses. Is 7 heads
+in 10 flips enough to say that a coin is biased? Divide the likelihood
+of the best value of p by the likelihood of a fair coin.</p>
+<pre class="r"><code>ratio &lt;- likelihood_best / likelihood_fair
+ratio</code></pre>
+<pre><code>[1] 2.276932</code></pre>
+<p>The data are 2.3 times as probable with p = 0.7 as with p = 0.5. This
+sounds like evidence that the coin is biased, but I chose 0.7
+<strong>because</strong> it fits these flips best. Nothing fits better
+than the best fit, so this ratio can never be below 1. A fair coin will
+also give a ratio above 1, unless exactly half of the flips are
+heads.</p>
+<p>A likelihood ratio test asks whether the ratio is larger than you
+would expect from a fair coin. The test statistic is twice the log of
+the ratio. If the coin is fair, it approximately follows a chi-squared
+distribution, with 1 degree of freedom because we estimated one
+parameter. (My post on <a href="lrt.html">likelihood ratio tests</a>
+covers the details.) Compare it with an exact binomial test.</p>
+<pre class="r"><code>statistic &lt;- 2 * log(ratio)
+lrt_p &lt;- pchisq(statistic, df = 1, lower.tail = FALSE)
+exact_p &lt;- binom.test(heads, flips, p = 0.5)$p.value
+
+c(statistic = statistic, lrt = lrt_p, exact = exact_p)</code></pre>
+<pre><code>statistic       lrt     exact 
+ 1.645658  0.199551  0.343750 </code></pre>
+<p>Neither p-value gives a reason to doubt that the coin is fair. But
+0.20 and 0.34 are quite different, because the chi-squared distribution
+is only an approximation and is <a
+href="lrt.html#why-are-the-p-values-different">poor with this few
+flips</a>. For coin flips, use the exact test.</p>
+</div>
+<div id="likelihood-in-regression" class="section level2">
+<h2>Likelihood in regression</h2>
+<p><code>lm()</code> finds the line with the smallest sum of squared
+residuals and doesn’t use the likelihood. But if the residuals follow a
+normal distribution with the same SD everywhere, the same line has the
+highest likelihood. To check, simulate data with an intercept of 2, a
+slope of 3, and a sigma of 2.</p>
+<pre class="r"><code>set.seed(123)
+n &lt;- 100
+x &lt;- runif(n, 0, 10)
+y &lt;- 2 + 3 * x + rnorm(n, sd = 2)
+
+model &lt;- lm(y ~ x)
+
+neg_log_lik_regression &lt;- function(params, x, y){
+  if (params[[&quot;sigma&quot;]] &lt;= 0) return(Inf)
+  y_pred &lt;- params[[&quot;intercept&quot;]] + params[[&quot;slope&quot;]] * x
+  -sum(dnorm(y, mean = y_pred, sd = params[[&quot;sigma&quot;]], log = TRUE))
+}
+
+result_reg &lt;- optim(
+  c(intercept = 0, slope = 1, sigma = 1), neg_log_lik_regression, x = x, y = y,
+  control = list(reltol = 1e-12)
+)
+
+rbind(
+  optim = result_reg$par,
+  lm = c(coef(model), sigma(model))
+) |&gt;
+  round(3)</code></pre>
+<pre><code>      intercept slope sigma
+optim     1.982 2.982 1.919
+lm        1.982 2.982 1.939</code></pre>
+<p>The coefficients match but sigma doesn’t, for the same reason as
+before. The MLE divides the sum of squared residuals by
+n. <code>lm()</code> divides it by n - 2, because the line has two
+estimated coefficients.</p>
+<p><code>logLik()</code> returns the log-likelihood of a fitted model.
+It uses the MLE of sigma and not the one that <code>lm()</code> reports,
+so it is the same as ours.</p>
+<pre class="r"><code>c(optim = -result_reg$value, logLik = logLik(model))</code></pre>
+<pre><code>    optim    logLik 
+-207.0794 -207.0794 </code></pre>
+</div>
+<div id="comparing-different-distributions" class="section level2">
+<h2>Comparing different distributions</h2>
+<p>Likelihood helps us choose which distribution fits the data best.
+Simulate 100 waiting times from an exponential distribution, and fit
+three distributions:</p>
+<ul>
+<li>the normal, with two parameters</li>
+<li>the exponential, with one parameter</li>
+<li>the gamma, with two parameters: a shape and a rate. When the shape
+is 1, it is the same as the exponential.</li>
+</ul>
+<p>The default method of <code>optim()</code> isn’t reliable with only
+one parameter, and gives a warning, so use <code>optimize()</code> for
+the exponential.</p>
+<pre class="r"><code>set.seed(99)
+waiting_times &lt;- rexp(100, rate = 0.5)
+
+neg_log_lik_exp &lt;- function(rate, x){
+  -sum(dexp(x, rate = rate, log = TRUE))
+}
+
+neg_log_lik_gamma &lt;- function(params, x){
+  if (any(params &lt;= 0)) return(Inf)
+  -sum(dgamma(x, shape = params[[&quot;shape&quot;]], rate = params[[&quot;rate&quot;]], log = TRUE))
+}
+
+fit_normal &lt;- optim(c(mu = 10, sigma = 10), neg_log_lik, x = waiting_times)
+fit_exp &lt;- optimize(neg_log_lik_exp, interval = c(0, 10), x = waiting_times)
+fit_gamma &lt;- optim(c(shape = 2, rate = 2), neg_log_lik_gamma, x = waiting_times)
+
+comparison &lt;- tibble(
+  distribution = c(&quot;normal&quot;, &quot;exponential&quot;, &quot;gamma&quot;),
+  parameters = c(2, 1, 2),
+  log_likelihood = -c(fit_normal$value, fit_exp$objective, fit_gamma$value),
+  AIC = 2 * parameters - 2 * log_likelihood
+)
+
+comparison |&gt;
+  mutate(across(where(is.numeric), \(x) round(x, 1))) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>  distribution parameters log_likelihood   AIC
+1       normal          2         -221.5 447.0
+2  exponential          1         -168.9 339.8
+3        gamma          2         -167.4 338.7</code></pre>
+<pre class="r"><code>negative_normal &lt;- pnorm(0, fit_normal$par[[&quot;mu&quot;]], fit_normal$par[[&quot;sigma&quot;]])
+dnorm_fit &lt;- \(x) dnorm(x, fit_normal$par[[&quot;mu&quot;]], fit_normal$par[[&quot;sigma&quot;]])
+
+ggplot(tibble(x = waiting_times), aes(x)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 0.5, boundary = 0, fill = &quot;grey85&quot;) +
+  stat_function(fun = dnorm_fit, geom = &quot;area&quot;, xlim = c(-5, 0), fill = &quot;#ec4647&quot;, alpha = 0.3) +
+  stat_function(aes(colour = &quot;Normal&quot;), fun = dnorm_fit, xlim = c(-5, 14), linewidth = 1) +
+  stat_function(aes(colour = &quot;Exponential&quot;), fun = \(x) dexp(x, fit_exp$minimum), xlim = c(0, 14), linewidth = 1) +
+  stat_function(aes(colour = &quot;Gamma&quot;), xlim = c(0.05, 14), linewidth = 1, linetype = &quot;dashed&quot;,
+                fun = \(x) dgamma(x, fit_gamma$par[[&quot;shape&quot;]], fit_gamma$par[[&quot;rate&quot;]])) +
+  scale_colour_manual(values = c(Normal = &quot;#ec4647&quot;, Exponential = &quot;#257de0&quot;, Gamma = &quot;#f47230&quot;)) +
+  coord_cartesian(ylim = c(0, 0.6)) +
+  labs(x = &quot;Waiting time&quot;, y = &quot;Density&quot;, colour = NULL, title = &quot;Three distributions fitted to the same data&quot;) +
+  theme(legend.position = &quot;top&quot;, legend.key.width = unit(2, &quot;lines&quot;))</code></pre>
+<p><img src="figure/likelihood.Rmd/plot_distributions-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>The exponential has a much higher likelihood than the normal,
+although it has one parameter fewer. The normal also makes no sense
+here: it expects 18% of the waiting times to be negative (shaded).</p>
+<p>The gamma has the highest likelihood of the three, but I simulated
+the data from an exponential distribution, so its extra parameter isn’t
+needed. As with the coin, the best fit always wins. The gamma can copy
+the exponential by setting its shape to 1, or use another shape that
+fits these 100 values a little better, so it can never do worse.
+<strong>You can’t choose a model by its likelihood alone if the models
+have different numbers of parameters.</strong></p>
+<p>The Akaike information criterion (AIC) is a common way to deal with
+this. It is 2 × the number of parameters - 2 × the log-likelihood, and
+lower is better, so an extra parameter has to increase the
+log-likelihood by more than 1 to be worth it.</p>
+<p>Here the AIC of the gamma is still lower, by 1.1. The exponential is
+a special case of the gamma, so we can also use a likelihood ratio
+test.</p>
+<pre class="r"><code>gamma_statistic &lt;- 2 * (fit_exp$objective - fit_gamma$value)
+gamma_p &lt;- pchisq(gamma_statistic, df = 1, lower.tail = FALSE)
+
+c(statistic = gamma_statistic, p_value = gamma_p)</code></pre>
+<pre><code> statistic    p_value 
+3.09808382 0.07838451 </code></pre>
+<p>If the exponential is right, the gamma improves the fit by at least
+this much in about 8% of datasets, so this isn’t good evidence that the
+extra parameter is needed. AIC sets a lower bar than a test with a
+cut-off of 0.05. When the extra parameter isn’t needed, it still picks
+the larger model about 16% of the time, however much data you have. So
+don’t read much into a small difference in AIC.</p>
+<p>There is more on AIC, and on checking whether the best distribution
+is a good fit at all, in my post on <a href="fitting.html">fitting a
+distribution</a>.</p>
+</div>
+<div id="practical-example-estimating-disease-prevalence"
+class="section level2">
+<h2>Practical example: estimating disease prevalence</h2>
+<p>Suppose that you test a random sample of 200 people for a disease,
+and 15 are positive. What’s the prevalence, which is the proportion of
+the population that has the disease? This is another binomial
+likelihood, so the MLE is 15 / 200.</p>
+<p>For a 95% confidence interval, keep every prevalence that a
+likelihood ratio test wouldn’t reject. The test rejects a value if twice
+the log of the ratio is above 3.84, so keep the values with a
+log-likelihood that is within half of this, 1.92, of the highest.
+<code>uniroot()</code> finds the two points where the curve crosses this
+line.</p>
+<pre class="r"><code>tested &lt;- 200
+positive &lt;- 15
+
+likelihood_interval &lt;- function(log_lik, lower = 0, upper = 0.5){
+  best &lt;- optimize(log_lik, c(lower, upper), maximum = TRUE, tol = 1e-8)
+  above_line &lt;- \(p) log_lik(p) - best$objective + qchisq(0.95, df = 1) / 2
+  crossing &lt;- \(limits) uniroot(above_line, limits, tol = 1e-8)$root
+
+  c(
+    estimate = best$maximum,
+    # the curve may not cross the line before it reaches the lower limit
+    lower = if (above_line(lower) &gt; 0) lower else crossing(c(lower, best$maximum)),
+    upper = crossing(c(best$maximum, upper))
+  )
+}
+
+log_lik_prevalence &lt;- \(p) dbinom(positive, size = tested, prob = p, log = TRUE)
+prevalence &lt;- likelihood_interval(log_lik_prevalence)
+round(100 * prevalence, 1)</code></pre>
+<pre><code>estimate    lower    upper 
+     7.5      4.4     11.7 </code></pre>
+<pre class="r"><code>cutoff &lt;- log_lik_prevalence(prevalence[[&quot;estimate&quot;]]) - qchisq(0.95, df = 1) / 2
+
+ggplot(tibble(p = seq(0.025, 0.15, by = 0.0005)), aes(100 * p, log_lik_prevalence(p))) +
+  geom_line(colour = &quot;#257de0&quot;, linewidth = 1) +
+  geom_hline(yintercept = cutoff, colour = &quot;grey40&quot;, linetype = &quot;dashed&quot;) +
+  annotate(&quot;point&quot;, x = 100 * prevalence[-1], y = cutoff, colour = &quot;#ec4647&quot;, size = 3) +
+  annotate(&quot;text&quot;, x = 100 * prevalence[-1], y = cutoff + 0.5, colour = &quot;#ec4647&quot;, hjust = c(1, 0),
+           label = paste0(round(100 * prevalence[-1], 1), &quot;%&quot;)) +
+  labs(x = &quot;Prevalence (%)&quot;, y = &quot;Log-likelihood&quot;,
+       title = &quot;The confidence interval is the part of the curve above the line&quot;,
+       subtitle = &quot;Observed: 15 positive out of 200&quot;)</code></pre>
+<p><img src="figure/likelihood.Rmd/plot_prevalence-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p><code>confint()</code> uses the same method for a model fitted with
+<code>glm()</code>. If the model has other parameters, it finds their
+best values for each value of the one that you are interested in, which
+is called a profile likelihood.</p>
+<div id="what-if-some-of-the-positives-are-wrong"
+class="section level3">
+<h3>What if some of the positives are wrong?</h3>
+<p>The advantage of writing your own likelihood is that you can change
+the model. The calculation above assumes that every result is right.
+Suppose that the medical test finds 99% of the people with the disease,
+but is also positive for 5% of the people without it, as in the example
+in my post on <a href="bayes.html">Bayes’ theorem</a>. A positive result
+can now come from either group, so change the probability of a positive
+result and leave everything else as it is.</p>
+<pre class="r"><code>log_lik_imperfect &lt;- function(p){
+  p_positive &lt;- 0.99 * p + 0.05 * (1 - p)
+  dbinom(positive, size = tested, prob = p_positive, log = TRUE)
+}
+
+imperfect &lt;- likelihood_interval(log_lik_imperfect)
+round(100 * imperfect, 1)</code></pre>
+<pre><code>estimate    lower    upper 
+     2.7      0.0      7.1 </code></pre>
+<p>The estimate drops from 7.5% to 2.7%, and the interval now includes
+0. This makes sense: if nobody had the disease, we would still expect 10
+of the 200 people to test positive. So 15 positives are only weak
+evidence that anybody has the disease at all. This also assumes that we
+know the 99% and the 5% exactly; if they were estimated too, the
+interval should be wider.</p>
+</div>
+</div>
+<div id="what-to-remember" class="section level2">
+<h2>What to remember</h2>
+<ul>
+<li>Only compare likelihoods, or AICs, that were calculated from the
+same data in the same units. Changing centimetres to metres, or taking
+the log of the data, changes the likelihood.</li>
+<li>The best model can still be a bad one. The likelihood only tells you
+that it is better than the others that you tried, so plot it against the
+data.</li>
+<li>If there is a function for your model, use it:
+<code>binom.test()</code>, <code>lm()</code>, <code>glm()</code>, or
+<code>MASS::fitdistr()</code>. Write your own likelihood when there
+isn’t.</li>
+<li>If you use <code>optim()</code>, use more than one starting
+point.</li>
+</ul>
+</div>
+<div id="further-reading" class="section level2">
+<h2>Further reading</h2>
+<ul>
+<li><a href="lrt.html">Likelihood ratio tests</a>, with more on test
+statistics and null distributions</li>
+<li><a href="fitting.html">Fitting a distribution</a>, using
+<code>MASS::fitdistr()</code>, AIC, and BIC</li>
+<li><a href="bayes.html">Bayes’ theorem</a>, for combining a likelihood
+with a prior</li>
+<li><a href="em.html">The expectation-maximisation algorithm</a> and <a
+href="gmm.html">Gaussian mixture models</a>, for maximum likelihood when
+some of the information is hidden, such as which of two coins was
+flipped</li>
+<li><a href="glm.html">Generalised linear models</a>, which are fitted
+using maximum likelihood</li>
+<li><a href="https://doi.org/10.1177/2515245917744314">Introduction to
+the concept of likelihood and its applications</a>, a tutorial by
+Alexander Etz, who also has <a
+href="https://alexanderetz.com/2015/04/15/understanding-bayes-a-look-at-the-likelihood/">a
+shorter version on his blog</a></li>
+</ul>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+ [1] lubridate_1.9.5 forcats_1.0.1   stringr_1.6.0   dplyr_1.2.1    
+ [5] purrr_1.3.0     readr_2.2.0     tidyr_1.3.2     tibble_3.3.1   
+ [9] ggplot2_4.0.5   tidyverse_2.0.0 workflowr_1.7.2
+
+loaded via a namespace (and not attached):
+ [1] sass_0.5.0         generics_0.1.4     stringi_1.8.9      hms_1.1.4         
+ [5] digest_0.6.39      magrittr_2.0.5     timechange_0.4.0   evaluate_1.0.5    
+ [9] grid_4.6.2         RColorBrewer_1.1-3 fastmap_1.2.0      rprojroot_2.1.2   
+[13] jsonlite_2.1.0     processx_3.10.0    whisker_0.4.1      ps_1.9.3          
+[17] promises_1.5.0     httr_1.4.9         scales_1.4.0       jquerylib_0.1.4   
+[21] cli_3.6.6          rlang_1.3.0        withr_3.0.3        cachem_1.1.0      
+[25] yaml_2.3.12        otel_0.3.0         tools_4.6.2        tzdb_0.5.0        
+[29] httpuv_1.6.17      vctrs_0.7.4        R6_2.6.1           lifecycle_1.0.5   
+[33] git2r_0.36.2       fs_2.1.0           pkgconfig_2.0.3    callr_3.8.0       
+[37] pillar_1.11.1      bslib_0.12.0       later_1.4.8        gtable_0.3.6      
+[41] glue_1.8.1         Rcpp_1.1.2         xfun_0.64          tidyselect_1.2.1  
+[45] rstudioapi_0.19.0  knitr_1.52         farver_2.1.2       htmltools_0.5.9   
+[49] labeling_0.4.3     rmarkdown_2.33     compiler_4.6.2     getPass_0.2-4     
+[53] S7_1.0.1          </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

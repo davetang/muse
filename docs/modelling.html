@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-23" />
+
+<title>What does modelling mean?</title>
+
+<script src="site_libs/header-attrs-2.33/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<link href="site_libs/jqueryui-1.13.2/jquery-ui.min.css" rel="stylesheet" />
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse"
+              data-target="#navbar" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false"
+              aria-label="Toggle navigation">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">What does modelling mean?</h1>
+<h4 class="date">2026-12-23</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-23
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree20cc9be7a3ad06b5696feb5121fafd647e481d7atargetblank20cc9bea">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/20cc9be7a3ad06b5696feb5121fafd647e481d7a" target="_blank">20cc9be</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree20cc9be7a3ad06b5696feb5121fafd647e481d7atargetblank20cc9bea"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/20cc9be7a3ad06b5696feb5121fafd647e481d7a" target="_blank">20cc9be</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  code/hao2021_naive_cd8.R
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/clinvar_parquet/
+    Untracked:  data/clinvar_parquet_default/
+    Untracked:  data/clinvar_parquet_zstd/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/hao2021_naive_cd8.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  data/variant_summary_2026-12.txt
+    Untracked:  data/variant_summary_2026-12.txt.gz
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/download_atera.sh
+    Untracked:  women.json
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/modelling.Rmd</code>) and HTML
+(<code>docs/modelling.html</code>) files. If you’ve configured a remote
+Git repository (see <code>?wflow_git_remote</code>), click on the
+hyperlinks in the table below to view the files as they were in that
+past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/20cc9be7a3ad06b5696feb5121fafd647e481d7a/analysis/modelling.Rmd" target="_blank">20cc9be</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-23
+</td>
+<td>
+Add AUCC, likelihood and modelling posts
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p>What does it mean when we say modelling?</p>
+<p>In everyday language, a <strong>model</strong> is a simplified
+representation of something more complex. Think about a globe sitting on
+a desk. It’s a model of Earth. It doesn’t capture every mountain, river,
+or city, but it captures enough of the essential features (shape,
+continents, oceans) to be useful for understanding geography.</p>
+<p>Statistical and machine learning models work the same way. They are
+simplified mathematical descriptions of real-world phenomena. We use
+them to <strong>understand</strong> (what factors influence an outcome?)
+and to <strong>predict</strong> (given new information, what outcome
+should we expect?).</p>
+<p>This post covers how to fit a model, check it, and compare it with
+other models, and ends with a guide to <a
+href="#which-model-should-i-use">which model to use</a> for different
+kinds of data. Some of the things that I found along the way:</p>
+<ul>
+<li>With 50 cars, the error of the same model could be as low as 8 feet
+or as high as 23 feet, depending on which cars were in the test
+set.</li>
+<li>A straight line and a curve described the stopping distances of
+those cars about equally well, but at twice the highest speed in the
+data their predictions were over 100 feet apart.</li>
+</ul>
+<div id="packages" class="section level2">
+<h2>Packages</h2>
+<p>Install any packages that are missing; packages that are already
+installed are left as they are.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;tidyverse&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}</code></pre>
+<p>Load packages.</p>
+<pre class="r"><code>library(tidyverse)
+theme_set(theme_minimal())</code></pre>
+</div>
+<div id="the-map-analogy" class="section level2">
+<h2>The map analogy</h2>
+<p>The statistician George Box used this as a heading in a <a
+href="https://doi.org/10.1016/B978-0-12-438150-6.50018-2">1979
+paper</a>:</p>
+<blockquote>
+<p>All models are wrong but some are useful</p>
+</blockquote>
+<p>Consider a map of a city. The map is “wrong” in the sense that it’s
+not actually the city. It leaves out buildings, people, sounds, smells,
+and countless details. But the map is incredibly useful for
+navigation.</p>
+<p>Similarly, a statistical model will never perfectly capture the
+complexity of real data. There will always be noise, unmeasured
+variables, and simplifications. The goal is to capture enough of the
+important patterns to be useful for understanding or prediction.</p>
+<p>What matters is how a model is wrong. Box put it like this in <a
+href="https://doi.org/10.1080/01621459.1976.10480949">1976</a>: “Since
+all models are wrong the scientist must be alert to what is importantly
+wrong. It is inappropriate to be concerned about mice when there are
+tigers abroad.”</p>
+</div>
+<div id="a-simple-example-height-and-weight" class="section level2">
+<h2>A simple example: height and weight</h2>
+<p>We might expect that taller people tend to weigh more. Here is some
+simulated data, so I know the truth: the average weight in kg is 0.8
+times the height in cm, minus 60. Individual people differ from the
+average for their height, with a standard deviation of 5 kg.</p>
+<pre class="r"><code>simulate_people &lt;- function(n){
+  height &lt;- rnorm(n, mean = 170, sd = 10)
+  weight &lt;- 0.8 * height - 60 + rnorm(n, sd = 5)
+  data.frame(height, weight)
+}
+
+set.seed(1)
+people &lt;- simulate_people(50)
+
+ggplot(people, aes(height, weight)) +
+  geom_point() +
+  labs(x = &quot;Height (cm)&quot;, y = &quot;Weight (kg)&quot;, title = &quot;Heights and weights of 50 simulated people&quot;)</code></pre>
+<p><img src="figure/modelling.Rmd/height_weight_scatter-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
+<p>As height increases, weight tends to increase, but the relationship
+isn’t perfect. (A recipe for making data, such as
+<code>simulate_people()</code>, is also a model, called a <a
+href="generative_models.html">generative model</a>.)</p>
+<div id="what-does-fitting-a-model-mean" class="section level3">
+<h3>What does “fitting a model” mean?</h3>
+<p>When we “fit a model”, we’re finding the mathematical description
+that best captures the pattern in our data. Here we might hypothesise
+that the relationship is approximately linear:</p>
+<p><span class="math display">\[\text{weight} = \beta_0 + \beta_1 \times
+\text{height} + \varepsilon\]</span></p>
+<ul>
+<li><span class="math inline">\(\beta_0\)</span> is the
+<strong>intercept</strong>, the average weight when height is 0. That
+isn’t meaningful here, but if you subtract the mean height from every
+height first, it becomes the average weight at the average height.</li>
+<li><span class="math inline">\(\beta_1\)</span> is the
+<strong>slope</strong>, the change in the average weight for each 1 cm
+increase in height.</li>
+<li><span class="math inline">\(\varepsilon\)</span> is the
+<strong>error</strong>, the difference between a person’s weight and the
+average for their height.</li>
+</ul>
+<p>Fitting finds the values of <span
+class="math inline">\(\beta_0\)</span> and <span
+class="math inline">\(\beta_1\)</span> that make the line fit the data
+as closely as possible.</p>
+</div>
+<div id="how-does-fitting-work" class="section level3">
+<h3>How does fitting work?</h3>
+<p>For linear regression, the most common method is <strong>ordinary
+least squares</strong> (OLS). For each data point, calculate the
+<strong>residual</strong>, the vertical distance between the observed
+value and the predicted value (the hats mean “estimated from the
+data”):</p>
+<p><span class="math display">\[\text{residual}_i = y_i - \hat{y}_i =
+y_i - (\hat{\beta}_0 + \hat{\beta}_1 x_i)\]</span></p>
+<p>OLS finds the parameter values that minimise the <strong>sum of
+squared residuals</strong>:</p>
+<p><span class="math display">\[\text{minimise} \sum_{i=1}^{n} (y_i -
+\beta_0 - \beta_1 x_i)^2\]</span></p>
+<p>Squaring stops positive and negative residuals from cancelling out,
+and penalises large errors more heavily than small ones. If the errors
+follow a normal distribution, it also gives the line that makes the data
+<a href="likelihood.html">most likely</a>. I worked through the
+calculation by hand in <a href="lm.html">another post</a>.</p>
+<pre class="r"><code>model &lt;- lm(weight ~ height, data = people)
+
+people$fitted &lt;- fitted(model)
+people$residual &lt;- residuals(model)
+
+ggplot(people, aes(height, weight)) +
+  geom_segment(aes(xend = height, yend = fitted), colour = &quot;grey60&quot;) +
+  geom_line(aes(y = fitted), colour = &quot;#257de0&quot;, linewidth = 1) +
+  geom_point() +
+  labs(x = &quot;Height (cm)&quot;, y = &quot;Weight (kg)&quot;, title = &quot;The fitted line and the residuals&quot;)</code></pre>
+<p><img src="figure/modelling.Rmd/height_weight_fitted-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
+<p>The blue line is our model and the grey lines are the residuals.</p>
+</div>
+<div id="did-we-get-the-right-answer" class="section level3">
+<h3>Did we get the right answer?</h3>
+<p>With real data you never find out, but with simulated data you can
+compare the estimates with the truth.</p>
+<pre class="r"><code>data.frame(truth = c(-60, 0.8), estimate = coef(model), confint(model), check.names = FALSE) |&gt;
+  round(2)</code></pre>
+<pre><code>            truth estimate  2.5 % 97.5 %
+(Intercept) -60.0   -55.52 -84.45 -26.59
+height        0.8     0.78   0.61   0.95</code></pre>
+<p>For every 1 cm increase in height, we expect weight to increase by
+about 0.78 kg, which is close to the true value of 0.8. The last two
+columns are the 95% <strong>confidence interval</strong>, the range of
+values that are compatible with the data. Both intervals contain the
+truth. The one for the intercept is wide because nobody in the data is
+anywhere near 0 cm tall.</p>
+<p>What does 95% mean? Repeat the experiment 1,000 times with new
+people, and count how often the interval contains the true slope.</p>
+<pre class="r"><code>set.seed(2)
+contains_truth &lt;- replicate(1000, {
+  interval &lt;- confint(lm(weight ~ height, data = simulate_people(50)))[&quot;height&quot;, ]
+  interval[1] &lt; 0.8 &amp; interval[2] &gt; 0.8
+})
+mean(contains_truth)</code></pre>
+<pre><code>[1] 0.957</code></pre>
+<p>The method is right about 95% of the time. With real data we only
+have one experiment, and can’t tell whether it is one of the unlucky
+ones.</p>
+</div>
+<div id="examining-residuals" class="section level3">
+<h3>Examining residuals</h3>
+<p>We can’t see the errors in real data because we don’t know the true
+line. The residuals are our best estimates of them, so we use the
+residuals to check the model.</p>
+<pre class="r"><code>ggplot(people, aes(fitted, residual)) +
+  geom_hline(yintercept = 0, linetype = &quot;dashed&quot;, colour = &quot;grey60&quot;) +
+  geom_point() +
+  labs(x = &quot;Fitted weight (kg)&quot;, y = &quot;Residual (kg)&quot;, title = &quot;Residual plot&quot;)</code></pre>
+<p><img src="figure/modelling.Rmd/residual_plot-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
+<p>The residuals of a good model are scattered around zero without a
+pattern, and have about the same spread everywhere, like these. Curves,
+funnels, or clusters suggest that the model is missing something
+important.</p>
+</div>
+<div id="an-average-or-one-person" class="section level3">
+<h3>An average or one person?</h3>
+<p>There are two kinds of interval for a prediction, and they are often
+confused.</p>
+<pre class="r"><code>heights &lt;- data.frame(height = 147:187)
+average_band &lt;- cbind(heights, predict(model, heights, interval = &quot;confidence&quot;))
+person_band &lt;- cbind(heights, predict(model, heights, interval = &quot;prediction&quot;))
+
+ggplot(people, aes(height)) +
+  geom_ribbon(data = person_band, aes(ymin = lwr, ymax = upr, fill = &quot;One new person&quot;), alpha = 0.4) +
+  geom_ribbon(data = average_band, aes(ymin = lwr, ymax = upr, fill = &quot;The average&quot;), alpha = 0.4) +
+  geom_line(data = average_band, aes(y = fit), colour = &quot;#257de0&quot;, linewidth = 1) +
+  geom_point(aes(y = weight)) +
+  scale_fill_manual(values = c(&quot;The average&quot; = &quot;#257de0&quot;, &quot;One new person&quot; = &quot;grey60&quot;)) +
+  labs(x = &quot;Height (cm)&quot;, y = &quot;Weight (kg)&quot;, fill = NULL, title = &quot;95% intervals for the average and for one new person&quot;) +
+  theme(legend.position = &quot;top&quot;)</code></pre>
+<p><img src="figure/modelling.Rmd/prediction_uncertainty-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code># how many of the 50 people are inside each band?
+count_inside &lt;- function(interval){
+  band &lt;- predict(model, people, interval = interval)
+  sum(people$weight &gt; band[, &quot;lwr&quot;] &amp; people$weight &lt; band[, &quot;upr&quot;])
+}
+inside &lt;- c(average = count_inside(&quot;confidence&quot;), one_person = count_inside(&quot;prediction&quot;))
+inside</code></pre>
+<pre><code>   average one_person 
+        15         48 </code></pre>
+<p>The blue band is the 95% confidence interval for the
+<strong>average</strong> weight at each height, which is narrowest near
+the centre of the data. The grey band is the 95% <strong>prediction
+interval</strong> for <strong>one new person</strong>. Only 15 of the 50
+people are inside the blue band, compared with 48 inside the grey band.
+More data would shrink the blue band but hardly change the grey one,
+because people of the same height don’t all weigh the same.</p>
+<p>Why go through all this trouble instead of just looking at the data?
+Because we can’t plot 20 variables at once, “0.8 kg per cm” is more
+useful than “weight increases with height”, and a plot doesn’t tell us
+how confident we should be.</p>
+</div>
+</div>
+<div id="key-components-of-a-model" class="section level2">
+<h2>Key components of a model</h2>
+<p>A model learns its <strong>parameters</strong>, such as the intercept
+and the slope, from <strong>data</strong>, by making some
+<strong>assumptions</strong>.</p>
+<p>The data limit what a model can learn. If we only had data from
+professional basketball players, our model would not generalise well to
+the broader population. A model with more parameters can capture more
+complex patterns, but it can also learn the noise, which is called
+<strong>overfitting</strong>.</p>
+<p>The key assumptions of linear regression are often summarised as
+<strong>LINE</strong>:</p>
+<table>
+<colgroup>
+<col width="15%" />
+<col width="30%" />
+<col width="53%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Assumption</th>
+<th>What it means</th>
+<th>If it doesn’t hold</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>L</strong>inearity</td>
+<td>The average outcome follows a straight line</td>
+<td>Predictions are systematically wrong, and more data doesn’t
+help</td>
+</tr>
+<tr class="even">
+<td><strong>I</strong>ndependence</td>
+<td>One person’s error tells you nothing about another person’s</td>
+<td>Standard errors are wrong, <a
+href="choosing_a_model.html#several-measurements-from-the-same-person-or-animal">sometimes
+badly</a></td>
+</tr>
+<tr class="odd">
+<td><strong>N</strong>ormality</td>
+<td>The errors follow a normal distribution</td>
+<td>Coefficients and their confidence intervals are usually fine, unless
+there are few observations or extreme values. Prediction intervals can
+be wrong, even with a lot of data</td>
+</tr>
+<tr class="even">
+<td><strong>E</strong>qual variance</td>
+<td>The errors have the same spread everywhere</td>
+<td>Coefficients are still right on average, but their standard errors
+are wrong. Prediction intervals are too narrow in some places and too
+wide in others</td>
+</tr>
+</tbody>
+</table>
+<p>Normality is about the errors, not the outcome or the predictors.
+Linearity is less strict than it sounds: you can add a term such as
+height squared, and it is still a linear model. A residual plot can show
+problems with linearity and equal variance, but to judge independence
+you need to know how the data were collected.</p>
+</div>
+<div id="the-bias-variance-tradeoff" class="section level2">
+<h2>The bias-variance tradeoff</h2>
+<p>When a model predicts new observations, its average squared error has
+three parts:</p>
+<p><span class="math display">\[\text{Expected squared error} =
+\text{Bias}^2 + \text{Variance} + \text{Irreducible noise}\]</span></p>
+<ul>
+<li><strong>Bias</strong> is the error from oversimplifying. A model
+that is too simple will systematically miss patterns
+(underfitting).</li>
+<li><strong>Variance</strong> is how much the predictions change from
+one dataset to the next. A model that is too complex will fit the noise
+in whatever data it is given (overfitting).</li>
+<li><strong>Irreducible noise</strong> is the randomness that no model
+can capture.</li>
+</ul>
+<p>A single dataset can’t show bias or variance, because both are about
+what happens over many datasets. So simulate 1,000 datasets from the
+same curve and fit three models to each of them: a straight line, a
+quadratic, and a polynomial of degree 10.</p>
+<pre class="r"><code>truth &lt;- function(x) 2 + 0.5 * x - 0.05 * x^2
+
+# simulate a dataset of 20 points, fit a polynomial, and predict along the whole curve
+simulate_fit &lt;- function(dataset, degree){
+  x &lt;- seq(0, 10, length.out = 20)
+  y &lt;- truth(x) + rnorm(20, sd = 0.5)
+  fit &lt;- lm(y ~ poly(x, degree))
+  new_data &lt;- data.frame(x = seq(0, 10, by = 0.1))
+  mutate(new_data, dataset = dataset, predicted = predict(fit, new_data))
+}
+
+set.seed(42)
+predictions &lt;- c(&quot;Straight line&quot; = 1, &quot;Quadratic&quot; = 2, &quot;Degree 10&quot; = 10) |&gt;
+  map(\(degree) list_rbind(map(1:1000, simulate_fit, degree = degree))) |&gt;
+  list_rbind(names_to = &quot;model&quot;) |&gt;
+  mutate(model = fct_inorder(model))
+
+ggplot(predictions, aes(x, predicted)) +
+  geom_line(data = filter(predictions, dataset &lt;= 50), aes(group = dataset), colour = &quot;grey60&quot;, alpha = 0.4) +
+  stat_summary(fun = mean, geom = &quot;line&quot;, colour = &quot;#257de0&quot;, linewidth = 1.2) +
+  geom_function(fun = truth, colour = &quot;#ec4647&quot;, linewidth = 1, linetype = &quot;dashed&quot;) +
+  facet_wrap(~model) +
+  scale_x_continuous(breaks = c(0, 5, 10)) +
+  labs(y = &quot;Prediction&quot;, title = &quot;Three models fitted to many datasets&quot;,
+       subtitle = &quot;Grey: 50 of the fits. Blue: the average of all 1,000 fits. Dashed red: the truth.&quot;)</code></pre>
+<p><img src="figure/modelling.Rmd/bias_variance-1.png" alt="" width="864" style="display: block; margin: auto;" /></p>
+<p>The straight lines all look similar, but their average misses the
+curve. That is bias. The degree 10 curves are right on average, but any
+one of them can be far from the truth, especially near the edges. That
+is variance. In numbers:</p>
+<pre class="r"><code>predictions |&gt;
+  summarise(average = mean(predicted), variance = var(predicted), .by = c(model, x)) |&gt;
+  summarise(bias_squared = mean((average - truth(x))^2), variance = mean(variance), .by = model) |&gt;
+  mutate(noise = 0.5^2, total = bias_squared + variance + noise) |&gt;
+  mutate(across(where(is.numeric), \(x) round(x, 3))) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>          model bias_squared variance noise total
+1 Straight line        0.146    0.024  0.25 0.420
+2     Quadratic        0.000    0.035  0.25 0.285
+3     Degree 10        0.000    0.133  0.25 0.383</code></pre>
+<p>As the model gets more complex, the bias falls and the variance
+rises. The quadratic has the lowest error because it is just flexible
+enough to describe the truth. After that there is no bias left to
+remove, and more parameters only add variance.</p>
+</div>
+<div id="explanatory-and-predictive-modelling" class="section level2">
+<h2>Explanatory and predictive modelling</h2>
+<p><strong>Explanatory modelling</strong> asks what factors influence
+the outcome, and by how much, so the focus is on the parameters. Be
+careful: a parameter only describes an association. Children with bigger
+feet are better at reading, but only because both increase with age. To
+call an association a cause, you need a randomised experiment, or good
+reasons to believe that nothing important is missing from the model.</p>
+<p><strong>Predictive modelling</strong> asks what outcome to expect for
+a new observation. The focus is on accuracy, and the model may be a
+“black box”.</p>
+<p>These goals sometimes conflict, and <a
+href="https://doi.org/10.1214/10-STS330">Shmueli (2010)</a> explains
+why. But a complex model doesn’t always predict better than a simple
+one: the degree 10 polynomial above had a higher error than the
+quadratic.</p>
+</div>
+<div id="a-real-example-stopping-distances" class="section level2">
+<h2>A real example: stopping distances</h2>
+<p>The built-in <code>cars</code> dataset has the speeds and stopping
+distances of 50 cars from the 1920s. Compare three models, plus one that
+always predicts the average distance as a baseline.</p>
+<ul>
+<li><strong>line</strong> is a straight line.</li>
+<li><strong>quadratic</strong> adds a term for speed squared.</li>
+<li><strong>physics</strong> comes from what happens when a car stops.
+The distances were measured from when the driver was given a signal (<a
+href="https://archive.org/details/in.ernet.dli.2015.531433">page 43</a>
+of the book that the data come from). While the driver reacts, the car
+covers a distance that is proportional to its speed. Once the brakes are
+on, the distance is proportional to speed squared, like kinetic energy.
+A parked car needs no distance, so there is no intercept. A <a
+href="https://archive.org/details/in.ernet.dli.2015.137861">later
+edition</a> of the book works out the same equation on pages 79 and
+80.</li>
+</ul>
+<pre class="r"><code>models &lt;- list(
+  average = dist ~ 1,
+  line = dist ~ speed,
+  quadratic = dist ~ speed + I(speed^2),
+  physics = dist ~ 0 + speed + I(speed^2) # the 0 removes the intercept
+)
+fits &lt;- map(models, \(f) lm(f, data = cars))
+
+speeds &lt;- data.frame(speed = 0:50)
+map(fits[-1], \(fit) mutate(speeds, dist = predict(fit, speeds))) |&gt;
+  list_rbind(names_to = &quot;model&quot;) |&gt;
+  mutate(model = fct_inorder(model)) |&gt;
+  ggplot(aes(speed, dist)) +
+  geom_vline(xintercept = max(cars$speed), linetype = &quot;dotted&quot;, colour = &quot;grey60&quot;) +
+  geom_point(data = cars, alpha = 0.6) +
+  geom_line(aes(colour = model, linetype = model), linewidth = 1) +
+  scale_colour_manual(values = c(line = &quot;#257de0&quot;, quadratic = &quot;#f47230&quot;, physics = &quot;#ec4647&quot;)) +
+  scale_linetype_manual(values = c(line = &quot;solid&quot;, quadratic = &quot;dashed&quot;, physics = &quot;solid&quot;)) +
+  labs(x = &quot;Speed (mph)&quot;, y = &quot;Stopping distance (ft)&quot;, colour = NULL, linetype = NULL,
+       title = &quot;Three models of stopping distance&quot;, subtitle = &quot;There are no data to the right of the dotted line&quot;) +
+  theme(legend.position = &quot;top&quot;)</code></pre>
+<p><img src="figure/modelling.Rmd/cars_models-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<div id="which-model-fits-best" class="section level3">
+<h3>Which model fits best?</h3>
+<p>Compare the fits using three common measures.</p>
+<pre class="r"><code>map(fits, \(fit) tibble(
+  coefficients = length(coef(fit)),
+  r_squared = 1 - deviance(fit) / deviance(fits$average), # 1 - residual / total sum of squares
+  AIC = AIC(fit),
+  BIC = BIC(fit)
+)) |&gt;
+  list_rbind(names_to = &quot;model&quot;) |&gt;
+  mutate(r_squared = round(r_squared, 3), across(c(AIC, BIC), \(x) round(x, 1))) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>      model coefficients r_squared   AIC   BIC
+1   average            1     0.000 469.8 473.6
+2      line            2     0.651 419.2 424.9
+3 quadratic            3     0.667 418.8 426.4
+4   physics            2     0.667 416.8 422.5</code></pre>
+<p>R² is the proportion of the variance that the model explains. The
+quadratic has a higher R² than the line, but that was guaranteed: adding
+a parameter never lowers R², even if the parameter is useless. AIC and
+BIC are fairer because they penalise each additional parameter. Lower is
+better.</p>
+<p>AIC prefers the quadratic to the line by 0.4, but BIC prefers the
+line to the quadratic by 1.5. Differences of less than 2 are <a
+href="mixed_effects_models.html">usually considered small</a>, and an
+F-test of the additional term,
+<code>anova(fits$line, fits$quadratic)</code>, has a p-value of 0.14. So
+these data don’t settle whether the curve is better. (The spread also
+grows with speed, which breaks the equal variance assumption, so treat
+these numbers as approximate.)</p>
+</div>
+<div id="which-model-predicts-best" class="section level3">
+<h3>Which model predicts best?</h3>
+<p>For prediction, the key question is how well the model performs on
+<strong>new data</strong>. We typically split the data into a training
+set (e.g. 80%) and a test set (20%), fit the model to the training set,
+and evaluate it on the test set. This prevents us from being fooled by
+overfitting.</p>
+<pre class="r"><code>split_rmse &lt;- function(){
+  train &lt;- sample(nrow(cars), size = 0.8 * nrow(cars))
+  map_dbl(models, \(f){
+    fit &lt;- lm(f, data = cars[train, ])
+    sqrt(mean((cars$dist[-train] - predict(fit, cars[-train, ]))^2))
+  })
+}
+
+set.seed(123)
+one_split &lt;- split_rmse()
+round(one_split, 1)</code></pre>
+<pre><code>  average      line quadratic   physics 
+     35.0      21.7      23.8      22.0 </code></pre>
+<p>These are root mean squared errors (RMSE), the typical size of an
+error in feet. The line is much better than the baseline, and also beats
+the quadratic. But there are only ten cars in the test set. What if we
+had picked ten others?</p>
+<pre class="r"><code>many_splits &lt;- replicate(1000, split_rmse())
+split_range &lt;- apply(many_splits, 1, quantile, probs = c(0.025, 0.5, 0.975))
+round(split_range, 1)</code></pre>
+<pre><code>      average line quadratic physics
+2.5%     15.8  8.3       8.2     8.0
+50%      25.0 15.3      15.1    15.0
+97.5%    37.1 23.3      23.4    23.1</code></pre>
+<p>The error of the line was between 8.3 and 23.3 feet in 95% of the
+splits. Our first split was an unlucky one, since only 6% gave a higher
+error. The line beat the quadratic in only 39% of the splits.</p>
+<p><strong>Cross-validation</strong> makes better use of the data.
+Divide the cars into ten groups (folds), hold out one fold at a time,
+and fit the model to the other nine, so that every car is tested once.
+The result still depends a little on how the folds were made, so take
+the average of 100 repeats.</p>
+<pre class="r"><code>cross_validate &lt;- function(models, data, outcome, num_folds = 10){
+  fold &lt;- sample(rep(1:num_folds, length.out = nrow(data)))
+  map_dbl(models, \(f){
+    errors &lt;- map(1:num_folds, \(k){
+      fit &lt;- lm(f, data = data[fold != k, ])
+      test_data &lt;- data[fold == k, ]
+      test_data[[outcome]] - predict(fit, test_data)
+    })
+    sqrt(mean(unlist(errors)^2))
+  })
+}
+
+set.seed(123)
+cars_cv &lt;- replicate(100, cross_validate(models, cars, &quot;dist&quot;))
+cv_rmse &lt;- rowMeans(cars_cv)
+round(cv_rmse, 1)</code></pre>
+<pre><code>  average      line quadratic   physics 
+     26.1      15.7      15.6      15.5 </code></pre>
+<p>The 100 results for the line are all between 15.4 and 16.3 feet,
+which is much more stable than a single split. The three models are
+within 0.3 feet of each other.</p>
+</div>
+<div id="so-which-model-is-better" class="section level3">
+<h3>So which model is better?</h3>
+<p>The data don’t clearly favour any of the three. The physics model is
+slightly ahead on AIC, BIC, and cross-validation, because it fits as
+well as the quadratic with one parameter fewer, but the lead is too
+small to be convincing. There are better reasons to choose it, and they
+don’t come from the fit.</p>
+<p>First, its parameters mean something. The coefficient for speed is
+1.24 feet per mph, which is a reaction time of 0.8 seconds. That is
+believable for a driver, although the confidence interval is wide (0.1
+to 1.6 seconds).</p>
+<p>Second, it makes sense outside the data. The line predicts that a
+parked car needs -18 feet to stop. At 50 mph, twice the highest speed in
+the data, it predicts 179 feet and the physics model predicts 287. The
+data can’t say which is right because there are no cars at that speed.
+All we have there is our reason for choosing the model.</p>
+</div>
+</div>
+<div id="which-model-should-i-use" class="section level2">
+<h2>Which model should I use?</h2>
+<p>A city needs more than one map. A tourist map and an underground map
+leave out different things, and which one is more useful depends on
+where you are going. In the same way, the right model depends on the
+type of outcome and on how the data were collected.</p>
+<table>
+<colgroup>
+<col width="25%" />
+<col width="28%" />
+<col width="28%" />
+<col width="17%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>What you have</th>
+<th>Start with</th>
+<th>Why not just a straight line?</th>
+<th>More</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A measurement, such as weight or log expression</td>
+<td>Linear model, <code>lm()</code></td>
+<td>It’s fine. The t-test and ANOVA are linear models too</td>
+<td><a href="linear_models.html">Linear models</a>, <a
+href="anova.html">ANOVA</a>, <a href="design.html">design
+matrices</a></td>
+</tr>
+<tr class="even">
+<td><a href="choosing_a_model.html#the-outcome-is-yes-or-no">Yes or
+no</a>, such as affected or healthy</td>
+<td>Logistic regression, <code>glm(family = binomial)</code></td>
+<td>It predicts probabilities below 0 and above 1</td>
+<td><a href="odds_ratio.html">Odds ratios</a>, <a
+href="glm.html">GLMs</a></td>
+</tr>
+<tr class="odd">
+<td><a href="choosing_a_model.html#the-outcome-is-a-count">A count</a>,
+such as reads or colonies</td>
+<td>Negative binomial regression, <code>MASS::glm.nb()</code>, or
+{edgeR} and {DESeq2} for RNA-seq</td>
+<td>Larger counts vary more</td>
+<td><a href="poisson.html">Poisson</a>, <a
+href="edger_de.html">edgeR</a>, <a href="deseq2.html">DESeq2</a></td>
+</tr>
+<tr class="even">
+<td>Time until an event, such as relapse</td>
+<td>Cox regression, <code>survival::coxph()</code></td>
+<td>Some people haven’t had the event yet, and leaving them out makes
+the times look too short</td>
+<td><a href="survival.html">Survival analysis</a></td>
+</tr>
+<tr class="odd">
+<td><a
+href="choosing_a_model.html#several-measurements-from-the-same-person-or-animal">Several
+measurements</a> from each person or animal</td>
+<td>Mixed-effects model, <code>lme4::lmer()</code></td>
+<td>The errors aren’t independent</td>
+<td><a href="mixed_effects_models.html">Mixed-effects models</a></td>
+</tr>
+<tr class="even">
+<td><a
+href="choosing_a_model.html#there-are-groups-that-you-cant-see">Hidden
+groups</a> and no outcome</td>
+<td>Mixture model, or a hidden Markov model if the order matters</td>
+<td>There is nothing to predict</td>
+<td><a href="gmm.html">Mixture models</a>, <a
+href="hmm.html">HMMs</a></td>
+</tr>
+<tr class="odd">
+<td><a
+href="choosing_a_model.html#there-are-almost-as-many-variables-as-samples">Many
+variables</a> and few samples</td>
+<td>Penalised regression or a random forest</td>
+<td>It can fit pure noise perfectly</td>
+<td><a href="tidymodels.html">tidymodels</a>, <a
+href="tss_predict.html">random forests</a></td>
+</tr>
+</tbody>
+</table>
+<p><a href="choosing_a_model.html">Choosing a model</a> has an example
+for five of these rows, and shows how the simpler choice is importantly
+wrong in each one. The links in the first column go straight to
+them.</p>
+</div>
+<div id="summary" class="section level2">
+<h2>Summary</h2>
+<p>Modelling is the process of creating a simplified mathematical
+description of something, so that we can understand it or predict it. A
+typical project follows these steps, but you’ll often go back to an
+earlier one:</p>
+<ol style="list-style-type: decimal">
+<li><strong>Define the question.</strong> Are you trying to explain
+something or predict it?</li>
+<li><strong>Explore the data.</strong> <a
+href="anscombes_quartet.html">Very different data can have the same
+fitted line</a>, so plot it first.</li>
+<li><strong>Choose a model</strong> that suits the outcome and how the
+data were collected.</li>
+<li><strong>Fit the model.</strong> You can try it on simulated data
+first, where you know the answer.</li>
+<li><strong>Evaluate the model.</strong> Look at the residuals, and ask
+which assumptions could be importantly wrong. Compare it with simpler
+models using cross-validation. Sometimes the data can’t decide.</li>
+<li><strong>Interpret or predict</strong>, and report the uncertainty: a
+confidence interval for an average, or a prediction interval for an
+individual. Be careful outside the range of the data.</li>
+</ol>
+</div>
+<div id="further-reading" class="section level2">
+<h2>Further reading</h2>
+<ul>
+<li><a href="https://www.statlearning.com/">An Introduction to
+Statistical Learning</a>, a free book that covers the bias-variance
+tradeoff, cross-validation, the lasso, and random forests</li>
+<li><a href="https://lindeloev.github.io/tests-as-linear/">Common
+statistical tests are linear models</a>, on how the t-test, ANOVA, and
+other tests are related</li>
+</ul>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+ [1] lubridate_1.9.5 forcats_1.0.1   stringr_1.6.0   dplyr_1.2.1    
+ [5] purrr_1.3.0     readr_2.2.0     tidyr_1.3.2     tibble_3.3.1   
+ [9] ggplot2_4.0.5   tidyverse_2.0.0 workflowr_1.7.2
+
+loaded via a namespace (and not attached):
+ [1] sass_0.5.0         generics_0.1.4     stringi_1.8.9      hms_1.1.4         
+ [5] digest_0.6.39      magrittr_2.0.5     timechange_0.4.0   evaluate_1.0.5    
+ [9] grid_4.6.2         RColorBrewer_1.1-3 fastmap_1.2.0      rprojroot_2.1.2   
+[13] jsonlite_2.1.0     processx_3.10.0    whisker_0.4.1      ps_1.9.3          
+[17] promises_1.5.0     httr_1.4.9         scales_1.4.0       jquerylib_0.1.4   
+[21] cli_3.6.6          rlang_1.3.0        withr_3.0.3        cachem_1.1.0      
+[25] yaml_2.3.12        otel_0.3.0         tools_4.6.2        tzdb_0.5.0        
+[29] httpuv_1.6.17      vctrs_0.7.4        R6_2.6.1           stats4_4.6.2      
+[33] lifecycle_1.0.5    git2r_0.36.2       fs_2.1.0           pkgconfig_2.0.3   
+[37] callr_3.8.0        pillar_1.11.1      bslib_0.12.0       later_1.4.8       
+[41] gtable_0.3.6       glue_1.8.1         Rcpp_1.1.2         xfun_0.64         
+[45] tidyselect_1.2.1   rstudioapi_0.19.0  knitr_1.52         farver_2.1.2      
+[49] htmltools_0.5.9    labeling_0.4.3     rmarkdown_2.33     compiler_4.6.2    
+[53] getPass_0.2-4      S7_1.0.1          </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

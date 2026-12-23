@@ -1,0 +1,1757 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-23" />
+
+<title>Area Under the Concordance Curve</title>
+
+<script src="site_libs/header-attrs-2.33/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<link href="site_libs/jqueryui-1.13.2/jquery-ui.min.css" rel="stylesheet" />
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse"
+              data-target="#navbar" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false"
+              aria-label="Toggle navigation">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Area Under the Concordance Curve</h1>
+<h4 class="date">2026-12-23</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-23
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree20cc9be7a3ad06b5696feb5121fafd647e481d7atargetblank20cc9bea">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/20cc9be7a3ad06b5696feb5121fafd647e481d7a" target="_blank">20cc9be</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree20cc9be7a3ad06b5696feb5121fafd647e481d7atargetblank20cc9bea"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/20cc9be7a3ad06b5696feb5121fafd647e481d7a" target="_blank">20cc9be</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  code/hao2021_naive_cd8.R
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/clinvar_parquet/
+    Untracked:  data/clinvar_parquet_default/
+    Untracked:  data/clinvar_parquet_zstd/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/hao2021_naive_cd8.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  data/variant_summary_2026-12.txt
+    Untracked:  data/variant_summary_2026-12.txt.gz
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/download_atera.sh
+    Untracked:  women.json
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/aucc.Rmd</code>) and HTML
+(<code>docs/aucc.html</code>) files. If you’ve configured a remote Git
+repository (see <code>?wflow_git_remote</code>), click on the hyperlinks
+in the table below to view the files as they were in that past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/20cc9be7a3ad06b5696feb5121fafd647e481d7a/analysis/aucc.Rmd" target="_blank">20cc9be</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-23
+</td>
+<td>
+Add AUCC, likelihood and modelling posts
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p>How well do two rankings of the same genes agree? The Area Under the
+Concordance Curve (AUCC) counts the genes shared by the top of both
+lists at every cutoff (top 1, top 2, <span
+class="math inline">\(\ldots\)</span>, top <span
+class="math inline">\(K\)</span>) and summarises the counts as a single
+number in <span class="math inline">\([0, 1]\)</span>. This post
+explains how to calculate it and what counts as a high value, and then
+uses it to compare five ways of finding differentially expressed (DE)
+genes.</p>
+<ul>
+<li>Two random lists don’t have an AUCC of 0. They score about <span
+class="math inline">\(2K/(3N)\)</span>, where <span
+class="math inline">\(N\)</span> is the number of genes. That is 0.33
+for the top 500 of 1,000 genes, and 0.02 for the top 500 of 20,000.</li>
+<li>Very different curves can have the same AUCC, so plot the curve as
+well.</li>
+<li>A version that uses the Jaccard index has a lower random baseline,
+but that doesn’t make it better. What really differs is that it gives
+more weight to the very top of the lists.</li>
+<li><strong>A high AUCC doesn’t mean that the results are
+right.</strong> {edgeR}, {limma}, and {DESeq2} agreed nearly as well
+when I compared normal samples with other normal samples as when I
+compared cancer with normal.</li>
+</ul>
+<div id="packages" class="section level2">
+<h2>Packages</h2>
+<p>Install any packages that are missing; packages that are already
+installed are left as they are. {statmod} is needed for
+<code>robust = TRUE</code> in {edgeR}.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;tidyverse&quot;, &quot;limma&quot;, &quot;edgeR&quot;, &quot;DESeq2&quot;, &quot;statmod&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}</code></pre>
+<p>Load packages. {tidyverse} is last because {DESeq2} loads packages
+that mask some of its functions.</p>
+<pre class="r"><code>library(limma)
+library(edgeR)
+library(DESeq2)
+library(tidyverse)
+theme_set(theme_minimal())</code></pre>
+</div>
+<div id="introduction" class="section level2">
+<h2>Introduction</h2>
+<p>Think of two critics independently ranking the same 1,000 films from
+best to worst. You want to know how much they agree. One way is to pick
+an arbitrary threshold – say the top 100 films – and count the overlap.
+But that is sensitive to the choice of threshold and ignores whether
+agreement is concentrated in the very top ranks or spread evenly
+throughout. Instead, slide the threshold from 1 to some chosen maximum
+<span class="math inline">\(K\)</span>, one step at a time: how many
+films appear in both top-1 lists? Both top-2 lists? Both top-3 lists?
+And so on up to top-<span class="math inline">\(K\)</span>. The overlap
+at every step traces a curve; the AUCC is the area under that curve,
+normalised so that perfect agreement scores 1.</p>
+<p>Reducing the curve to a single number also discards information. Two
+pairs of critics could have the same AUCC yet very different profiles –
+one pair might agree closely on the top films and diverge after that,
+another might show moderate agreement throughout (<a
+href="#same-aucc-different-curves">example below</a>). The scalar
+summary is most useful when comparing many pairs of methods at once; for
+any individual comparison, the full curve is more revealing.</p>
+<p><a href="https://doi.org/10.1038/nmeth.4612">Soneson and Robinson
+(2018)</a> proposed the AUCC to compare DE methods for single-cell data.
+It is related to the correspondence at the top (CAT) plot of <a
+href="https://doi.org/10.1038/nmeth756">Irizarry et al. (2005)</a>,
+which shows the proportion of genes in common instead of the number. <a
+href="https://doi.org/10.1038/s41467-021-25960-2">Squair et
+al. (2021)</a> used the AUCC to compare single-cell results with bulk
+RNA-seq of the same populations of cells.</p>
+<p>Let <span class="math inline">\(L_1\)</span> and <span
+class="math inline">\(L_2\)</span> be two ranked lists of <span
+class="math inline">\(N\)</span> genes, ordered from most to least
+statistically significant. Define the concordance at cutoff <span
+class="math inline">\(k\)</span> as the size of the intersection between
+the top-<span class="math inline">\(k\)</span> genes in each list:</p>
+<p><span class="math display">\[C(k) = \left| L_1[1:k] \cap L_2[1:k]
+\right|\]</span></p>
+<p>A perfectly concordant pair (<span class="math inline">\(L_1 =
+L_2\)</span>) satisfies <span class="math inline">\(C(k) = k\)</span>
+for all <span class="math inline">\(k\)</span>. The concordance curve
+plots <span class="math inline">\(C(k)\)</span> against <span
+class="math inline">\(k\)</span>; the area under the diagonal (<span
+class="math inline">\(C(k) = k\)</span>) is the maximum achievable.</p>
+<p>The raw area under the concordance curve for cutoffs <span
+class="math inline">\(k = 1, \ldots, K\)</span> is:</p>
+<p><span class="math display">\[\text{Area} = \sum_{k=1}^{K}
+C(k)\]</span></p>
+<p>The maximum possible area (perfect concordance) is:</p>
+<p><span class="math display">\[\text{Area}_{\max} = \sum_{k=1}^{K} k =
+\frac{K(K+1)}{2}\]</span></p>
+<p>The <strong>AUCC</strong> is the normalised area:</p>
+<p><span class="math display">\[\text{AUCC} =
+\frac{\displaystyle\sum_{k=1}^{K} C(k)}{\dfrac{K(K+1)}{2}} \in [0,
+1]\]</span></p>
+<p>This is the version used by Squair et al. Soneson and Robinson join
+the points with straight lines and divide by <span
+class="math inline">\(K^2/2\)</span>, but that hardly matters: with
+<span class="math inline">\(K = 500\)</span>, the two versions can’t
+differ by more than 0.001.</p>
+</div>
+<div id="implementation" class="section level2">
+<h2>Implementation</h2>
+<p>Two functions cover everything needed: one to compute the full
+concordance curve as a data frame, and one to reduce it to the scalar
+AUCC.</p>
+<p>The obvious way to compute the curve is to call
+<code>intersect()</code> at every cutoff, but that repeats most of the
+work each time. A gene that is 3rd in one list and 10th in the other is
+shared from the top 10 onwards, so all we need is the later of its two
+ranks. Count the genes at each later rank and add them up with
+<code>cumsum()</code>.</p>
+<pre class="r"><code># Compute the concordance curve between two ranked gene lists.
+# list1, list2 : vectors of unique genes ordered from most to least significant.
+# max_k        : maximum cutoff to evaluate (default: length of shorter list).
+# Returns a data frame with columns k and overlap.
+concordance_curve &lt;- function(list1, list2, max_k = min(length(list1), length(list2))) {
+  stopifnot(
+    !anyDuplicated(list1),
+    !anyDuplicated(list2),
+    max_k &lt;= min(length(list1), length(list2))
+  )
+
+  # genes that are missing from list2 are NA, which tabulate() ignores
+  later_rank &lt;- pmax(seq_along(list1), match(list1, list2))
+  data.frame(k = seq_len(max_k), overlap = cumsum(tabulate(later_rank, nbins = max_k)))
+}
+
+# Compute the scalar AUCC from two ranked gene lists.
+aucc &lt;- function(list1, list2, max_k = min(length(list1), length(list2))) {
+  curve &lt;- concordance_curve(list1, list2, max_k)
+  sum(curve$overlap) / sum(curve$k)
+}</code></pre>
+<p>Check the curve against the version that follows the definition
+literally, using two random lists of 1,000 genes.</p>
+<pre class="r"><code>genes &lt;- paste0(&quot;gene_&quot;, sprintf(&quot;%04d&quot;, 1:1000))
+
+set.seed(1984)
+list1 &lt;- sample(genes)
+list2 &lt;- sample(genes)
+simple_overlap &lt;- sapply(1:500, \(k) length(intersect(list1[1:k], list2[1:k])))
+
+all.equal(simple_overlap, concordance_curve(list1, list2, 500)$overlap)</code></pre>
+<pre><code>[1] TRUE</code></pre>
+<p>The results are the same, and doing it in one pass is much faster.
+That matters below, where I compare thousands of random lists.</p>
+</div>
+<div id="choosing-k-and-possible-values" class="section level2">
+<h2>Choosing K and possible values</h2>
+<p>The maximum cutoff <span class="math inline">\(K\)</span> is the only
+free parameter in AUCC. It should reflect the number of top-ranked genes
+that you actually care about, and there is no standard value. Squair et
+al. used <span class="math inline">\(K = 500\)</span> for genes and
+<span class="math inline">\(K = 100\)</span> for Gene Ontology terms,
+and report that the exact value made little difference. Soneson and
+Robinson’s <a
+href="https://github.com/csoneson/conquer_comparison/blob/master/scripts/summarize_crossmethod_consistency.R">scripts</a>
+use 100 and 1,000. I use 500 in this post, but it is worth trying more
+than one.</p>
+<p><span class="math inline">\(K\)</span> should be kept well below
+<span class="math inline">\(N\)</span>: as <span
+class="math inline">\(k\)</span> approaches <span
+class="math inline">\(N\)</span>, both top-<span
+class="math inline">\(k\)</span> lists are forced to converge toward
+full overlap simply because there are fewer and fewer genes left to
+exclude, which inflates the AUCC without reflecting genuine agreement in
+the rankings.</p>
+<p><span class="math inline">\(K\)</span> also decides which values are
+possible. <span class="math inline">\(C(k)\)</span> is always a whole
+number and the denominator is fixed, so AUCC can only take the discrete
+values <span class="math inline">\(0, \frac{1}{K(K+1)/2},
+\frac{2}{K(K+1)/2}, \ldots, 1\)</span>. That is <span
+class="math inline">\(K(K+1)/2 + 1\)</span> values. With <span
+class="math inline">\(K = 2\)</span> there are only four, <span
+class="math inline">\(\{0, \frac{1}{3}, \frac{2}{3}, 1\}\)</span>, and
+0.5 is not achievable. With <span class="math inline">\(K = 500\)</span>
+there are 125,251, so AUCC is effectively continuous.</p>
+<p>The formula only holds if <span class="math inline">\(K\)</span> is
+at most half of <span class="math inline">\(N\)</span>. After that the
+two lists have to overlap, because there aren’t enough genes for them
+not to, and the lowest values become impossible.</p>
+</div>
+<div id="understanding-the-aucc-scale" class="section level2">
+<h2>Understanding the AUCC scale</h2>
+<div id="perfect-concordance" class="section level3">
+<h3>Perfect concordance</h3>
+<p>When both lists have exactly the same ranking, <span
+class="math inline">\(C(k) = k\)</span> at every cutoff and AUCC =
+1.</p>
+<pre class="r"><code>aucc(genes, genes, max_k = 500)</code></pre>
+<pre><code>[1] 1</code></pre>
+</div>
+<div id="the-random-baseline" class="section level3">
+<h3>The random baseline</h3>
+<p>A critical property: <strong>the random baseline is not 0</strong>,
+and its exact value depends on both <span
+class="math inline">\(K\)</span> (the maximum cutoff used) and <span
+class="math inline">\(N\)</span> (the total number of genes in the
+list). If <span class="math inline">\(L_1\)</span> and <span
+class="math inline">\(L_2\)</span> are independent random permutations
+of the same <span class="math inline">\(N\)</span>-gene set, the
+expected overlap at cutoff <span class="math inline">\(k\)</span>
+follows from a simple probability argument: each of the <span
+class="math inline">\(k\)</span> genes in one list’s top-<span
+class="math inline">\(k\)</span> is in the other’s top-<span
+class="math inline">\(k\)</span> with probability <span
+class="math inline">\(k/N\)</span>, giving:</p>
+<p><span class="math display">\[
+\mathbb{E}[C(k)] = k \cdot \frac{k}{N} = \frac{k^2}{N}
+\]</span></p>
+<p>Summing over <span class="math inline">\(k = 1, \ldots, K\)</span>
+and dividing by the maximum area <span
+class="math inline">\(K(K+1)/2\)</span>:</p>
+<p><span class="math display">\[
+\mathbb{E}[\text{AUCC}_{\text{random}}] =
+\frac{\displaystyle\sum_{k=1}^{K} k^2/N}{\,K(K+1)/2\,} =
+\frac{K(K+1)(2K+1)/6N}{K(K+1)/2} = \frac{2K + 1}{3N}
+\]</span></p>
+<p>This approaches <span class="math inline">\(2/3\)</span> as <span
+class="math inline">\(K/N \to 1\)</span> for large <span
+class="math inline">\(N\)</span> (all genes evaluated). Compare it with
+the average of 1,000 pairs of random lists.</p>
+<pre class="r"><code>aucc_baseline &lt;- function(K, N) (2 * K + 1) / (3 * N)
+
+K &lt;- 500
+N &lt;- length(genes)
+
+set.seed(1984)
+random_auccs &lt;- replicate(1000, aucc(sample(genes), sample(genes), max_k = K))
+
+round(c(simulated = mean(random_auccs), expected = aucc_baseline(K, N), sd = sd(random_auccs)), 3)</code></pre>
+<pre><code>simulated  expected        sd 
+    0.334     0.334     0.016 </code></pre>
+<p>The random baseline scales with <span
+class="math inline">\(K/N\)</span>: the more of the gene list you
+evaluate, the higher the baseline. With the same <span
+class="math inline">\(K\)</span> but 20,000 genes it is only 0.017. An
+AUCC of 0.3 would be no better than random in the first case and far
+above it in the second, so always report <span
+class="math inline">\(K\)</span> and <span
+class="math inline">\(N\)</span> with an AUCC.</p>
+<p>A value well above the baseline means that the two rankings are
+related. It doesn’t tell you why, which I come back to <a
+href="#does-a-high-aucc-mean-that-the-results-are-right">with real
+data</a>.</p>
+</div>
+<div id="can-you-compare-datasets-with-different-numbers-of-genes"
+class="section level3">
+<h3>Can you compare datasets with different numbers of genes?</h3>
+<p>The <a href="adjusted_rand_index.html">Adjusted Rand Index</a>
+corrects for chance by subtracting the expected value and rescaling, so
+that random is 0 and perfect agreement is still 1. The same can be done
+with the AUCC:</p>
+<p><span class="math display">\[\text{AUCC}_{\text{corrected}} =
+\frac{\text{AUCC} - \mathbb{E}[\text{AUCC}_{\text{random}}]}{1 -
+\mathbb{E}[\text{AUCC}_{\text{random}}]}\]</span></p>
+<p>Is that enough to make values from different datasets comparable?
+Simulate pairs of scores that always have the same correlation (0.6),
+rank them, and change the number of genes. Do this with <span
+class="math inline">\(K = 500\)</span> and then with <span
+class="math inline">\(K\)</span> at 10% of the genes.</p>
+<pre class="r"><code>correlated_aucc &lt;- function(K, N, correlation = 0.6) {
+  shared &lt;- rnorm(N)
+  score &lt;- \() sqrt(correlation) * shared + sqrt(1 - correlation) * rnorm(N)
+  aucc(order(score()), order(score()), K)
+}
+
+set.seed(1984)
+different_n &lt;- tibble(
+  setting = rep(c(&quot;K = 500&quot;, &quot;K = 10% of N&quot;), each = 3),
+  N = rep(c(1000, 5000, 20000), 2),
+  K = c(500, 500, 500, 100, 500, 2000)
+) |&gt;
+  mutate(
+    baseline = aucc_baseline(K, N),
+    AUCC = map2_dbl(K, N, \(K, N) mean(replicate(100, correlated_aucc(K, N)))),
+    corrected = (AUCC - baseline) / (1 - baseline)
+  )
+
+different_n |&gt;
+  mutate(across(baseline:corrected, \(x) round(x, 2))) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>       setting     N    K baseline AUCC corrected
+1      K = 500  1000  500     0.33 0.59      0.38
+2      K = 500  5000  500     0.07 0.33      0.29
+3      K = 500 20000  500     0.02 0.22      0.20
+4 K = 10% of N  1000  100     0.07 0.34      0.29
+5 K = 10% of N  5000  500     0.07 0.34      0.29
+6 K = 10% of N 20000 2000     0.07 0.34      0.29</code></pre>
+<p>The agreement is the same in every row, but with <span
+class="math inline">\(K = 500\)</span> the AUCC drops from 0.59 to 0.22
+as the number of genes goes up. Correcting for the baseline makes the
+difference smaller but doesn’t remove it. Using the same <span
+class="math inline">\(K/N\)</span> does, without any correction.</p>
+<p>So <strong>AUCC values are only directly comparable between analyses
+using the same <span class="math inline">\(K/N\)</span></strong>. This
+also assumes that the smaller set of genes is like a random sample of
+the larger one, which isn’t true of a targeted panel.</p>
+</div>
+<div id="concordance-spectrum" class="section level3">
+<h3>Concordance spectrum</h3>
+<p>Compare three scenarios using 1,000 genes and <span
+class="math inline">\(K = 500\)</span>:</p>
+<ul>
+<li><strong>High concordance</strong>: both lists share the same 200
+“truly DE” genes at the top, with the rest randomly ordered.</li>
+<li><strong>Low concordance</strong>: each list has a different random
+half of the true genes at the top, with the rest randomly ordered.</li>
+<li><strong>No concordance</strong>: both lists are random
+permutations.</li>
+</ul>
+<pre class="r"><code>true_de &lt;- genes[1:200]
+null_genes &lt;- genes[201:1000]
+
+find_all &lt;- function() c(sample(true_de), sample(null_genes))
+find_half &lt;- function() {
+  found &lt;- sample(true_de, 100)
+  c(found, sample(setdiff(genes, found)))
+}
+
+set.seed(1984)
+scenarios &lt;- list(
+  &quot;High concordance&quot; = list(find_all(), find_all()),
+  &quot;Low concordance&quot; = list(find_half(), find_half()),
+  &quot;No concordance&quot; = list(sample(genes), sample(genes))
+)
+
+spectrum &lt;- sapply(scenarios, \(x) aucc(x[[1]], x[[2]], K))
+round(spectrum, 3)</code></pre>
+<pre><code>High concordance  Low concordance   No concordance 
+           0.686            0.420            0.324 </code></pre>
+<pre class="r"><code>map(scenarios, \(x) concordance_curve(x[[1]], x[[2]], K)) |&gt;
+  list_rbind(names_to = &quot;scenario&quot;) |&gt;
+  ggplot(aes(k, overlap)) +
+  geom_line(data = tibble(k = 1:K, overlap = k), linetype = &quot;dashed&quot;) +
+  geom_line(aes(colour = scenario), linewidth = 1) +
+  geom_line(data = tibble(k = 1:K, overlap = k^2 / N), linetype = &quot;dotted&quot;, linewidth = 0.8) +
+  annotate(&quot;text&quot;, x = 365, y = 400, label = &quot;Identical lists&quot;, hjust = 1) +
+  annotate(&quot;text&quot;, x = 400, y = 90, label = &quot;Random lists\n(expected)&quot;, hjust = 0) +
+  scale_colour_manual(values = c(&quot;High concordance&quot; = &quot;#257de0&quot;, &quot;Low concordance&quot; = &quot;#ec4647&quot;,
+                                 &quot;No concordance&quot; = &quot;grey60&quot;)) +
+  labs(x = &quot;Number of top genes (k)&quot;, y = &quot;Genes in common, C(k)&quot;, colour = NULL,
+       title = &quot;Concordance curves&quot;) +
+  theme(legend.position = &quot;top&quot;)</code></pre>
+<p><img src="figure/aucc.Rmd/plot_spectrum-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p>The high concordance curve touches the diagonal at <span
+class="math inline">\(k = 200\)</span>, where both lists contain exactly
+the same genes. It is below the diagonal everywhere else because the
+order within the 200 genes is random, and so is everything after them.
+That is why the AUCC is 0.69 and not 1. The number alone wouldn’t tell
+you that there are 200 shared genes, but the curve does. The low
+concordance curve starts in the same way, because the top 100 genes of
+each list are true genes, and then falls back towards the random
+line.</p>
+<p>What if one list has all the true genes at the top and the other is
+random? Repeat this 1,000 times.</p>
+<pre class="r"><code>set.seed(1984)
+one_good_list &lt;- replicate(1000, aucc(find_all(), sample(genes), K))
+round(mean(one_good_list), 3)</code></pre>
+<pre><code>[1] 0.334</code></pre>
+<p>This is the same as two random lists. The AUCC only measures
+agreement, so it can’t tell you that one of the lists was perfect.</p>
+</div>
+<div id="same-aucc-different-curves" class="section level3">
+<h3>Same AUCC, different curves</h3>
+<p>Back to the film critics, with <span class="math inline">\(K =
+100\)</span>. The first pair has the same top seven films and nothing
+else in common in the top 100. The second pair agrees on every seventh
+film: the 7th, 14th, 21st, and so on.</p>
+<pre class="r"><code>films &lt;- 1:1000
+
+# keep the films at these ranks and swap the rest of the top 100 with films from further down
+keep_ranks &lt;- function(ranks) {
+  others &lt;- setdiff(1:100, ranks)
+  new_list &lt;- films
+  new_list[c(others, others + 100)] &lt;- films[c(others + 100, others)]
+  new_list
+}
+
+critics &lt;- list(
+  &quot;Same top seven films&quot; = keep_ranks(1:7),
+  &quot;Every seventh film&quot; = keep_ranks(seq(7, 100, by = 7))
+)
+critic_curves &lt;- map(critics, \(x) concordance_curve(films, x, 100))
+
+sapply(critics, \(x) aucc(films, x, 100))</code></pre>
+<pre><code>Same top seven films   Every seventh film 
+           0.1344554            0.1344554 </code></pre>
+<pre class="r"><code>sapply(critic_curves, \(x) c(top_10 = x$overlap[10], top_100 = x$overlap[100]))</code></pre>
+<pre><code>        Same top seven films Every seventh film
+top_10                     7                  1
+top_100                    7                 14</code></pre>
+<pre class="r"><code>critic_curves |&gt;
+  list_rbind(names_to = &quot;critics&quot;) |&gt;
+  mutate(critics = factor(critics, levels = names(critic_curves))) |&gt;
+  ggplot(aes(k, overlap, fill = critics, colour = critics)) +
+  geom_area(alpha = 0.3, linewidth = 1) +
+  facet_wrap(~critics) +
+  scale_fill_manual(values = c(&quot;#257de0&quot;, &quot;#ec4647&quot;), aesthetics = c(&quot;fill&quot;, &quot;colour&quot;), guide = &quot;none&quot;) +
+  labs(x = &quot;Number of top films (k)&quot;, y = &quot;Films in common, C(k)&quot;,
+       title = &quot;Two pairs of critics with the same AUCC&quot;)</code></pre>
+<p><img src="figure/aucc.Rmd/plot_same_aucc-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>The areas are exactly the same. But if you only watch ten films a
+year, the first pair agrees on seven of them and the second pair on just
+one.</p>
+</div>
+</div>
+<div id="jaccard-curve" class="section level2">
+<h2>Jaccard curve</h2>
+<p>Instead of summing raw overlap counts at each cutoff, we can
+normalise each step by dividing the intersection by the union of the two
+top-<span class="math inline">\(k\)</span> sets. Since both lists
+contain exactly <span class="math inline">\(k\)</span> genes at cutoff
+<span class="math inline">\(k\)</span>, the union has size <span
+class="math inline">\(2k - C(k)\)</span>, giving the Jaccard index at
+cutoff <span class="math inline">\(k\)</span>:</p>
+<p><span class="math display">\[J(k) = \frac{C(k)}{2k -
+C(k)}\]</span></p>
+<p><span class="math inline">\(J(k)\)</span> always lies in <span
+class="math inline">\([0, 1]\)</span> regardless of <span
+class="math inline">\(k\)</span>, so every cutoff contributes equally
+when summing the curve. The area under the Jaccard curve (AUJC) is
+normalised by <span class="math inline">\(K\)</span> (the maximum
+possible area when <span class="math inline">\(J(k) = 1\)</span> for all
+<span class="math inline">\(k\)</span>):</p>
+<p><span class="math display">\[\text{AUJC} =
+\frac{\displaystyle\sum_{k=1}^{K} J(k)}{K} \in [0, 1]\]</span></p>
+<pre class="r"><code>jaccard_curve &lt;- function(list1, list2, max_k) {
+  concordance_curve(list1, list2, max_k) |&gt;
+    mutate(jaccard = overlap / (2 * k - overlap))
+}
+
+aujc &lt;- function(list1, list2, max_k) mean(jaccard_curve(list1, list2, max_k)$jaccard)</code></pre>
+<div id="comparison-with-aucc" class="section level3">
+<h3>Comparison with AUCC</h3>
+<p>Using the same three scenarios as before:</p>
+<pre class="r"><code>sapply(scenarios, \(x) c(AUCC = aucc(x[[1]], x[[2]], K), AUJC = aujc(x[[1]], x[[2]], K))) |&gt;
+  round(3)</code></pre>
+<pre><code>     High concordance Low concordance No concordance
+AUCC            0.686           0.420          0.324
+AUJC            0.490           0.246          0.149</code></pre>
+<p>Both metrics agree on the ordering of scenarios, but AUJC is lower,
+and so is its random baseline. For random lists <span
+class="math inline">\(C(k)\)</span> is around <span
+class="math inline">\(k^2/N\)</span>. Put that into <span
+class="math inline">\(J(k)\)</span> to get <span
+class="math inline">\(k/(2N - k)\)</span>, and take the average:</p>
+<p><span class="math display">\[
+\mathbb{E}[\text{AUJC}_{\text{random}}] \approx \frac{1}{K}
+\sum_{k=1}^{K} \frac{k}{2N - k}
+\]</span></p>
+<p>If <span class="math inline">\(K\)</span> is much smaller than <span
+class="math inline">\(N\)</span>, the <span
+class="math inline">\(k\)</span> in the denominator hardly matters and
+this is roughly <span class="math inline">\((K+1)/(4N)\)</span>. Compare
+both with random lists.</p>
+<pre class="r"><code>aujc_baseline &lt;- function(K, N) mean(1:K / (2 * N - 1:K))
+
+set.seed(1984)
+random_aujcs &lt;- replicate(1000, aujc(sample(genes), sample(genes), K))
+
+c(simulated = mean(random_aujcs), baseline = aujc_baseline(K, N), rough = (K + 1) / (4 * N)) |&gt;
+  round(3)</code></pre>
+<pre><code>simulated  baseline     rough 
+    0.151     0.151     0.125 </code></pre>
+<pre class="r"><code># how far off is the rough version when there are more genes?
+tibble(N = c(1000, 2000, 5000, 10000, 20000), K = 500) |&gt;
+  mutate(
+    baseline = map2_dbl(K, N, aujc_baseline),
+    rough = (K + 1) / (4 * N),
+    percent_too_low = 100 * (1 - rough / baseline),
+    across(baseline:rough, \(x) round(x, 4)),
+    percent_too_low = round(percent_too_low, 1)
+  ) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>      N   K baseline  rough percent_too_low
+1  1000 500   0.1511 0.1252            17.1
+2  2000 500   0.0684 0.0626             8.4
+3  5000 500   0.0259 0.0250             3.4
+4 10000 500   0.0127 0.0125             1.7
+5 20000 500   0.0063 0.0063             0.8</code></pre>
+<p>The rough version is fine when <span class="math inline">\(K\)</span>
+is 10% of <span class="math inline">\(N\)</span> or less, but not here,
+where <span class="math inline">\(K\)</span> is half of <span
+class="math inline">\(N\)</span>.</p>
+<p>A lower baseline doesn’t make the AUJC better. At any cutoff, <span
+class="math inline">\(J(k)\)</span> and the proportion of shared genes,
+<span class="math inline">\(C(k)/k\)</span>, always go up and down
+together, so what really differs is the weighting. The AUCC is an
+average of <span class="math inline">\(C(k)/k\)</span> in which each
+cutoff has a weight of <span class="math inline">\(k\)</span>. The AUJC
+gives every cutoff the same weight, so it depends more on the very top
+of the lists. The AUCC is a sensible default, because it is the one that
+other people report. The AUJC is a better choice if you mostly care
+about the first few genes.</p>
+</div>
+</div>
+<div id="a-real-example-de-methods" class="section level2">
+<h2>A real example: DE methods</h2>
+<p>Which DE methods rank genes in a similar way? Use the same data and
+design as <a href="edger_vs_deseq2.html">edgeR versus DESeq2</a>:
+RNA-seq of <a href="https://zenodo.org/records/24731121">lung
+adenocarcinoma and normal lung</a> from four patients (GSE40419). The
+design includes the patient, so each cancer sample is compared with the
+normal sample from the same person.</p>
+<pre class="r"><code>my_url &lt;- &quot;https://zenodo.org/records/24731121/files/rsem.merged.gene_counts.tsv?download=1&quot;
+my_file &lt;- &quot;data/24731121_rsem.merged.gene_counts.tsv&quot;
+if (!file.exists(my_file)) {
+  download.file(url = my_url, destfile = my_file, mode = &quot;wb&quot;)
+}
+
+samples &lt;- tibble(
+  run_id = c(&quot;ERR164473&quot;, &quot;ERR164474&quot;, &quot;ERR164475&quot;, &quot;ERR164476&quot;, &quot;ERR164550&quot;, &quot;ERR164551&quot;, &quot;ERR164552&quot;, &quot;ERR164554&quot;),
+  patient = factor(rep(c(&quot;C1&quot;, &quot;C2&quot;, &quot;C3&quot;, &quot;C5&quot;), 2)),
+  group = factor(rep(c(&quot;normal&quot;, &quot;cancer&quot;), each = 4), levels = c(&quot;normal&quot;, &quot;cancer&quot;))
+)
+
+gene_counts &lt;- read_tsv(my_file, show_col_types = FALSE)
+counts &lt;- round(as.matrix(gene_counts[, samples$run_id]))
+storage.mode(counts) &lt;- &quot;integer&quot;
+dimnames(counts) &lt;- list(gene_counts$gene_id, paste(samples$patient, samples$group, sep = &quot;_&quot;))
+
+counts &lt;- counts[filterByExpr(counts, group = samples$group), ]
+dim(counts)</code></pre>
+<pre><code>[1] 20125     8</code></pre>
+<p>I will compare five methods:</p>
+<ul>
+<li><code>edgeR_QL</code>: the {edgeR} quasi-likelihood F-test</li>
+<li><code>edgeR_LRT</code>: the {edgeR} likelihood ratio test</li>
+<li><code>limma</code>: <code>voomLmFit()</code>, which the {limma}
+authors now recommend instead of <code>voom()</code></li>
+<li><code>DESeq2</code>: the {DESeq2} Wald test</li>
+<li><code>t_test</code>: an ordinary t-test on log counts per million,
+one gene at a time (with this design, a paired t-test). The other four
+all share information between genes to get a better estimate of the
+variance.</li>
+</ul>
+<pre class="r"><code>de_methods &lt;- c(&quot;edgeR_QL&quot;, &quot;edgeR_LRT&quot;, &quot;limma&quot;, &quot;DESeq2&quot;, &quot;t_test&quot;)
+
+# test the last coefficient of the design; returns one column of p-values per method
+run_methods &lt;- function(counts, design) {
+  last &lt;- ncol(design)
+  y &lt;- DGEList(counts) |&gt; normLibSizes() |&gt; estimateDisp(design, robust = TRUE)
+
+  ql &lt;- glmQLFit(y, design, robust = TRUE) |&gt; glmQLFTest(coef = last)
+  lrt &lt;- glmFit(y, design) |&gt; glmLRT(coef = last)
+  voom_fit &lt;- voomLmFit(y, design) |&gt; eBayes()
+  dds &lt;- DESeqDataSetFromMatrix(counts, data.frame(row.names = colnames(counts)), design) |&gt;
+    DESeq(quiet = TRUE)
+
+  gene_fit &lt;- lmFit(cpm(y, log = TRUE), design)
+  t_statistic &lt;- gene_fit$coefficients[, last] / (gene_fit$stdev.unscaled[, last] * gene_fit$sigma)
+
+  data.frame(
+    gene = rownames(counts),
+    log2fc = ql$table$logFC,
+    edgeR_QL = ql$table$PValue,
+    edgeR_LRT = lrt$table$PValue,
+    limma = voom_fit$p.value[, last],
+    DESeq2 = results(dds)$pvalue,
+    t_test = 2 * pt(-abs(t_statistic), df = gene_fit$df.residual)
+  )
+}
+
+cancer &lt;- run_methods(counts, model.matrix(~ patient + group, data = samples))
+
+# genes without a p-value
+colSums(is.na(cancer[de_methods]))</code></pre>
+<pre><code> edgeR_QL edgeR_LRT     limma    DESeq2    t_test 
+        0         0         0         0         0 </code></pre>
+<div id="what-to-rank-by" class="section level3">
+<h3>What to rank by</h3>
+<p>Use the p-values and not the adjusted p-values. Adjusted p-values
+have many ties, and <code>order()</code> leaves ties in their original
+order, which is usually the same for both lists. Here are two sets of
+random p-values that have nothing to do with each other.</p>
+<pre class="r"><code>set.seed(1984)
+random_p &lt;- replicate(2, runif(20000), simplify = FALSE)
+bonferroni &lt;- map(random_p, \(p) p.adjust(p, method = &quot;bonferroni&quot;))
+
+ties &lt;- c(
+  p_value = aucc(order(random_p[[1]]), order(random_p[[2]]), K),
+  bonferroni = aucc(order(bonferroni[[1]]), order(bonferroni[[2]]), K)
+)
+round(ties, 3)</code></pre>
+<pre><code>   p_value bonferroni 
+     0.019      0.996 </code></pre>
+<p>Nearly all of the Bonferroni-adjusted p-values are 1, so both
+“rankings” are just the order of the genes in the table, and the AUCC is
+0.996. <a
+href="https://satijalab.org/seurat/reference/findmarkers"><code>FindMarkers()</code></a>
+in {Seurat} uses this correction for <code>p_val_adj</code>. Unadjusted
+p-values can have ties too, for example if several are so small that
+they are stored as 0. Squair et al. <a
+href="https://github.com/neurorestore/DE-analysis/blob/master/R/functions/calculate_overlap.R">broke
+ties</a> using the size of the test statistic.</p>
+<p>There is also a choice to make about genes that only one method
+reports. {DESeq2}, for example, doesn’t give a p-value to genes with an
+extreme outlier. Squair et al. only used the genes in both lists, which
+asks if the methods agree about the genes that they both tested. Soneson
+and Robinson <a
+href="https://github.com/csoneson/conquer_comparison/blob/master/scripts/calculate_concordances.R">gave
+missing genes a p-value of 1</a>, so that they are ranked last and a
+difference in filtering counts as a disagreement. Here I filtered the
+genes first and every method has a p-value for every gene, so it doesn’t
+matter.</p>
+</div>
+<div id="do-the-methods-agree" class="section level3">
+<h3>Do the methods agree?</h3>
+<pre class="r"><code>rank_genes &lt;- function(results) {
+  map(set_names(de_methods), \(m) results$gene[order(results[[m]])])
+}
+
+cancer_ranked &lt;- rank_genes(cancer)
+cancer_aucc &lt;- sapply(cancer_ranked, \(x) sapply(cancer_ranked, \(y) aucc(x, y, K)))
+round(cancer_aucc, 2)</code></pre>
+<pre><code>          edgeR_QL edgeR_LRT limma DESeq2 t_test
+edgeR_QL      1.00      0.83  0.91   0.78   0.34
+edgeR_LRT     0.83      1.00  0.84   0.85   0.27
+limma         0.91      0.84  1.00   0.82   0.33
+DESeq2        0.78      0.85  0.82   1.00   0.26
+t_test        0.34      0.27  0.33   0.26   1.00</code></pre>
+<p>With 20,125 genes the random baseline is 0.017, so all of the methods
+agree far more than expected by chance. The four methods that share
+information between genes agree closely, and the t-test is the odd one
+out.</p>
+<p>The quasi-likelihood F-test is more similar to {limma} (0.91) than to
+the other {edgeR} test (0.83). This fits what I found in <a
+href="edger_vs_deseq2.html">edgeR versus DESeq2</a>: the test matters
+more than the package. The F-test and {limma} both allow for the
+uncertainty in the variance of each gene, whereas the likelihood ratio
+test and the {DESeq2} Wald test don’t.</p>
+<p>Now look at the curves. Dividing by <span
+class="math inline">\(k\)</span> makes it easier to see the top of the
+lists, and gives the CAT plot of Irizarry et al.</p>
+<pre class="r"><code>method_pairs &lt;- list(
+  &quot;edgeR_QL and limma&quot; = c(&quot;edgeR_QL&quot;, &quot;limma&quot;),
+  &quot;edgeR_LRT and DESeq2&quot; = c(&quot;edgeR_LRT&quot;, &quot;DESeq2&quot;),
+  &quot;edgeR_QL and DESeq2&quot; = c(&quot;edgeR_QL&quot;, &quot;DESeq2&quot;),
+  &quot;limma and t_test&quot; = c(&quot;limma&quot;, &quot;t_test&quot;)
+)
+
+map(method_pairs, \(m) concordance_curve(cancer_ranked[[m[1]]], cancer_ranked[[m[2]]], K)) |&gt;
+  list_rbind(names_to = &quot;pair&quot;) |&gt;
+  mutate(pair = factor(pair, levels = names(method_pairs))) |&gt;
+  ggplot(aes(k, overlap / k, colour = pair)) +
+  geom_line(linewidth = 0.8) +
+  scale_colour_manual(values = c(&quot;#257de0&quot;, &quot;#ec4647&quot;, &quot;#f47230&quot;, &quot;grey60&quot;)) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = &quot;Number of top genes (k)&quot;, y = &quot;Proportion in common, C(k) / k&quot;, colour = NULL,
+       title = &quot;Agreement between DE methods&quot;)</code></pre>
+<p><img src="figure/aucc.Rmd/plot_methods-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>The red line starts above the blue line, and they cross before the
+top 100. Does the choice of <span class="math inline">\(K\)</span>
+matter, then? Calculate the AUCC for every pair of methods, leaving out
+the t-test, using different values of <span
+class="math inline">\(K\)</span>.</p>
+<pre class="r"><code>all_pairs &lt;- function(rankings, max_k) {
+  combn(de_methods, 2, simplify = FALSE) |&gt;
+    map(\(m) tibble(method1 = m[1], method2 = m[2], AUCC = aucc(rankings[[m[1]]], rankings[[m[2]]], max_k))) |&gt;
+    list_rbind() |&gt;
+    mutate(with_t_test = method2 == &quot;t_test&quot;)
+}
+
+map(c(100, 200, 500, 1000), \(max_k) mutate(all_pairs(cancer_ranked, max_k), K = max_k)) |&gt;
+  list_rbind() |&gt;
+  filter(!with_t_test) |&gt;
+  mutate(AUCC = round(AUCC, 2)) |&gt;
+  pivot_wider(id_cols = c(method1, method2), names_from = K, values_from = AUCC, names_prefix = &quot;K_&quot;) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>    method1   method2 K_100 K_200 K_500 K_1000
+1  edgeR_QL edgeR_LRT  0.72  0.77  0.83   0.86
+2  edgeR_QL     limma  0.80  0.86  0.91   0.94
+3  edgeR_QL    DESeq2  0.66  0.71  0.78   0.82
+4 edgeR_LRT     limma  0.81  0.82  0.84   0.86
+5 edgeR_LRT    DESeq2  0.83  0.83  0.85   0.87
+6     limma    DESeq2  0.79  0.80  0.82   0.85</code></pre>
+<p>Yes. With <span class="math inline">\(K = 100\)</span> the closest
+pair is the likelihood ratio test and {DESeq2}, and from <span
+class="math inline">\(K = 200\)</span> it is the quasi-likelihood F-test
+and {limma}. The AUCC also goes up with <span
+class="math inline">\(K\)</span> for most pairs, because the methods
+agree less about the very top genes than about the rest.</p>
+</div>
+<div id="does-a-high-aucc-mean-that-the-results-are-right"
+class="section level3">
+<h3>Does a high AUCC mean that the results are right?</h3>
+<p>Not by itself. All five methods used the same samples, so they also
+share the same noise. To show this, compare normal samples with normal
+samples. There are three ways to divide the four normal samples into two
+groups of two. The groups are made up, so none of the genes should be DE
+because of the group.</p>
+<pre class="r"><code>normal_counts &lt;- counts[, samples$group == &quot;normal&quot;]
+
+mock_groups &lt;- list(
+  &quot;C1 and C2 v C3 and C5&quot; = c(&quot;a&quot;, &quot;a&quot;, &quot;b&quot;, &quot;b&quot;),
+  &quot;C1 and C3 v C2 and C5&quot; = c(&quot;a&quot;, &quot;b&quot;, &quot;a&quot;, &quot;b&quot;),
+  &quot;C1 and C5 v C2 and C3&quot; = c(&quot;a&quot;, &quot;b&quot;, &quot;b&quot;, &quot;a&quot;)
+)
+mock &lt;- map(mock_groups, \(g) run_methods(normal_counts, model.matrix(~ g)))</code></pre>
+<p>A better test is to use the same method on different patients.
+Compare cancer with normal in two of the patients, and then again in the
+other two. Divide the patients in the same three ways.</p>
+<pre class="r"><code>two_patients &lt;- function(patients) {
+  use &lt;- samples$patient %in% patients
+  run_methods(counts[, use], model.matrix(~ patient + group, data = droplevels(samples[use, ])))
+}
+
+patients_aucc &lt;- map(mock_groups, function(g) {
+  half_1 &lt;- two_patients(levels(samples$patient)[g == &quot;a&quot;])
+  half_2 &lt;- two_patients(levels(samples$patient)[g == &quot;b&quot;])
+  ranked_1 &lt;- rank_genes(half_1)
+  ranked_2 &lt;- rank_genes(half_2)
+
+  map(set_names(de_methods), function(m) {
+    shared &lt;- intersect(ranked_1[[m]][1:K], ranked_2[[m]][1:K])
+    # use the fold changes from {edgeR} for all of the methods
+    direction_1 &lt;- sign(half_1$log2fc[match(shared, half_1$gene)])
+    direction_2 &lt;- sign(half_2$log2fc[match(shared, half_2$gene)])
+    tibble(
+      AUCC = aucc(ranked_1[[m]], ranked_2[[m]], K),
+      percent_same_direction = 100 * mean(direction_1 == direction_2)
+    )
+  }) |&gt;
+    list_rbind(names_to = &quot;method&quot;)
+}) |&gt;
+  list_rbind(names_to = &quot;patients&quot;)
+
+patients_aucc |&gt;
+  mutate(AUCC = round(AUCC, 3)) |&gt;
+  pivot_wider(id_cols = method, names_from = patients, values_from = AUCC) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>     method C1 and C2 v C3 and C5 C1 and C3 v C2 and C5 C1 and C5 v C2 and C3
+1  edgeR_QL                 0.193                 0.266                 0.201
+2 edgeR_LRT                 0.235                 0.315                 0.228
+3     limma                 0.230                 0.288                 0.221
+4    DESeq2                 0.262                 0.353                 0.293
+5    t_test                 0.016                 0.026                 0.016</code></pre>
+<p>Put the three kinds of comparison together.</p>
+<pre class="r"><code>cancer_pairs &lt;- all_pairs(cancer_ranked, K)
+mock_pairs &lt;- map(mock, \(x) all_pairs(rank_genes(x), K)) |&gt; list_rbind()
+
+comparisons &lt;- list(
+  &quot;Two methods, same samples\ncancer v normal&quot; = cancer_pairs,
+  &quot;Two methods, same samples\nnormal v normal&quot; = mock_pairs,
+  &quot;One method, different patients\ncancer v normal&quot; = mutate(patients_aucc, with_t_test = method == &quot;t_test&quot;)
+) |&gt;
+  list_rbind(names_to = &quot;comparison&quot;) |&gt;
+  mutate(comparison = fct_rev(fct_inorder(comparison)))
+
+ggplot(comparisons, aes(AUCC, comparison, colour = with_t_test)) +
+  geom_vline(xintercept = aucc_baseline(K, nrow(counts)), linetype = &quot;dashed&quot;) +
+  geom_point(size = 3, alpha = 0.7) +
+  scale_colour_manual(values = c(&quot;FALSE&quot; = &quot;#257de0&quot;, &quot;TRUE&quot; = &quot;grey60&quot;),
+                      labels = c(&quot;Methods that share information between genes&quot;, &quot;With the t-test&quot;)) +
+  scale_x_continuous(limits = c(0, 1)) +
+  labs(x = &quot;AUCC (K = 500)&quot;, y = NULL, colour = NULL,
+       title = &quot;Methods agree even when the groups are made up&quot;,
+       subtitle = &quot;The dashed line is the random baseline&quot;) +
+  theme(legend.position = &quot;top&quot;)</code></pre>
+<p><img src="figure/aucc.Rmd/plot_comparisons-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>comparison_ranges &lt;- comparisons |&gt;
+  filter(!with_t_test) |&gt;
+  summarise(lowest = min(AUCC), highest = max(AUCC), .by = comparison) |&gt;
+  mutate(comparison = str_replace(comparison, &quot;\n&quot;, &quot;, &quot;), across(where(is.numeric), \(x) round(x, 2)))
+
+as.data.frame(comparison_ranges)</code></pre>
+<pre><code>                                       comparison lowest highest
+1      Two methods, same samples, cancer v normal   0.78    0.91
+2      Two methods, same samples, normal v normal   0.66    0.92
+3 One method, different patients, cancer v normal   0.19    0.35</code></pre>
+<p>The table leaves out the t-test. The methods agree nearly as well
+when the groups are made up as they do for cancer versus normal. A high
+AUCC between methods says that they use the same data in the same way.
+It doesn’t say that the groups really differ.</p>
+<p>Do the methods report significant genes in the made-up groups?</p>
+<pre class="r"><code>map(mock, function(x) {
+  significant &lt;- map(x[de_methods], \(p) p.adjust(p, method = &quot;BH&quot;) &lt; 0.05)
+  significant$LRT_and_DESeq2 &lt;- significant$edgeR_LRT &amp; significant$DESeq2
+  map(significant, \(s) sum(s, na.rm = TRUE)) |&gt; as_tibble()
+}) |&gt;
+  list_rbind(names_to = &quot;groups&quot;) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>                 groups edgeR_QL edgeR_LRT limma DESeq2 t_test LRT_and_DESeq2
+1 C1 and C2 v C3 and C5      178       782     0    745      0            673
+2 C1 and C3 v C2 and C5        0        34     0     51      0             25
+3 C1 and C5 v C2 and C3        0        78     0    144      0             70</code></pre>
+<p>The likelihood ratio test and {DESeq2} do in all three comparisons,
+and many of the genes are the same. In the first comparison they agree
+on hundreds of genes. One possible reason is that some of the samples
+contain more airway than others. Many of the cells that line the airways
+have cilia, so look at two cilia genes (FOXJ1 and DNAH5), a gene from
+another type of airway cell (SCGB1A1), and one from the alveoli
+(SFTPC).</p>
+<pre class="r"><code>lung_genes &lt;- c(FOXJ1 = &quot;ENSG00000129654&quot;, DNAH5 = &quot;ENSG00000039139&quot;,
+                SCGB1A1 = &quot;ENSG00000149021&quot;, SFTPC = &quot;ENSG00000168484&quot;)
+
+log_cpm &lt;- cpm(normLibSizes(DGEList(normal_counts)), log = TRUE)[lung_genes, ]
+
+# significant in the first comparison using both the likelihood ratio test and DESeq2
+first &lt;- mock[[1]]
+in_both &lt;- p.adjust(first$edgeR_LRT, method = &quot;BH&quot;) &lt; 0.05 &amp; p.adjust(first$DESeq2, method = &quot;BH&quot;) &lt; 0.05
+
+data.frame(round(log_cpm, 1), significant = lung_genes %in% first$gene[in_both], row.names = names(lung_genes))</code></pre>
+<pre><code>        C1_normal C2_normal C3_normal C5_normal significant
+FOXJ1         3.0       1.2       6.1       6.0        TRUE
+DNAH5         1.0       0.0       5.7       5.3        TRUE
+SCGB1A1       5.7       1.5      10.8      10.0        TRUE
+SFTPC        13.7      13.3      14.0      13.6       FALSE</code></pre>
+<p>The airway genes are much higher in the samples from C3 and C5, so
+these pieces of normal lung probably contained more airway. The
+likelihood ratio test and {DESeq2} both call all three of them
+significant, but not the gene from the alveoli. The methods agree
+because the samples really are different. But that has nothing to do
+with the groups, which I made up, and a paper that said it did would be
+wrong whichever method it used.</p>
+<p>Now look at the bottom row of the plot. With different patients, the
+AUCCs are only 0.19 to 0.35, again leaving out the t-test. That looks
+poor next to the other rows, but it is much better evidence, because the
+two lists don’t share any samples. It is still more than ten times the
+random baseline, and nearly all of the shared genes change in the same
+direction (at least 96% for each method). The AUCC ignores direction, so
+this has to be checked separately. The t-test is little better than
+random. With two patients it has only one degree of freedom left to
+estimate the variance of each gene.</p>
+<p>{DESeq2} had the highest AUCC all three times, but four patients
+aren’t enough to choose a method. A method can also agree with itself
+because it always prefers the same kind of genes; Squair et al. found
+that methods that compare individual cells favour highly expressed
+genes, for example.</p>
+</div>
+</div>
+<div id="using-the-aucc" class="section level2">
+<h2>Using the AUCC</h2>
+<ul>
+<li>Report <span class="math inline">\(K\)</span> and the number of
+genes along with the AUCC, and try more than one <span
+class="math inline">\(K\)</span>.</li>
+<li>Plot the curves if you only have a few comparisons. <span
+class="math inline">\(C(k)/k\)</span> is easier to read than <span
+class="math inline">\(C(k)\)</span> when the lists agree closely.</li>
+<li>Use the same <span class="math inline">\(K/N\)</span> to compare
+datasets with different numbers of genes.</li>
+<li>Rank by p-values that aren’t adjusted, and decide what to do about
+ties and missing genes before you start.</li>
+<li>Use it to find out which methods behave alike, not which one is
+right. For that you need something independent, such as other samples,
+another technology, or data where the answer is known.</li>
+</ul>
+</div>
+<div id="further-reading" class="section level2">
+<h2>Further reading</h2>
+<ul>
+<li><a href="https://doi.org/10.1038/nmeth.4612">Bias, robustness and
+scalability in single-cell differential expression analysis</a>, where
+the AUCC comes from</li>
+<li><a href="https://doi.org/10.1038/s41467-021-25960-2">Confronting
+false discoveries in single-cell differential expression</a>, which uses
+the AUCC to compare single-cell and bulk RNA-seq</li>
+<li><a href="https://doi.org/10.1038/nmeth756">Multiple-laboratory
+comparison of microarray platforms</a>, the source of the CAT plot</li>
+<li><a
+href="https://www.williamwebber.com/research/papers/wmz10_tois.pdf">A
+similarity measure for indefinite rankings</a>, on the average overlap
+(the plain average of <span class="math inline">\(C(k)/k\)</span>) and
+an extension called rank-biased overlap, which also gives more weight to
+the top of the lists</li>
+<li><a href="edger_vs_deseq2.html">edgeR versus DESeq2</a>, my longer
+comparison of the two packages on the same data</li>
+</ul>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats4    stats     graphics  grDevices utils     datasets  methods  
+[8] base     
+
+other attached packages:
+ [1] lubridate_1.9.5             forcats_1.0.1              
+ [3] stringr_1.6.0               dplyr_1.2.1                
+ [5] purrr_1.3.0                 readr_2.2.0                
+ [7] tidyr_1.3.2                 tibble_3.3.1               
+ [9] ggplot2_4.0.5               tidyverse_2.0.0            
+[11] DESeq2_1.54.2               SummarizedExperiment_1.44.0
+[13] Biobase_2.74.1              MatrixGenerics_1.26.0      
+[15] matrixStats_1.6.0           GenomicRanges_1.66.0       
+[17] Seqinfo_1.4.0               IRanges_2.48.0             
+[19] S4Vectors_0.52.1            BiocGenerics_0.60.1        
+[21] generics_0.1.4              edgeR_5.0.0                
+[23] limma_4.0.0                 workflowr_1.7.2            
+
+loaded via a namespace (and not attached):
+ [1] tidyselect_1.2.1    farver_2.1.2        S7_1.0.1           
+ [4] fastmap_1.2.0       promises_1.5.0      digest_0.6.39      
+ [7] timechange_0.4.0    lifecycle_1.0.5     statmod_1.5.2      
+[10] processx_3.10.0     magrittr_2.0.5      compiler_4.6.2     
+[13] rlang_1.3.0         sass_0.5.0          tools_4.6.2        
+[16] yaml_2.3.12         knitr_1.52          S4Arrays_1.14.3    
+[19] labeling_0.4.3      bit_4.6.0           DelayedArray_0.40.0
+[22] RColorBrewer_1.1-3  abind_1.4-8         BiocParallel_1.48.0
+[25] withr_3.0.3         grid_4.6.2          git2r_0.36.2       
+[28] scales_1.4.0        cli_3.6.6           crayon_1.5.3       
+[31] rmarkdown_2.33      otel_0.3.0          rstudioapi_0.19.0  
+[34] httr_1.4.9          tzdb_0.5.0          cachem_1.1.0       
+[37] splines_4.6.2       parallel_4.6.2      BiocManager_1.30.28
+[40] XVector_0.54.0      vctrs_0.7.4         Matrix_1.7-6       
+[43] jsonlite_2.1.0      callr_3.8.0         hms_1.1.4          
+[46] bit64_4.8.6         locfit_1.5-9.12     jquerylib_0.1.4    
+[49] glue_1.8.1          codetools_0.2-20    ps_1.9.3           
+[52] stringi_1.8.9       gtable_0.3.6        later_1.4.8        
+[55] pillar_1.11.1       htmltools_0.5.9     R6_2.6.1           
+[58] rprojroot_2.1.2     vroom_1.7.1         evaluate_1.0.5     
+[61] lattice_0.23-1      httpuv_1.6.17       bslib_0.12.0       
+[64] Rcpp_1.1.2          SparseArray_1.14.0  whisker_0.4.1      
+[67] xfun_0.64           fs_2.1.0            getPass_0.2-4      
+[70] pkgconfig_2.0.3    </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
