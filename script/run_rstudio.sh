@@ -30,6 +30,7 @@ docker run -d \
    -v ${package_dir}:/packages \
    -v ${HOME}/data:/data \
    -v /data:/data2 \
+   -v /mnt/data/10x/:/data3 \
    -v ${path}:/home/rstudio/muse \
    "${cellranger_mount[@]}" \
    -e PASSWORD=password \
