@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-23" />
+
+<title>Analysing Atera spatial data with Seurat</title>
+
+<script src="site_libs/header-attrs-2.33/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<link href="site_libs/jqueryui-1.13.2/jquery-ui.min.css" rel="stylesheet" />
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse"
+              data-target="#navbar" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false"
+              aria-label="Toggle navigation">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Analysing Atera spatial data with
+Seurat</h1>
+<h4 class="date">2026-12-23</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-23
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree5f297ea756c3e8660123985437978e3fc2c47d66targetblank5f297eaa">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/5f297ea756c3e8660123985437978e3fc2c47d66" target="_blank">5f297ea</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree5f297ea756c3e8660123985437978e3fc2c47d66targetblank5f297eaa"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/5f297ea756c3e8660123985437978e3fc2c47d66" target="_blank">5f297ea</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/aucc.Rmd
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/bioc_scrnaseq.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/likelihood.Rmd
+    Untracked:  analysis/modelling.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  code/hao2021_naive_cd8.R
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/hao2021_naive_cd8.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/download_atera.sh
+    Untracked:  women.json
+
+Unstaged changes:
+    Modified:   .gitignore
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/seurat_atera.Rmd</code>) and HTML
+(<code>docs/seurat_atera.html</code>) files. If you’ve configured a
+remote Git repository (see <code>?wflow_git_remote</code>), click on the
+hyperlinks in the table below to view the files as they were in that
+past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/5f297ea756c3e8660123985437978e3fc2c47d66/analysis/seurat_atera.Rmd" target="_blank">5f297ea</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-23
+</td>
+<td>
+New posts
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p><a href="https://www.10xgenomics.com/platforms/atera">Atera</a> is an
+in situ platform from 10x Genomics. Like Xenium, it finds the position
+of individual transcripts in a slice of tissue, but for around 18,000
+genes. Seurat 6 can read the output, and the developers have written a
+<a href="https://satijalab.org/seurat/articles/atera_tutorial">short
+guide</a> that loads a section of human kidney, plots some transcripts,
+and clusters the cells.</p>
+<p>I followed the guide with the same dataset and added the checks that
+I would want to make before trusting the results:</p>
+<ul>
+<li><a href="#background">How much of the signal is background?</a> The
+guide loads the negative controls but doesn’t use them.</li>
+<li><a href="#transcripts">Can you compare two genes in a transcript
+plot?</a> Not with the default settings.</li>
+<li><a href="#cell-type-labels">Can you trust the cell type labels</a>
+that come with the data? Some of them are for cells of the retina and
+the lungs.</li>
+<li><a href="#sketch">Does the sketch keep the rare cell types?</a></li>
+<li><a href="#niches">Which cell types are found together?</a> The guide
+clusters the cells by their expression, which doesn’t use their
+positions.</li>
+</ul>
+<div id="packages" class="section level2">
+<h2>Packages</h2>
+<p>Two of the packages need system libraries that aren’t in the <a
+href="https://github.com/davetang/learning_docker/blob/main/rstudio/Dockerfile">RStudio
+image</a> that I use. {blosc} reads the compressed Atera files, and
+Seurat uses {sf} to crop the tissue. Install the libraries from the host
+while the container is running. The container is removed when it stops,
+so this has to be repeated the next time.</p>
+<pre class="bash"><code>docker exec rstudio_muse bash -c &quot;apt-get update &amp;&amp; apt-get install -y libblosc-dev libudunits2-dev libgdal-dev libgeos-dev libproj-dev&quot;</code></pre>
+<p>Install any packages that are missing; packages that are already
+installed are left as they are. {presto} isn’t loaded but it makes
+<code>FindAllMarkers()</code> much faster.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;tidyverse&quot;, &quot;Seurat&quot;, &quot;patchwork&quot;, &quot;future&quot;, &quot;blosc&quot;, &quot;sf&quot;, &quot;data.table&quot;, &quot;remotes&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}
+
+# install {BPCells} and {presto} from GitHub, if they are missing
+if (!is_installed(&quot;BPCells&quot;)) {
+  remotes::install_github(&quot;bnprks/BPCells/r&quot;, upgrade = &quot;never&quot;)
+}
+if (!is_installed(&quot;presto&quot;)) {
+  remotes::install_github(&quot;immunogenomics/presto&quot;, upgrade = &quot;never&quot;)
+}
+
+# {blosc} and {sf} can be installed but not work if a system library is missing
+for (p in c(&quot;blosc&quot;, &quot;sf&quot;)) {
+  if (!requireNamespace(p, quietly = TRUE)) {
+    stop(&quot;{&quot;, p, &quot;} can&#39;t be loaded; install the system libraries as shown above&quot;)
+  }
+}</code></pre>
+<p>Load packages.</p>
+<pre class="r"><code>library(tidyverse)
+library(Seurat)
+library(patchwork)
+library(future)
+theme_set(theme_minimal())</code></pre>
+<p>Version 6.0.0 of Seurat could return the wrong cell outlines, so use
+6.0.1 or later.</p>
+<pre class="r"><code>stopifnot(packageVersion(&quot;Seurat&quot;) &gt;= &quot;6.0.1&quot;)
+packageVersion(&quot;Seurat&quot;)</code></pre>
+<pre><code>[1] &#39;6.0.1&#39;</code></pre>
+</div>
+<div id="data" class="section level2">
+<h2>Data</h2>
+<p>The <a
+href="https://www.10xgenomics.com/datasets/atera-wta-ffpe-human-nd-kidney">dataset</a>
+is a section of non-diseased human kidney from 10x Genomics (<a
+href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). The
+tissue was fixed in formalin and embedded in paraffin (FFPE).</p>
+<p>It is a 45.7 GB zip file, and extracting it takes up as much space
+again. Seurat only reads five of the files, which add up to 15.7 GB.</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Size</th>
+<th>What Seurat uses it for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>csc_cell_feature_matrix.zarr.zip</code></td>
+<td>1.1 GB</td>
+<td>Counts</td>
+</tr>
+<tr class="even">
+<td><code>cell_feature_matrix.zarr.zip</code></td>
+<td>1.3 GB</td>
+<td>Cell type labels</td>
+</tr>
+<tr class="odd">
+<td><code>cells.zarr.zip</code></td>
+<td>0.5 GB</td>
+<td>Positions and outlines of the cells</td>
+</tr>
+<tr class="even">
+<td><code>transcripts.zarr.zip</code></td>
+<td>12.8 GB</td>
+<td>Position and quality of every transcript</td>
+</tr>
+<tr class="odd">
+<td><code>experiment.spatial</code></td>
+<td>3 KB</td>
+<td>Details of the run</td>
+</tr>
+</tbody>
+</table>
+<p>Most of the rest is images, including a 20.8 GB 3D image of the
+nuclei. The files inside the zip file aren’t compressed, so it is
+possible to download just the ones that are needed. This <a
+href="https://github.com/davetang/muse/blob/main/script/download_atera.sh">script</a>
+does that and also gets a small file of quality metrics. Run it from the
+project root.</p>
+<pre class="bash"><code>./script/download_atera.sh</code></pre>
+<p>If you downloaded the whole bundle instead, change
+<code>data_dir</code> to the directory that you extracted it to.</p>
+<pre class="r"><code>data_dir &lt;- &quot;/data3/atera_kidney&quot;
+metrics_file &lt;- &quot;metrics_summary_RnD_S2_S2B_kidney_ND.csv&quot;
+
+atera_files &lt;- c(
+  &quot;csc_cell_feature_matrix.zarr.zip&quot;, &quot;cell_feature_matrix.zarr.zip&quot;,
+  &quot;cells.zarr.zip&quot;, &quot;transcripts.zarr.zip&quot;, &quot;experiment.spatial&quot;, metrics_file
+)
+missing_files &lt;- atera_files[!file.exists(file.path(data_dir, atera_files))]
+if (length(missing_files) &gt; 0) {
+  stop(&quot;Not found in &quot;, data_dir, &quot;: &quot;, paste(missing_files, collapse = &quot;, &quot;))
+}
+
+# use the full path because Seurat stores it to look up transcripts later
+data_dir &lt;- normalizePath(data_dir)</code></pre>
+</div>
+<div id="load-the-data" class="section level2">
+<h2>Load the data</h2>
+<p><code>LoadAtera()</code> creates the Seurat object. As in the
+guide:</p>
+<ul>
+<li>The counts stay on disk in the <a href="bpcells.html">{BPCells}</a>
+format. They are converted the first time, which is slow, and after that
+the copy in <code>bpcells_dir</code> is used.</li>
+<li>No transcripts are loaded yet.
+<code>molecule.coordinates = TRUE</code> just makes it possible to look
+them up later, one gene at a time.</li>
+<li>Cell outlines aren’t loaded either, because it takes too long to
+prepare them for every cell.</li>
+</ul>
+<p><code>plan()</code> sets the number of R processes that read the
+files.</p>
+<pre class="r"><code>num_cores &lt;- min(4, parallelly::availableCores())
+plan(multisession, workers = num_cores)
+
+# if the conversion is interrupted, delete this directory and start again
+bpcells_dir &lt;- &quot;/data3/atera_kidney_bpcells&quot;
+
+atera_obj &lt;- LoadAtera(
+  data.dir = data_dir,
+  fov = &quot;fov&quot;,
+  assay = &quot;Atera&quot;,
+  molecule.coordinates = TRUE,
+  segmentations = NULL,
+  bpcells.dir = bpcells_dir
+)
+atera_obj</code></pre>
+<pre><code>An object of class Seurat 
+24674 features across 399120 samples within 6 assays 
+Active assay: Atera (18049 features, 0 variable features)
+ 1 layer present: counts
+ 5 other assays present: DeprecatedCodeword, BlankCodeword, ControlCodeword, ControlProbe, GenomicControl
+ 1 spatial field of view present: fov</code></pre>
+<p>Only the <code>Atera</code> assay contains genes. The other five
+assays are controls.</p>
+<pre class="r"><code>sapply(Assays(atera_obj), \(x) nrow(atera_obj[[x]]))</code></pre>
+<pre><code>             Atera DeprecatedCodeword      BlankCodeword    ControlCodeword 
+             18049                  2                 91               6390 
+      ControlProbe     GenomicControl 
+                81                 61 </code></pre>
+<p>Did everything load? <code>experiment.spatial</code> has a summary of
+the run to compare with.</p>
+<pre class="r"><code>run_info &lt;- jsonlite::read_json(file.path(data_dir, &quot;experiment.spatial&quot;))
+
+data.frame(
+  row.names = c(&quot;Cells&quot;, &quot;Median transcripts per cell&quot;, &quot;Median genes per cell&quot;, &quot;Transcripts in cells (%)&quot;),
+  seurat = c(
+    ncol(atera_obj),
+    median(atera_obj$nCount_Atera),
+    median(atera_obj$nFeature_Atera),
+    round(100 * sum(atera_obj$nCount_Atera) / run_info$num_transcripts_high_quality, 1)
+  ),
+  run_summary = c(
+    run_info$num_cells,
+    run_info$transcripts_per_cell,
+    run_info$genes_per_cell,
+    round(100 * run_info$fraction_transcripts_assigned, 1)
+  )
+)</code></pre>
+<pre><code>                              seurat run_summary
+Cells                       399120.0    399120.0
+Median transcripts per cell   1595.0      1595.0
+Median genes per cell         1220.0      1220.0
+Transcripts in cells (%)        84.3        84.3</code></pre>
+<p>The two columns should be nearly the same. For the last row, use
+<code>num_transcripts_high_quality</code> and not
+<code>num_transcripts</code>. Only transcripts with a quality score of
+at least 20 are counted in cells, but <code>num_transcripts</code>
+includes the rest as well. Seurat only keeps
+<code>num_transcripts</code>, in
+<code>Misc(atera_obj, "run_metadata")</code>.</p>
+</div>
+<div id="cell-type-labels" class="section level2">
+<h2>Cell type labels</h2>
+<p>The Atera software labels human cells with <a
+href="https://satijalab.org/pan_human_azimuth/">Pan-human Azimuth</a>,
+and <code>LoadAtera()</code> adds the labels to the metadata.</p>
+<pre class="r"><code>azimuth_cols &lt;- grep(&quot;^azimuth_&quot;, colnames(atera_obj[[]]), value = TRUE)
+tail(atera_obj[[]][, azimuth_cols])</code></pre>
+<pre><code>               azimuth_broad              azimuth_coarse
+8199291971  Endothelial cell            Endothelial cell
+8199292807       Immune cell                      B cell
+8199308871 Perivascular cell Vascular smooth muscle cell
+8199311332        Unassigned                  Unassigned
+8199332461        Unassigned                  Unassigned
+8199348186        Unassigned                  Unassigned
+                          azimuth_fine azimuth_score
+8199291971                Capillary EC     0.6097147
+8199292807                 Plasma cell     0.4555703
+8199308871 Vascular smooth muscle cell     0.9319242
+8199311332                  Unassigned     0.9868732
+8199332461                  Unassigned     0.9960636
+8199348186                  Unassigned     0.8666266
+                                  azimuth_full_hierarchy
+8199291971                 Endothelial cell|Capillary EC
+8199292807  Immune cell|Lymphoid cell|B cell|Plasma cell
+8199308871 Perivascular cell|Vascular smooth muscle cell
+8199311332                                    Unassigned
+8199332461                                    Unassigned
+8199348186                                    Unassigned</code></pre>
+<p>The guide plots <code>azimuth_broad</code>, but at that level most of
+a kidney is just “Epithelial cell”. <code>azimuth_coarse</code> is more
+useful because it separates the parts of the kidney. As a reminder,
+blood is filtered in the glomeruli, which are balls of capillaries
+covered by cells called podocytes. The fluid then flows through the
+proximal tubule, the loop of Henle, and the distal tubule.</p>
+<p>Shorten the longest labels and combine the cells that don’t have a
+confident label.</p>
+<pre class="r"><code>short_labels &lt;- c(
+  &quot;Renal epithelial cell - proximal tubules&quot; = &quot;Proximal tubule&quot;,
+  &quot;Renal epithelial cell - Loop of Henle&quot; = &quot;Loop of Henle&quot;,
+  &quot;Renal epithelial cell - distal tubules&quot; = &quot;Distal tubule&quot;
+)
+coarse &lt;- as.character(atera_obj$azimuth_coarse)
+
+atera_obj$label &lt;- case_when(
+  str_detect(coarse, &quot;Unassigned|Unannotated|Not Confidently&quot;) ~ &quot;Unassigned&quot;,
+  coarse %in% names(short_labels) ~ unname(short_labels[coarse]),
+  .default = coarse
+)
+
+label_summary &lt;- atera_obj[[]] |&gt;
+  summarise(
+    cells = n(),
+    median_transcripts = median(nCount_Atera),
+    median_score = round(median(azimuth_score), 2),
+    .by = label
+  ) |&gt;
+  mutate(percent = round(100 * cells / sum(cells), 2), .after = cells) |&gt;
+  arrange(desc(cells))
+
+head(label_summary, 15)</code></pre>
+<pre><code>                         label cells percent median_transcripts median_score
+1              Proximal tubule 71339   17.87             3143.0         0.99
+2                   Unassigned 69885   17.51              597.0           NA
+3             Endothelial cell 38566    9.66             1189.0         0.96
+4                Loop of Henle 37110    9.30             3924.5         1.00
+5                   Macrophage 31675    7.94             1055.0         0.99
+6                Distal tubule 30724    7.70             4414.5         1.00
+7                   Fibroblast 25380    6.36             1156.0         0.93
+8                     Pericyte 21726    5.44             1142.0         0.91
+9                       T cell 20983    5.26             1284.0         0.93
+10                      B cell 11418    2.86              823.0         0.97
+11 Vascular smooth muscle cell 10777    2.70             1411.0         0.85
+12                    Podocyte  7417    1.86             2201.0         1.00
+13    Type A intercalated cell  7367    1.85             4599.0         1.00
+14    Type B intercalated cell  4126    1.03             4049.5         1.00
+15              Dendritic cell  3659    0.92             1420.0         0.93</code></pre>
+<p>Pan-human Azimuth knows about cells from the whole body, and it isn’t
+told that this is a kidney. Are there any labels that don’t belong?</p>
+<pre class="r"><code>odd_labels &lt;- c(
+  &quot;AT1&quot;, &quot;AT2&quot;, &quot;Amacrine cell&quot;, &quot;Cone-OFF-bipolar cell&quot;, &quot;Horizontal cell&quot;,
+  &quot;Ganglion cell&quot;, &quot;Excitatory neuron&quot;, &quot;Inhibitory neuron&quot;
+)
+odd_summary &lt;- label_summary |&gt;
+  filter(label %in% odd_labels | str_starts(label, &quot;Epithelial cell of&quot;))
+odd_summary</code></pre>
+<pre><code>                              label cells percent median_transcripts
+1           Epithelial cell of lung   421    0.11             1764.0
+2          Epithelial cell of ovary   325    0.08             1706.0
+3                   Horizontal cell   303    0.08             1043.0
+4                 Inhibitory neuron   170    0.04             1046.5
+5                     Ganglion cell   107    0.03              692.0
+6        Epithelial cell of bladder    86    0.02              202.5
+7         Epithelial cell of testis    68    0.02             1377.5
+8                 Excitatory neuron    68    0.02             1306.5
+9      Epithelial cell of intestine    35    0.01             1589.0
+10      Epithelial cell of pancreas    27    0.01              628.0
+11                              AT1    24    0.01             1027.5
+12            Cone-OFF-bipolar cell    24    0.01              558.5
+13                              AT2    23    0.01             5248.0
+14          Epithelial cell of skin    11    0.00              851.0
+15         Epithelial cell of liver     9    0.00             2469.0
+16        Epithelial cell of breast     6    0.00             1029.0
+17 Epithelial cell of adrenal gland     3    0.00             1133.0
+18                    Amacrine cell     2    0.00              657.5
+19       Epithelial cell of stomach     1    0.00              453.0
+20       Epithelial cell of gingiva     1    0.00              747.0
+   median_score
+1          0.44
+2          0.45
+3          0.81
+4          0.74
+5          0.92
+6          0.80
+7          0.64
+8          0.75
+9          0.29
+10         0.37
+11         0.29
+12         0.54
+13         0.75
+14         0.17
+15         0.54
+16         0.14
+17         0.25
+18         0.66
+19         0.48
+20         0.25</code></pre>
+<p>AT1 and AT2 cells line the air sacs of the lungs. Amacrine, bipolar,
+horizontal, and ganglion cells are in the retina. Together, the labels
+in this table were given to 1,714 cells (0.43%). I will come back to
+them <a href="#name-the-clusters">after clustering</a>.</p>
+<p>The score doesn’t tell you which labels to trust.
+<code>Unassigned</code> is scored like any other label, so a cell can
+have a high score for not having a cell type.</p>
+<p>Now see where the cells are. With this many cell types, a single plot
+needs too many colours, so I prefer to plot each cell type
+separately.</p>
+<pre class="r"><code>kidney_labels &lt;- c(
+  &quot;Podocyte&quot;, &quot;Proximal tubule&quot;, &quot;Loop of Henle&quot;, &quot;Distal tubule&quot;,
+  &quot;Type A intercalated cell&quot;, &quot;Type B intercalated cell&quot;, &quot;Endothelial cell&quot;, &quot;Pericyte&quot;,
+  &quot;Vascular smooth muscle cell&quot;, &quot;Fibroblast&quot;, &quot;Macrophage&quot;, &quot;T cell&quot;
+)
+atera_obj$panel &lt;- factor(atera_obj$label, levels = kidney_labels)
+
+ImageDimPlot(
+  atera_obj,
+  fov = &quot;fov&quot;,
+  group.by = &quot;panel&quot;,
+  split.by = &quot;panel&quot;,
+  cells = colnames(atera_obj)[!is.na(atera_obj$panel)],
+  cols = rep(&quot;#84b9f3&quot;, length(kidney_labels)),
+  size = 0.3
+) +
+  NoLegend()</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_labels-1.png" alt="" width="1152" style="display: block; margin: auto;" /></p>
+<p>Podocytes should be in small round groups, each of which is a
+glomerulus, and smooth muscle cells should outline the larger blood
+vessels.</p>
+</div>
+<div id="quality-control" class="section level2">
+<h2>Quality control</h2>
+<div id="transcripts-and-genes-per-cell" class="section level3">
+<h3>Transcripts and genes per cell</h3>
+<p>Plot the number of transcripts and genes in each cell. In the guide’s
+version, the colours go up to the cell with the most transcripts, which
+has over 25,000, so most cells look the same.
+<code>max.cutoff = "q95"</code> gives all cells above the 95th
+percentile the same colour.</p>
+<pre class="r"><code>plot_count &lt;- function(feature, title){
+  # use two colours; with three or more the values are replaced by bins
+  ImageFeaturePlot(
+    atera_obj, fov = &quot;fov&quot;, features = feature, max.cutoff = &quot;q95&quot;,
+    size = 0.3, cols = c(&quot;#0e3d7e&quot;, &quot;#cce3fd&quot;)
+  ) +
+    ggtitle(title)
+}
+plot_count(&quot;nCount_Atera&quot;, &quot;Transcripts per cell&quot;) + plot_count(&quot;nFeature_Atera&quot;, &quot;Genes per cell&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_spatial_qc-1.png" alt="" width="1152" style="display: block; margin: auto;" /></p>
+<p>The usual filter on the percentage of mitochondrial transcripts isn’t
+possible, because the panel has 0 mitochondrial genes.</p>
+</div>
+<div id="background" class="section level3">
+<h3>Background</h3>
+<p>Each control assay measures a different type of error. 10x Genomics
+defines them in the <a
+href="https://www.10xgenomics.com/support/software/xenium-onboard-analysis/latest/algorithms-overview/xoa-algorithms">Xenium
+documentation</a>, and Atera uses the same types.</p>
+<ul>
+<li><code>ControlProbe</code>: probes for sequences that aren’t in the
+tissue. They are only counted when they stick to something else.</li>
+<li><code>GenomicControl</code>: probes for the DNA between genes. They
+are counted when a probe binds to DNA instead of RNA.</li>
+<li><code>ControlCodeword</code> and <code>BlankCodeword</code>:
+barcodes that don’t belong to any probe. They are counted when a barcode
+is read incorrectly.</li>
+<li><code>DeprecatedCodeword</code>: barcodes that 10x Genomics has
+stopped using.</li>
+</ul>
+<p>To estimate the background, take the average count of a control in a
+cell and multiply it by the number of genes. This is <a
+href="https://www.10xgenomics.com/support/software/xenium-onboard-analysis/latest/advanced/metric-calculations">how
+10x Genomics does it</a>, so compare the result with the numbers in the
+metrics file.</p>
+<pre class="r"><code>feature_counts &lt;- map(set_names(Assays(atera_obj)), \(x){
+  Matrix::rowSums(LayerData(atera_obj, assay = x, layer = &quot;counts&quot;))
+})
+metrics &lt;- read_csv(file.path(data_dir, metrics_file), show_col_types = FALSE)
+
+background &lt;- tibble(
+  assay = c(&quot;ControlProbe&quot;, &quot;GenomicControl&quot;),
+  controls = lengths(feature_counts[assay]),
+  per_control = map_dbl(feature_counts[assay], mean) / ncol(atera_obj),
+  background_per_cell = per_control * nrow(atera_obj),
+  reported = c(
+    metrics$estimated_number_of_false_positive_transcripts_per_cell,
+    metrics$estimated_number_of_genomic_control_probe_counts_per_cell
+  )
+)
+as.data.frame(background)</code></pre>
+<pre><code>           assay controls  per_control background_per_cell  reported
+1   ControlProbe       81 0.0000562039            1.014424  1.014424
+2 GenomicControl       61 0.0011991545           21.643540 21.643540</code></pre>
+<p>The two controls give very different answers: about 1 background
+transcripts per cell from the negative control probes and 21.6 from the
+genomic controls. A probe that finds its own sequence in the DNA isn’t
+sticking to the wrong thing, so the negative control probes can’t detect
+it. Look at both.</p>
+<p>How do the genes compare with the controls?</p>
+<pre class="r"><code>per_cell &lt;- feature_counts[c(&quot;Atera&quot;, &quot;GenomicControl&quot;, &quot;ControlProbe&quot;)] |&gt;
+  set_names(c(&quot;Genes&quot;, &quot;Genomic controls&quot;, &quot;Negative control probes&quot;)) |&gt;
+  map(\(x) tibble(average = x / ncol(atera_obj))) |&gt;
+  list_rbind(names_to = &quot;type&quot;)
+
+genomic_cutoff &lt;- quantile(per_cell$average[per_cell$type == &quot;Genomic controls&quot;], 0.95)
+low_genes &lt;- sum(per_cell$average[per_cell$type == &quot;Genes&quot;] &lt;= genomic_cutoff)
+
+per_cell |&gt;
+  filter(average &gt; 0) |&gt;
+  ggplot(aes(average)) +
+  geom_histogram(bins = 60, fill = &quot;#257de0&quot;) +
+  geom_vline(xintercept = genomic_cutoff, linetype = &quot;dashed&quot;) +
+  scale_x_log10(labels = scales::label_number()) +
+  facet_wrap(~type, ncol = 1, scales = &quot;free_y&quot;) +
+  labs(x = &quot;Average count per cell (log scale)&quot;, y = &quot;Number of genes or controls&quot;,
+       title = &quot;Genes and controls&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_background-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<p>The dashed line is the 95th percentile of the genomic controls. 3,183
+of the 18,049 genes (18%) are below it. This doesn’t mean that they
+aren’t expressed, because a gene that is only used by a rare cell type
+has a low average too. But a few scattered counts of one of these genes
+could easily be background.</p>
+</div>
+<div id="cell-size" class="section level3">
+<h3>Cell size</h3>
+<p>A cell can have more transcripts simply because it is bigger, or
+because more of it is in the slice of tissue. <code>ReadAtera()</code>
+returns the outline of every cell, so calculate the areas.</p>
+<pre class="r"><code>outlines &lt;- data.table::as.data.table(ReadAtera(data_dir, outs = &quot;segmentations&quot;)$segmentations)
+
+# shoelace formula; each row is a point on the outline of a cell, in order
+cell_area &lt;- outlines[, .(
+  area = abs(sum(x * data.table::shift(y, -1, fill = y[1]) - data.table::shift(x, -1, fill = x[1]) * y)) / 2
+), by = cell]
+rm(outlines)
+
+atera_obj$area &lt;- cell_area$area[match(colnames(atera_obj), cell_area$cell)]
+
+# total area in square millimetres
+c(calculated = sum(cell_area$area), run_summary = run_info$total_cell_area) / 1e6</code></pre>
+<pre><code> calculated run_summary 
+   23.11185    24.25551 </code></pre>
+<p>The outlines are simplified, so a small difference from the run
+summary is expected.</p>
+<pre class="r"><code>area_correlation &lt;- cor(atera_obj$area, atera_obj$nCount_Atera, method = &quot;spearman&quot;, use = &quot;complete.obs&quot;)
+
+atera_obj[[]] |&gt;
+  filter(label %in% c(kidney_labels, &quot;Unassigned&quot;)) |&gt;
+  summarise(
+    cells = n(),
+    median_area = round(median(area, na.rm = TRUE), 1),
+    median_transcripts = median(nCount_Atera),
+    transcripts_per_um2 = round(median(nCount_Atera / area, na.rm = TRUE), 1),
+    .by = label
+  ) |&gt;
+  arrange(desc(median_transcripts))</code></pre>
+<pre><code>                         label cells median_area median_transcripts
+1     Type A intercalated cell  7367        68.7             4599.0
+2                Distal tubule 30724        68.2             4414.5
+3     Type B intercalated cell  4126        61.8             4049.5
+4                Loop of Henle 37110        65.8             3924.5
+5              Proximal tubule 71339        86.6             3143.0
+6                     Podocyte  7417        50.2             2201.0
+7  Vascular smooth muscle cell 10777        42.2             1411.0
+8                       T cell 20983        32.2             1284.0
+9             Endothelial cell 38566        38.0             1189.0
+10                  Fibroblast 25380        42.7             1156.0
+11                    Pericyte 21726        39.4             1142.0
+12                  Macrophage 31675        38.9             1055.0
+13                  Unassigned 69885        32.5              597.0
+   transcripts_per_um2
+1                 66.6
+2                 65.6
+3                 67.2
+4                 60.4
+5                 35.2
+6                 45.6
+7                 35.1
+8                 39.7
+9                 31.7
+10                27.7
+11                30.1
+12                28.9
+13                20.7</code></pre>
+<p>The Spearman correlation between area and transcripts is 0.75.
+Compare the last column as well as the number of transcripts before
+deciding that one cell type has more RNA than another.</p>
+</div>
+<div id="remove-cells-with-few-transcripts" class="section level3">
+<h3>Remove cells with few transcripts</h3>
+<p>The guide keeps every cell. I removed the ones with very few
+transcripts.</p>
+<pre class="r"><code>min_transcripts &lt;- 100</code></pre>
+<p>The average cell has about 22 background transcripts according to the
+genomic controls. In a cell with only 100 transcripts, that would be 22%
+of them. The exact cutoff is a judgement call.</p>
+<pre class="r"><code>atera_obj[[]] |&gt;
+  mutate(status = if_else(label == &quot;Unassigned&quot;, &quot;Unassigned&quot;, &quot;Has a label&quot;)) |&gt;
+  ggplot(aes(nCount_Atera + 1, fill = status)) +
+  geom_histogram(bins = 80) +
+  geom_vline(xintercept = min_transcripts, linetype = &quot;dashed&quot;) +
+  scale_x_log10(labels = scales::label_comma()) +
+  scale_fill_manual(values = c(&quot;Has a label&quot; = &quot;grey75&quot;, &quot;Unassigned&quot; = &quot;#ec4647&quot;)) +
+  labs(x = &quot;Transcripts per cell + 1 (log scale)&quot;, y = &quot;Cells&quot;, fill = NULL,
+       title = &quot;Cells to the left of the line are removed&quot;) +
+  theme(legend.position = &quot;top&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_filter-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>removed &lt;- atera_obj$nCount_Atera &lt; min_transcripts
+percent_unassigned &lt;- c(
+  removed = 100 * mean(atera_obj$label[removed] == &quot;Unassigned&quot;),
+  kept = 100 * mean(atera_obj$label[!removed] == &quot;Unassigned&quot;)
+)
+
+atera_obj &lt;- subset(atera_obj, cells = colnames(atera_obj)[!removed])
+c(removed = sum(removed), kept = ncol(atera_obj))</code></pre>
+<pre><code>removed    kept 
+   7726  391394 </code></pre>
+<p>87% of the removed cells were <code>Unassigned</code>, compared with
+16% of the cells that were kept.</p>
+</div>
+</div>
+<div id="transcripts" class="section level2">
+<h2>Transcripts</h2>
+<p><code>LoadAteraMolecules()</code> looks up the position of every
+transcript of a gene. The guide uses PDK1 and COL4A5. COL4A5 encodes one
+of the collagens in the membrane that filters the blood, and mutations
+in it cause <a href="https://www.ncbi.nlm.nih.gov/books/NBK1207/">Alport
+syndrome</a>.</p>
+<pre class="r"><code>genes &lt;- c(&quot;PDK1&quot;, &quot;COL4A5&quot;)
+atera_obj &lt;- LoadAteraMolecules(atera_obj, genes = genes)</code></pre>
+<pre class="r"><code>ImageDimPlot(
+  atera_obj,
+  fov = &quot;fov&quot;,
+  boundaries = NULL,
+  size = 0.1,
+  cols = &quot;grey30&quot;,
+  molecules = genes,
+  mols.size = 0.5,
+  mols.cols = c(PDK1 = &quot;#338ced&quot;, COL4A5 = &quot;#e76624&quot;),
+  axes = TRUE
+) +
+  guides(fill = &quot;none&quot;) +
+  ggtitle(&quot;PDK1 and COL4A5 transcripts&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_transcripts-1.png" alt="" width="864" style="display: block; margin: auto;" /></p>
+<p>Which gene has more transcripts? <strong>You can’t tell from this
+plot.</strong> <code>ImageDimPlot()</code> draws a random sample of up
+to 1,000 transcripts per gene (<code>nmols = 1000</code>), so two genes
+can look equally common when they aren’t. Count them instead.</p>
+<pre class="r"><code>transcripts &lt;- Misc(atera_obj, &quot;atera.molecules&quot;)$cache
+
+gene_counts &lt;- tibble(
+  gene = genes,
+  transcripts = map_int(genes, \(x) sum(transcripts$gene == x)),
+  in_cells = feature_counts$Atera[genes],
+  percent_in_cells = round(100 * in_cells / transcripts, 1),
+  percent_plotted = round(100 * pmin(1000, transcripts) / transcripts, 1)
+)
+as.data.frame(gene_counts)</code></pre>
+<pre><code>    gene transcripts in_cells percent_in_cells percent_plotted
+1   PDK1       38762    35393             91.3             2.6
+2 COL4A5       55675    51796             93.0             1.8</code></pre>
+<p>This also shows how many of the transcripts are inside a cell. The
+rest are between cells, or in parts of cells that the segmentation
+missed, and they aren’t in the count matrix. For all genes together, 84%
+are in cells.</p>
+<p><code>nmols = Inf</code> draws every transcript, but the points soon
+cover each other. To compare genes, I would rather count the transcripts
+in squares and use the same colour scale for both.</p>
+<pre class="r"><code>transcripts |&gt;
+  ggplot(aes(x, y)) +
+  geom_bin_2d(binwidth = c(100, 100)) +
+  scale_y_reverse() +
+  scale_fill_gradient(low = &quot;#cce3fd&quot;, high = &quot;#0e3d7e&quot;) +
+  coord_fixed() +
+  facet_wrap(~gene) +
+  labs(x = &quot;x (µm)&quot;, y = &quot;y (µm)&quot;, fill = &quot;Transcripts&quot;,
+       title = &quot;Transcripts in each 100 µm square&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_transcript_density-1.png" alt="" width="1152" style="display: block; margin: auto;" /></p>
+<div id="do-the-codewords-agree" class="section level3">
+<h3>Do the codewords agree?</h3>
+<p>A codeword is the barcode that identifies a transcript, and a gene
+can have more than one. If one codeword is found in different places
+from the others, then it is probably measuring something else.</p>
+<pre class="r"><code>atera_obj &lt;- LoadAteraCodewords(atera_obj, data.dir = data_dir, genes = &quot;COL4A5&quot;)
+
+codewords &lt;- Misc(atera_obj, &quot;atera.molecules&quot;)$cache |&gt;
+  filter(str_starts(gene, &quot;COL4A5_codeword_&quot;))
+count(codewords, gene, name = &quot;transcripts&quot;)</code></pre>
+<pre><code>                   gene transcripts
+1 COL4A5_codeword_23540       21796
+2 COL4A5_codeword_29799       17315
+3 COL4A5_codeword_33527       22232</code></pre>
+<p>These add up to more than the number of COL4A5 transcripts above,
+because <code>LoadAteraCodewords()</code> doesn’t filter on quality.
+90.8% of them have a quality score of at least 20.</p>
+<pre class="r"><code>map(sort(unique(codewords$gene)), \(x){
+  ImageDimPlot(
+    atera_obj, fov = &quot;fov&quot;, boundaries = NULL, size = 0.1, cols = &quot;grey30&quot;,
+    molecules = x, mols.size = 0.5, mols.cols = &quot;#e76624&quot;
+  ) +
+    ggtitle(x) +
+    NoLegend()
+}) |&gt;
+  wrap_plots(nrow = 1)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_codewords-1.png" alt="" width="1152" style="display: block; margin: auto;" /></p>
+<p>The sample of 1,000 is helpful here because it gives every codeword
+the same number of points. To put a number on it, count each codeword in
+200 µm squares and correlate the counts.</p>
+<pre class="r"><code>codewords |&gt;
+  count(gene, square_x = x %/% 200, square_y = y %/% 200) |&gt;
+  pivot_wider(names_from = gene, values_from = n, values_fill = 0) |&gt;
+  select(-square_x, -square_y) |&gt;
+  cor(method = &quot;spearman&quot;) |&gt;
+  round(2)</code></pre>
+<pre><code>                      COL4A5_codeword_23540 COL4A5_codeword_29799
+COL4A5_codeword_23540                  1.00                  0.86
+COL4A5_codeword_29799                  0.86                  1.00
+COL4A5_codeword_33527                  0.88                  0.87
+                      COL4A5_codeword_33527
+COL4A5_codeword_23540                  0.88
+COL4A5_codeword_29799                  0.87
+COL4A5_codeword_33527                  1.00</code></pre>
+<p>Look for a codeword with lower correlations than the others. The
+correlations won’t be close to 1 if there are only a few transcripts in
+each square.</p>
+</div>
+</div>
+<div id="zooming-in" class="section level2">
+<h2>Zooming in</h2>
+<p>Cell outlines can be loaded for a small region. <code>Crop()</code>
+makes a new field of view and <code>LoadAteraSegmentations()</code> adds
+the outlines.</p>
+<p><strong>Load the genes before you crop.</strong> A crop contains the
+transcripts that have been loaded so far. If you load another gene
+later, it is only added to the full field of view and you won’t see it
+in the crop.</p>
+<p>I will also need markers for three parts of the kidney: NPHS2 for
+podocytes, SLC34A1 for the proximal tubule, and SLC12A1 for the loop of
+Henle.</p>
+<pre class="r"><code>markers &lt;- c(&quot;NPHS2&quot;, &quot;SLC34A1&quot;, &quot;SLC12A1&quot;)
+atera_obj &lt;- LoadAteraMolecules(atera_obj, genes = markers)
+
+add_crop &lt;- function(object, name, x, y){
+  object[[name]] &lt;- Crop(object[[&quot;fov&quot;]], x = x, y = y, coords = &quot;tissue&quot;)
+  LoadAteraSegmentations(object, data.dir = data_dir, fov = name, segmentations = &quot;cell&quot;)
+}
+
+# the region in the guide
+atera_obj &lt;- add_crop(atera_obj, &quot;crop&quot;, x = c(5000, 5200), y = c(2000, 2200))</code></pre>
+<p>The guide draws white cells with white outlines, so cells that touch
+each other can’t be separated. Use a darker colour for the inside.</p>
+<pre class="r"><code>ImageDimPlot(
+  atera_obj,
+  fov = &quot;crop&quot;,
+  boundaries = &quot;segmentations&quot;,
+  cols = &quot;grey25&quot;,
+  border.color = &quot;grey70&quot;,
+  molecules = &quot;COL4A5&quot;,
+  mols.size = 1,
+  mols.cols = &quot;#e76624&quot;,
+  axes = TRUE
+) +
+  ggtitle(&quot;COL4A5 transcripts&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_crop-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<div id="find-a-glomerulus" class="section level3">
+<h3>Find a glomerulus</h3>
+<p>The guide picks a region using coordinates. It is more useful to be
+able to find a structure. Podocytes are only found in glomeruli, so the
+100 µm square with the most NPHS2 transcripts should be in one. Crop 200
+µm on each side of it.</p>
+<pre class="r"><code>glomerulus &lt;- Misc(atera_obj, &quot;atera.molecules&quot;)$cache |&gt;
+  filter(gene == &quot;NPHS2&quot;) |&gt;
+  mutate(square_x = x %/% 100, square_y = y %/% 100) |&gt;
+  summarise(transcripts = n(), x = mean(x), y = mean(y), .by = c(square_x, square_y)) |&gt;
+  slice_max(transcripts, n = 1, with_ties = FALSE)
+glomerulus</code></pre>
+<pre><code>  square_x square_y transcripts        x        y
+1       21       53         951 2149.528 5356.239</code></pre>
+<pre class="r"><code>atera_obj &lt;- add_crop(
+  atera_obj, &quot;glomerulus&quot;,
+  x = glomerulus$x + c(-200, 200),
+  y = glomerulus$y + c(-200, 200)
+)</code></pre>
+<pre class="r"><code>marker_cols &lt;- c(NPHS2 = &quot;#338ced&quot;, SLC34A1 = &quot;#e76624&quot;, SLC12A1 = &quot;#00a888&quot;)
+
+ImageDimPlot(
+  atera_obj,
+  fov = &quot;glomerulus&quot;,
+  boundaries = &quot;segmentations&quot;,
+  cols = &quot;grey20&quot;,
+  border.color = &quot;grey50&quot;,
+  molecules = markers,
+  mols.size = 0.8,
+  mols.cols = marker_cols,
+  axes = TRUE
+) +
+  ggtitle(&quot;Markers of three parts of the kidney&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_glomerulus-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>The three genes should be in separate structures. Transcripts of the
+wrong gene inside a cell can be a sign that the outline includes part of
+a neighbouring cell. The plot shows up to 1,000 transcripts per gene, so
+again, don’t use it to compare the amounts.</p>
+</div>
+</div>
+<div id="clustering" class="section level2">
+<h2>Clustering</h2>
+<p>The guide normalises all of the cells but only clusters a sample of
+them, called a sketch, and then transfers the clusters to the rest.</p>
+<p>Nothing else is read from the Atera files, so stop the extra R
+processes. <code>setThreads()</code> is a separate setting for the
+calculations in Seurat.</p>
+<pre class="r"><code>plan(sequential)
+setThreads(num_cores)
+
+DefaultAssay(atera_obj) &lt;- &quot;Atera&quot;
+atera_obj &lt;- NormalizeData(atera_obj, verbose = FALSE)
+atera_obj &lt;- FindVariableFeatures(atera_obj, verbose = FALSE)</code></pre>
+<div id="sketch" class="section level3">
+<h3>Sketch</h3>
+<p>The sketch isn’t a random sample. <code>SketchData()</code> prefers
+cells that are different from the others, measured by a leverage score,
+so that rare cell types are kept (<a
+href="https://doi.org/10.1038/s41587-023-01767-y">Hao et
+al. 2024</a>).</p>
+<pre class="r"><code>atera_obj &lt;- SketchData(
+  atera_obj,
+  assay = &quot;Atera&quot;,
+  ncells = 50000,
+  method = &quot;LeverageScore&quot;,
+  sketched.assay = &quot;sketch&quot;,
+  verbose = FALSE
+)
+atera_obj$in_sketch &lt;- colnames(atera_obj) %in% Cells(atera_obj[[&quot;sketch&quot;]])
+percent_sketched &lt;- 100 * mean(atera_obj$in_sketch)</code></pre>
+<p>Did it work? A random sample would include 12.8% of every cell type,
+which is the dashed line.</p>
+<pre class="r"><code>atera_obj[[]] |&gt;
+  summarise(cells = n(), percent = 100 * mean(in_sketch), .by = label) |&gt;
+  filter(cells &gt;= 100) |&gt;
+  ggplot(aes(cells, percent)) +
+  geom_hline(yintercept = percent_sketched, linetype = &quot;dashed&quot;) +
+  geom_point(colour = &quot;#257de0&quot;, size = 2) +
+  ggrepel::geom_text_repel(aes(label = label), size = 3.2, max.overlaps = 20) +
+  scale_x_log10(labels = scales::label_comma()) +
+  labs(x = &quot;Number of cells (log scale)&quot;, y = &quot;Cells in the sketch (%)&quot;,
+       title = &quot;Cell types with at least 100 cells&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_sketch-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>Cell types above the line are over-represented in the sketch. Cells
+of poor quality can also look different from the others, so check that
+the sketch isn’t full of cells with few transcripts.</p>
+<pre class="r"><code>atera_obj[[]] |&gt;
+  mutate(transcripts = cut(nCount_Atera, c(min_transcripts, 200, 500, 1000, 2000, 5000, Inf),
+                           right = FALSE, dig.lab = 5)) |&gt;
+  summarise(cells = n(), percent_in_sketch = round(100 * mean(in_sketch), 1), .by = transcripts) |&gt;
+  arrange(transcripts)</code></pre>
+<pre><code>  transcripts  cells percent_in_sketch
+1   [100,200)  11926               9.5
+2   [200,500)  41434              11.5
+3  [500,1000)  68562              13.4
+4 [1000,2000) 106043              13.7
+5 [2000,5000) 116851              13.1
+6  [5000,Inf)  46578              10.9</code></pre>
+<p>If the first row has a much higher percentage than the others,
+increase <code>min_transcripts</code>.</p>
+</div>
+<div id="cluster-the-sketch" class="section level3">
+<h3>Cluster the sketch</h3>
+<p>The guide uses the first 10 principal components (PCs). I used 30,
+because there are a lot of cell types in a kidney and the <a
+href="https://satijalab.org/seurat/articles/pbmc3k_tutorial">Seurat
+tutorial</a> recommends choosing a higher number when in doubt.</p>
+<pre class="r"><code>num_pcs &lt;- 30
+
+DefaultAssay(atera_obj) &lt;- &quot;sketch&quot;
+atera_obj &lt;- FindVariableFeatures(atera_obj, verbose = FALSE) |&gt;
+  ScaleData(verbose = FALSE) |&gt;
+  RunPCA(npcs = 50, verbose = FALSE)
+
+ElbowPlot(atera_obj, ndims = 50) +
+  geom_vline(xintercept = c(10, num_pcs), linetype = c(&quot;dotted&quot;, &quot;dashed&quot;))</code></pre>
+<p><img src="figure/seurat_atera.Rmd/pca-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
+<p>The dotted line is the guide’s choice and the dashed line is mine.
+PCs that come after the curve has become flat don’t add much.</p>
+<pre class="r"><code>atera_obj &lt;- FindNeighbors(atera_obj, dims = 1:num_pcs, verbose = FALSE) |&gt;
+  FindClusters(verbose = FALSE) |&gt;
+  RunUMAP(dims = 1:num_pcs, return.model = TRUE, verbose = FALSE)</code></pre>
+</div>
+<div id="transfer-the-clusters-to-all-cells" class="section level3">
+<h3>Transfer the clusters to all cells</h3>
+<p><code>ProjectData()</code> places every cell in the PCA and UMAP of
+the sketch. Each cell then gets the cluster of its closest neighbours in
+the sketch. <code>k.weight</code> is the number of neighbours, which the
+guide sets to 5.</p>
+<pre class="r"><code>atera_obj &lt;- ProjectData(
+  atera_obj,
+  assay = &quot;Atera&quot;,
+  sketched.assay = &quot;sketch&quot;,
+  sketched.reduction = &quot;pca&quot;,
+  full.reduction = &quot;pca.full&quot;,
+  dims = 1:num_pcs,
+  k.weight = 5,
+  umap.model = &quot;umap&quot;,
+  refdata = list(cluster_full = &quot;seurat_clusters&quot;),
+  verbose = FALSE
+)
+DefaultAssay(atera_obj) &lt;- &quot;Atera&quot;
+
+uncertain &lt;- mean(atera_obj$cluster_full.score[!atera_obj$in_sketch] &lt; 0.6)</code></pre>
+<p>There are 29 clusters. <code>cluster_full.score</code> shows how well
+the neighbours agree, up to a maximum of 1. It is below 0.6 for 2.7% of
+the cells that weren’t in the sketch. These cells are in between
+clusters.</p>
+</div>
+</div>
+<div id="name-the-clusters" class="section level2">
+<h2>Name the clusters</h2>
+<p>The clusters were made without the Azimuth labels, so the two can be
+used to check each other. What are the labels of the cells in each
+cluster?</p>
+<pre class="r"><code># use the same order of cell types in every plot
+label_order &lt;- union(kidney_labels, sort(unique(atera_obj$label)))
+
+cluster_labels &lt;- atera_obj[[]] |&gt;
+  mutate(label = factor(label, levels = label_order)) |&gt;
+  count(cluster_full, label) |&gt;
+  mutate(percent = 100 * n / sum(n), .by = cluster_full)
+
+cluster_labels |&gt;
+  filter(max(percent) &gt;= 10, .by = label) |&gt;
+  ggplot(aes(cluster_full, fct_rev(label), fill = percent)) +
+  geom_tile(colour = &quot;white&quot;) +
+  scale_fill_gradient(low = &quot;#eef5fe&quot;, high = &quot;#0e3d7e&quot;, limits = c(0, 100)) +
+  labs(x = &quot;Cluster&quot;, y = NULL, fill = &quot;% of cluster&quot;,
+       title = &quot;Azimuth labels in each cluster&quot;) +
+  theme(panel.grid = element_blank())</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_cluster_labels-1.png" alt="" width="960" style="display: block; margin: auto;" /></p>
+<p>A cluster with one dark square is easy to name. A cluster that is
+split between several labels is either a mixture or something that
+Azimuth doesn’t recognise.</p>
+<p>Name each cluster after its most common label. This also takes care
+of the labels that don’t belong in a kidney, since a few wrong labels
+can’t change the name of a cluster.</p>
+<pre class="r"><code>cluster_names &lt;- cluster_labels |&gt;
+  slice_max(percent, n = 1, by = cluster_full, with_ties = FALSE)
+
+atera_obj$cell_type &lt;- fct_drop(cluster_names$label[match(atera_obj$cluster_full, cluster_names$cluster_full)])
+
+atera_obj[[]] |&gt;
+  filter(label %in% odd_summary$label) |&gt;
+  count(label, cell_type, name = &quot;cells&quot;, sort = TRUE) |&gt;
+  head(10)</code></pre>
+<pre><code>                      label       cell_type cells
+1           Horizontal cell      Unassigned   303
+2   Epithelial cell of lung Proximal tubule   212
+3         Inhibitory neuron      Unassigned   169
+4  Epithelial cell of ovary Proximal tubule   129
+5             Ganglion cell      Unassigned   107
+6  Epithelial cell of ovary        Podocyte    82
+7  Epithelial cell of ovary   Loop of Henle    77
+8   Epithelial cell of lung   Loop of Henle    73
+9   Epithelial cell of lung        Podocyte    70
+10        Excitatory neuron      Unassigned    68</code></pre>
+<p>The table shows where the lung, retina, and other out-of-place cells
+ended up. In total, 16.6% of the cells had a label that was different
+from their cluster. The disadvantage is that a cell type that is too
+rare to form its own cluster disappears.</p>
+<pre class="r"><code>DimPlot(atera_obj, reduction = &quot;full.umap&quot;, group.by = &quot;cell_type&quot;, label = TRUE, repel = TRUE) +
+  NoLegend() +
+  ggtitle(&quot;All cells&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_umap-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<div id="check-the-names-with-known-markers" class="section level3">
+<h3>Check the names with known markers</h3>
+<p>The names come from Azimuth, so check them using genes that are
+well-known markers of kidney cells (<a
+href="https://doi.org/10.1038/s41586-023-05769-3">Lake et al. 2023</a>).
+They are in the same order as the cell types, so the large dots should
+be on the diagonal.</p>
+<pre class="r"><code>known_markers &lt;- c(
+  &quot;NPHS1&quot;, &quot;NPHS2&quot;, &quot;LRP2&quot;, &quot;SLC34A1&quot;, &quot;UMOD&quot;, &quot;SLC12A1&quot;, &quot;SLC12A3&quot;, &quot;AQP2&quot;,
+  &quot;SLC4A1&quot;, &quot;SLC26A4&quot;, &quot;PECAM1&quot;, &quot;PLVAP&quot;, &quot;PDGFRB&quot;, &quot;MYH11&quot;, &quot;DCN&quot;, &quot;COL1A1&quot;,
+  &quot;CD163&quot;, &quot;CD3E&quot;, &quot;MS4A1&quot;, &quot;JCHAIN&quot;
+)
+
+DotPlot(atera_obj, assay = &quot;sketch&quot;, features = known_markers, group.by = &quot;cell_type&quot;) +
+  RotatedAxis() +
+  scale_y_discrete(limits = rev) +
+  labs(x = NULL, y = NULL)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_markers-1.png" alt="" width="1056" style="display: block; margin: auto;" /></p>
+<p>Small, pale dots away from the diagonal are expected, because the
+outline of a cell often includes a few transcripts from the cell next to
+it.</p>
+<p>One advantage of measuring most genes is that you can look for
+markers without choosing them first. List the five genes with the
+highest fold change for each cell type, out of the genes that are found
+in at least a quarter of its cells.</p>
+<pre class="r"><code>Idents(atera_obj) &lt;- &quot;cell_type&quot;
+cell_type_markers &lt;- FindAllMarkers(atera_obj, assay = &quot;sketch&quot;, only.pos = TRUE, min.pct = 0.25, verbose = FALSE)
+
+cell_type_markers |&gt;
+  filter(pct.1 &gt;= 0.25) |&gt;
+  slice_max(avg_log2FC, n = 5, by = cluster, with_ties = FALSE) |&gt;
+  summarise(top_markers = paste(gene, collapse = &quot;, &quot;), .by = cluster)</code></pre>
+<pre><code>                       cluster                              top_markers
+1                     Podocyte          NPHS2, NPHS1, DDN, PTPRQ, LMX1B
+2              Proximal tubule       UGT1A9, SLC36A2, AFM, PAH, SLC5A12
+3                Loop of Henle        SLC12A1, UMOD, SIM2, CLDN16, IRX2
+4                Distal tubule      SLC12A3, SCNN1G, AQP2, PRR35, CALB1
+5     Type A intercalated cell     DMRT2, SLC4A1, SLC26A7, AQP6, SPINK1
+6     Type B intercalated cell     SLC26A4, HMX2, INSRR, SLC35F3, NTRK1
+7             Endothelial cell        VWF, NOS3, PLVAP, DNASE1L3, RAMP3
+8                     Pericyte     HCAR1, POSTN, IL1RL1, CAMK1G, PIEZO2
+9  Vascular smooth muscle cell        ACAN, RERGL, SUSD5, SCN3A, KCNAB1
+10                  Fibroblast        COL1A2, SVEP1, COL3A1, LAMC3, LUM
+11                  Macrophage     SLC11A1, CLEC7A, MS4A4E, MS4A7, MSR1
+12                      T cell         THEMIS, IL7R, ZAP70, TRAT1, GZMK
+13                      B cell         FCRL1, MS4A1, BLK, NIBAN3, CD79A
+14                 Granulocyte         TPSD1, TPSG1, TPSB2, CPA3, MS4A2
+15                  Unassigned RIPOR3, ABCA6, ARHGEF25, NFASC, CRISPLD2</code></pre>
+<p>I left out the p-values because they can’t be trusted here: the same
+genes were used to define the clusters and to test them.</p>
+</div>
+<div id="back-to-the-glomerulus" class="section level3">
+<h3>Back to the glomerulus</h3>
+<p>Colour the cells by their cell type, using the same colours as the
+marker genes.</p>
+<pre class="r"><code>highlight_cols &lt;- c(
+  &quot;Podocyte&quot; = marker_cols[[&quot;NPHS2&quot;]],
+  &quot;Proximal tubule&quot; = marker_cols[[&quot;SLC34A1&quot;]],
+  &quot;Loop of Henle&quot; = marker_cols[[&quot;SLC12A1&quot;]],
+  &quot;Other&quot; = &quot;grey25&quot;
+)
+cell_type &lt;- as.character(atera_obj$cell_type)
+atera_obj$highlight &lt;- factor(
+  if_else(cell_type %in% names(highlight_cols), cell_type, &quot;Other&quot;),
+  levels = names(highlight_cols)
+)
+
+ImageDimPlot(
+  atera_obj,
+  fov = &quot;glomerulus&quot;,
+  boundaries = &quot;segmentations&quot;,
+  group.by = &quot;highlight&quot;,
+  cols = highlight_cols,
+  border.color = &quot;black&quot;,
+  axes = TRUE
+) +
+  ggtitle(&quot;Cell types&quot;)</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_glomerulus_types-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>Compare this with the plot of the transcripts. The clustering knew
+nothing about where the cells are, so cells of the same type forming a
+structure is good evidence that the cell types are real.</p>
+<p>If your own version of this plot has broken outlines, check the
+variable that you are colouring by. <code>ImageDimPlot()</code> mixes up
+the points of the outlines when some of the cells have a missing value.
+This happens with <code>seurat_clusters</code>, which is missing for all
+of the cells that aren’t in the sketch.</p>
+</div>
+</div>
+<div id="niches" class="section level2">
+<h2>Niches</h2>
+<p><code>BuildNicheAssay()</code> does use the positions. It counts the
+cell types among the 30 nearest neighbours of every cell and then groups
+the cells that have similar neighbours, using k-means. The guide doesn’t
+include this, but it is in the <a
+href="https://satijalab.org/seurat/articles/spatial_vignette_2">Seurat
+vignette</a> on image-based data. You have to choose the number of
+niches; I used 6.</p>
+<pre class="r"><code>atera_obj &lt;- BuildNicheAssay(
+  atera_obj,
+  fov = &quot;fov&quot;,
+  group.by = &quot;cell_type&quot;,
+  neighbors.k = 30,
+  niches.k = 6
+)
+DefaultAssay(atera_obj) &lt;- &quot;Atera&quot;
+atera_obj$niches &lt;- factor(atera_obj$niches)</code></pre>
+<pre class="r"><code>niche_types &lt;- atera_obj[[]] |&gt;
+  count(niches, cell_type) |&gt;
+  mutate(percent = 100 * n / sum(n), .by = niches)
+
+ggplot(niche_types, aes(niches, fct_rev(cell_type), fill = percent)) +
+  geom_tile(colour = &quot;white&quot;) +
+  geom_text(
+    data = filter(niche_types, percent &gt;= 10),
+    aes(label = round(percent), colour = percent &gt; 45), size = 3.2, show.legend = FALSE
+  ) +
+  scale_fill_gradient(low = &quot;#eef5fe&quot;, high = &quot;#0e3d7e&quot;, limits = c(0, 100)) +
+  scale_colour_manual(values = c(&quot;FALSE&quot; = &quot;black&quot;, &quot;TRUE&quot; = &quot;white&quot;)) +
+  labs(x = &quot;Niche&quot;, y = NULL, fill = &quot;% of niche&quot;, title = &quot;Cell types in each niche&quot;) +
+  theme(panel.grid = element_blank())</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_niche_composition-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>ImageDimPlot(
+  atera_obj,
+  fov = &quot;fov&quot;,
+  group.by = &quot;niches&quot;,
+  split.by = &quot;niches&quot;,
+  cols = rep(&quot;#84b9f3&quot;, nlevels(atera_obj$niches)),
+  size = 0.3
+) +
+  NoLegend()</code></pre>
+<p><img src="figure/seurat_atera.Rmd/plot_niches-1.png" alt="" width="1152" style="display: block; margin: auto;" /></p>
+<p>A niche with most of the podocytes is the glomeruli, and it should
+look like small, separate circles. A niche with a lot of smooth muscle
+cells should follow the blood vessels.</p>
+</div>
+<div id="saving-the-object" class="section level2">
+<h2>Saving the object</h2>
+<p>Use <code>saveRDS()</code> and not <code>SaveSeuratRds()</code>, even
+though <code>SaveSeuratRds()</code> was made for counts that are on
+disk. In Seurat 6.0.1, <code>LoadSeuratRds()</code> stops with an error
+when opening an Atera object with controls. The names of the controls
+have underscores on disk but dashes in Seurat, so they don’t match.</p>
+<pre class="r"><code>saveRDS(atera_obj, &quot;data/atera_kidney.rds&quot;)</code></pre>
+<p>The saved object isn’t complete by itself. It contains the paths to
+<code>bpcells_dir</code>, which has the counts, and to
+<code>transcripts.zarr.zip</code>, so don’t move or delete them.</p>
+</div>
+<div id="summary" class="section level2">
+<h2>Summary</h2>
+<p>This is what I would add to the guide when using it with other
+data:</p>
+<ul>
+<li>Compare the object with <code>experiment.spatial</code> to check
+that everything was loaded.</li>
+<li>Estimate the background using the genomic controls as well as the
+negative control probes.</li>
+<li>Remove cells with very few transcripts before making a sketch.</li>
+<li>Count transcripts instead of judging them by eye, because plots show
+up to 1,000 per gene.</li>
+<li>Load the genes that you need before cropping.</li>
+<li>Don’t rely on the cell type labels of single cells. Use the most
+common label in each cluster, and check the names with marker
+genes.</li>
+</ul>
+<p>It took 9 minutes to run this notebook using 4 cores. These were the
+slowest steps.</p>
+<table>
+<thead>
+<tr class="header">
+<th align="left">step</th>
+<th align="right">minutes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">niches</td>
+<td align="right">2.0</td>
+</tr>
+<tr class="even">
+<td align="left">cluster</td>
+<td align="right">0.9</td>
+</tr>
+<tr class="odd">
+<td align="left">sketch</td>
+<td align="right">0.9</td>
+</tr>
+<tr class="even">
+<td align="left">load_atera</td>
+<td align="right">0.7</td>
+</tr>
+<tr class="odd">
+<td align="left">project</td>
+<td align="right">0.7</td>
+</tr>
+<tr class="even">
+<td align="left">normalise</td>
+<td align="right">0.4</td>
+</tr>
+<tr class="odd">
+<td align="left">pca</td>
+<td align="right">0.4</td>
+</tr>
+<tr class="even">
+<td align="left">filter_cells</td>
+<td align="right">0.3</td>
+</tr>
+</tbody>
+</table>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+ [1] future_1.83.0      patchwork_1.3.2    Seurat_6.0.1       SeuratObject_5.4.0
+ [5] sp_2.2-4           lubridate_1.9.5    forcats_1.0.1      stringr_1.6.0     
+ [9] dplyr_1.2.1        purrr_1.3.0        readr_2.2.0        tidyr_1.3.2       
+[13] tibble_3.3.1       ggplot2_4.0.5      tidyverse_2.0.0    workflowr_1.7.2   
+
+loaded via a namespace (and not attached):
+  [1] DBI_1.4.0           pbapply_1.7-5       gridExtra_2.3.1    
+  [4] rlang_1.3.0         magrittr_2.0.5      git2r_0.36.2       
+  [7] RcppAnnoy_0.0.23    otel_0.3.0          matrixStats_1.6.0  
+ [10] ggridges_0.5.7      e1071_1.7-17        compiler_4.6.2     
+ [13] getPass_0.2-4       png_0.1-9           callr_3.8.0        
+ [16] vctrs_0.7.4         reshape2_1.4.5      crayon_1.5.3       
+ [19] pkgconfig_2.0.3     fastmap_1.2.0       labeling_0.4.3     
+ [22] promises_1.5.0      rmarkdown_2.33      tzdb_0.5.0         
+ [25] ps_1.9.3            bit_4.6.0           xfun_0.64          
+ [28] cachem_1.1.0        jsonlite_2.1.0      later_1.4.8        
+ [31] irlba_2.4.1         parallel_4.6.2      cluster_2.1.8.3    
+ [34] R6_2.6.1            ica_1.0-3           bslib_0.12.0       
+ [37] stringi_1.8.9       RColorBrewer_1.1-3  parallelly_1.50.0  
+ [40] jquerylib_0.1.4     scattermore_1.2     Rcpp_1.1.2         
+ [43] knitr_1.52          future.apply_1.21.0 blosc_0.1.2        
+ [46] sctransform_0.4.3   httpuv_1.6.17       Matrix_1.7-6       
+ [49] igraph_2.3.4        timechange_0.4.0    tidyselect_1.2.1   
+ [52] rstudioapi_0.19.0   yaml_2.3.12         codetools_0.2-20   
+ [55] processx_3.10.0     listenv_1.2.0       lattice_0.23-1     
+ [58] plyr_1.8.9          withr_3.0.3         S7_1.0.1           
+ [61] evaluate_1.0.5      Rtsne_0.17          fastDummies_1.7.6  
+ [64] sf_1.1-4            units_1.1-1         proxy_0.4-29       
+ [67] pillar_1.11.1       whisker_0.4.1       KernSmooth_2.23-27 
+ [70] generics_0.1.4      vroom_1.7.1         rprojroot_2.1.2    
+ [73] RcppHNSW_0.7.0      hms_1.1.4           scales_1.4.0       
+ [76] globals_0.21.0      BPCells_0.3.1       class_7.3-24       
+ [79] glue_1.8.1          tools_4.6.2         data.table_1.18.6.1
+ [82] RSpectra_0.16-2     RANN_2.6.3          fs_2.1.0           
+ [85] dotCall64_1.2       cowplot_1.2.0       grid_4.6.2         
+ [88] presto_1.1.0        cli_3.6.6           spam_2.11-4        
+ [91] uwot_0.2.5          gtable_0.3.6        pls_2.9-0          
+ [94] sass_0.5.0          digest_0.6.39       progressr_1.2.0    
+ [97] classInt_0.4-11     ggrepel_0.9.8       farver_2.1.2       
+[100] htmltools_0.5.9     lifecycle_1.0.5     httr_1.4.9         
+[103] bit64_4.8.6         MASS_7.3-66        </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

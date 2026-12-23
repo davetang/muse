@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-23" />
+
+<title>LogNormalize or SCTransform in Seurat?</title>
+
+<script src="site_libs/header-attrs-2.33/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<link href="site_libs/jqueryui-1.13.2/jquery-ui.min.css" rel="stylesheet" />
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse"
+              data-target="#navbar" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false"
+              aria-label="Toggle navigation">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">LogNormalize or SCTransform in Seurat?</h1>
+<h4 class="date">2026-12-23</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-23
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree5f297ea756c3e8660123985437978e3fc2c47d66targetblank5f297eaa">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/5f297ea756c3e8660123985437978e3fc2c47d66" target="_blank">5f297ea</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree5f297ea756c3e8660123985437978e3fc2c47d66targetblank5f297eaa"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/5f297ea756c3e8660123985437978e3fc2c47d66" target="_blank">5f297ea</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/aucc.Rmd
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/bioc_scrnaseq.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/likelihood.Rmd
+    Untracked:  analysis/modelling.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  code/hao2021_naive_cd8.R
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/hao2021_naive_cd8.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/download_atera.sh
+    Untracked:  women.json
+
+Unstaged changes:
+    Modified:   .gitignore
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown
+(<code>analysis/lognormalize_vs_sctransform.Rmd</code>) and HTML
+(<code>docs/lognormalize_vs_sctransform.html</code>) files. If you’ve
+configured a remote Git repository (see <code>?wflow_git_remote</code>),
+click on the hyperlinks in the table below to view the files as they
+were in that past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/5f297ea756c3e8660123985437978e3fc2c47d66/analysis/lognormalize_vs_sctransform.Rmd" target="_blank">5f297ea</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-23
+</td>
+<td>
+New posts
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p>Seurat gives you two main ways to normalise single-cell RNA-seq data:
+<code>NormalizeData()</code>, which uses <code>LogNormalize</code> by
+default, and <code>SCTransform()</code>. Does the choice change your
+clusters? I ran both on 2,638 peripheral blood mononuclear cells
+(PBMCs), and then checked the result on PBMCs from nine more people that
+also have protein measurements.</p>
+<ul>
+<li>The main cell types come out the same with either method.</li>
+<li><strong>Neither method is reliably better at finding a small
+population.</strong> In the first dataset only
+<code>SCTransform()</code> separated the naive CD8+ T cells from the
+CD4+ T cells. In the second, log-normalisation did it more easily. In a
+third, with eight people, both methods did it in everyone.</li>
+<li><strong>How rare the cells are and the clustering resolution
+mattered more than the method.</strong> When I reduced the naive CD8+ T
+cells to about 2% of the cells, both methods needed a higher resolution
+and sometimes failed.</li>
+<li>A cluster of rare cells can depend on a single gene, in this case
+CD8B. <code>SCTransform()</code> relied on it more than
+log-normalisation did.</li>
+</ul>
+<div id="packages" class="section level2">
+<h2>Packages</h2>
+<p>Install any packages that are missing; packages that are already
+installed are left as they are.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;tidyverse&quot;, &quot;Seurat&quot;, &quot;glmGamPoi&quot;, &quot;mclust&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}</code></pre>
+<p>Load packages.</p>
+<pre class="r"><code>library(tidyverse)
+library(Seurat)
+theme_set(theme_minimal())</code></pre>
+<p>{glmGamPoi} makes <code>SCTransform()</code> faster. {mclust} is only
+used for <code>adjustedRandIndex()</code> and is not loaded because it
+masks <code>purrr::map()</code>.</p>
+<pre class="r"><code>packageVersion(&quot;Seurat&quot;)</code></pre>
+<pre><code>[1] &#39;6.0.1&#39;</code></pre>
+</div>
+<div id="what-is-the-difference" class="section level2">
+<h2>What is the difference?</h2>
+<p>A cell with twice as many unique molecular identifiers (UMIs) as
+another will have higher counts for most genes, even if the two cells
+are identical. Both methods remove this effect of sequencing depth.</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Log-normalisation</th>
+<th><code>SCTransform()</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Normalise</td>
+<td>Divide by the cell’s total, multiply by 10,000, and take the
+log</td>
+<td>Fit a negative binomial model of each gene’s counts given the cell’s
+total</td>
+</tr>
+<tr class="even">
+<td>Variable features</td>
+<td><code>FindVariableFeatures()</code>; 2,000 genes</td>
+<td>Genes with the highest residual variance; 3,000 genes</td>
+</tr>
+<tr class="odd">
+<td>Input to PCA</td>
+<td>Log-normalised values, scaled so that every gene has the same
+variance</td>
+<td>Pearson residuals, which are not scaled to the same variance</td>
+</tr>
+</tbody>
+</table>
+<p>A Pearson residual is how far a count is from what the model expects,
+divided by the standard deviation that the model expects. A gene that
+behaves like sequencing noise has residuals with a variance of around 1.
+A gene that marks a cell type has a much higher variance, and keeps it.
+This means that <code>SCTransform()</code> gives marker genes more
+weight in the PCA, whereas <code>ScaleData()</code> gives all variable
+features the same weight.</p>
+<p><code>SCTransform()</code> replaces three functions:
+<code>NormalizeData()</code>, <code>FindVariableFeatures()</code>, and
+<code>ScaleData()</code>. The <a
+href="https://doi.org/10.1186/s13059-021-02584-9">sctransform v2
+paper</a> has the details, and I have <a
+href="seurat_v4_vs_v5.html">longer notes on the model</a>.</p>
+</div>
+<div id="data" class="section level2">
+<h2>Data</h2>
+<p>I will use the <a href="pbmc3k.html">pbmc3k dataset</a> and the same
+filters as the <a
+href="https://satijalab.org/seurat/articles/pbmc3k_tutorial">Seurat
+tutorial</a>.</p>
+<pre class="r"><code>seurat_obj &lt;- readRDS(url(&quot;https://davetang.org/file/pbmc3k_seurat.rds&quot;, &quot;rb&quot;))
+
+pbmc3k &lt;- CreateSeuratObject(
+  counts = seurat_obj@assays$RNA$counts,
+  min.cells = 3,
+  min.features = 200,
+  project = &quot;pbmc3k&quot;
+)
+pbmc3k[[&quot;percent.mt&quot;]] &lt;- PercentageFeatureSet(pbmc3k, pattern = &quot;^MT-&quot;)
+pbmc3k &lt;- subset(pbmc3k, subset = nFeature_RNA &lt; 2500 &amp; percent.mt &lt; 5)
+pbmc3k</code></pre>
+<pre><code>An object of class Seurat 
+13714 features across 2638 samples within 1 assay 
+Active assay: RNA (13714 features, 0 variable features)
+ 1 layer present: counts</code></pre>
+</div>
+<div id="run-both-workflows" class="section level2">
+<h2>Run both workflows</h2>
+<p>Everything after the normalisation is the same: 30 principal
+components (PCs) and a resolution of 0.5.</p>
+<pre class="r"><code>run_log &lt;- function(x, num_features = 2000){
+  x &lt;- NormalizeData(x, verbose = FALSE)
+  x &lt;- FindVariableFeatures(x, nfeatures = num_features, verbose = FALSE)
+  x &lt;- ScaleData(x, verbose = FALSE)
+  RunPCA(x, verbose = FALSE)
+}
+
+run_sct &lt;- function(x, num_features = 3000){
+  x &lt;- SCTransform(x, variable.features.n = num_features, verbose = FALSE)
+  RunPCA(x, verbose = FALSE)
+}
+
+cluster_cells &lt;- function(x, num_pcs = 30, cluster_res = 0.5){
+  x &lt;- FindNeighbors(x, dims = 1:num_pcs, verbose = FALSE)
+  FindClusters(x, resolution = cluster_res, verbose = FALSE)
+}</code></pre>
+<p>Run each workflow with 2,000 and with 3,000 variable features. The
+defaults differ, so this separates the effect of the method from the
+effect of the number of features.</p>
+<pre class="r"><code>runs &lt;- list(
+  log_2000 = run_log(pbmc3k, 2000),
+  log_3000 = run_log(pbmc3k, 3000),
+  sct_2000 = run_sct(pbmc3k, 2000),
+  sct_3000 = run_sct(pbmc3k, 3000)
+) |&gt;
+  map(cluster_cells)
+
+map_int(runs, \(x) nlevels(Idents(x)))</code></pre>
+<pre><code>log_2000 log_3000 sct_2000 sct_3000 
+       8        9       10        9 </code></pre>
+</div>
+<div id="do-the-clusters-agree" class="section level2">
+<h2>Do the clusters agree?</h2>
+<p>Compare the two default workflows. Log-normalisation clusters are in
+the rows and <code>SCTransform()</code> clusters are in the columns.</p>
+<pre class="r"><code>table(log = Idents(runs$log_2000), sct = Idents(runs$sct_3000))</code></pre>
+<pre><code>   sct
+log   0   1   2   3   4   5   6   7   8
+  0 570 528   0  75   1   0   0   0   0
+  1   0   0 462   0   0   0   5   3   0
+  2   0   0   0   0 341   0   0   0   0
+  3   0   5   0 269   1  18   0   0   0
+  4   0   0  22   0   0   0 148   0   0
+  5   0   0   0   4   0 138   0   0   0
+  6   0   0   1   0   3   0   0  31   0
+  7   0   0   0   0   1   0   0   0  12</code></pre>
+<p>Most clusters have an obvious partner. The largest log-normalisation
+cluster is the exception, since <code>SCTransform()</code> splits it
+into two. Which genes separate those two clusters?</p>
+<pre class="r"><code>tab &lt;- table(Idents(runs$log_2000), Idents(runs$sct_3000))
+largest &lt;- which.max(rowSums(tab))
+split_pair &lt;- names(sort(tab[largest, ], decreasing = TRUE))[1:2]
+
+# use the same log-normalised values to describe both sets of clusters
+pbmc3k_log &lt;- runs$log_2000
+pbmc3k_log$sct_3000 &lt;- Idents(runs$sct_3000)
+Idents(pbmc3k_log) &lt;- &quot;sct_3000&quot;
+
+FindMarkers(pbmc3k_log, ident.1 = split_pair[1], ident.2 = split_pair[2], verbose = FALSE) |&gt;
+  rownames_to_column(&quot;gene&quot;) |&gt;
+  filter(abs(avg_log2FC) &gt; 1) |&gt;
+  slice_min(p_val, n = 8, with_ties = FALSE) |&gt;
+  select(gene, avg_log2FC, pct.1, pct.2)</code></pre>
+<pre><code>      gene avg_log2FC pct.1 pct.2
+1   S100A4  -2.120128 0.637 0.953
+2     IL32  -1.173382 0.754 0.932
+3  S100A11  -1.958332 0.247 0.632
+4    ANXA1  -1.456471 0.475 0.784
+5  S100A10  -1.408930 0.496 0.782
+6    ANXA2  -2.368281 0.132 0.463
+7 SH3BGRL3  -1.063026 0.732 0.904
+8     CCR7   1.769956 0.535 0.212</code></pre>
+<p>A negative <code>avg_log2FC</code> means that the gene is higher in
+the second cluster. S100A4, IL32, and ANXA1 are higher in memory T cells
+than in naive T cells, so this looks like a split between naive and
+memory CD4+ T cells. Don’t use the p-values from a comparison like this
+one: the same data were used to define the clusters and to test them, so
+the p-values are too small.</p>
+<p>The <a href="adjusted_rand_index.html">Adjusted Rand Index</a> (ARI)
+summarises the agreement between two sets of clusters. It is 1 when they
+are identical and around 0 when they agree no more than expected by
+chance.</p>
+<pre class="r"><code>ari &lt;- sapply(runs, function(x){
+  sapply(runs, function(y) mclust::adjustedRandIndex(Idents(x), Idents(y)))
+})
+round(ari, 2)</code></pre>
+<pre><code>         log_2000 log_3000 sct_2000 sct_3000
+log_2000     1.00     0.67     0.80     0.63
+log_3000     0.67     1.00     0.65     0.75
+sct_2000     0.80     0.65     1.00     0.71
+sct_3000     0.63     0.75     0.71     1.00</code></pre>
+<p>Changing the number of features while keeping the method gives an ARI
+of 0.67 for log-normalisation and 0.71 for <code>SCTransform()</code>.
+Changing the method while keeping the number of features gives 0.8 and
+0.75. In this dataset the number of features matters at least as much as
+the method, so when you compare methods, keep the number of features the
+same. (It made little difference in the <a
+href="#does-it-hold-in-more-people">eight people</a> below.)</p>
+<p>Is any of this just random variation? <code>FindClusters()</code>
+uses a random seed, so repeat the clustering with different seeds and
+compare each result with the original.</p>
+<pre class="r"><code>sapply(runs, function(x){
+  seed_ari &lt;- sapply(1:5, function(s){
+    reclustered &lt;- FindClusters(x, resolution = 0.5, random.seed = s, verbose = FALSE)
+    mclust::adjustedRandIndex(Idents(x), Idents(reclustered))
+  })
+  round(min(seed_ari), 2)
+})</code></pre>
+<pre><code>log_2000 log_3000 sct_2000 sct_3000 
+       1        1        1        1 </code></pre>
+<p>The lowest ARI is close to 1 for every run, so the differences above
+come from the workflows and not from the seed.</p>
+</div>
+<div id="finding-the-naive-cd8-t-cells" class="section level2">
+<h2>Finding the naive CD8+ T cells</h2>
+<p>Naive CD8+ T cells express CD8B but not cytotoxic genes such as NKG7.
+They are a small population and otherwise look a lot like naive CD4+ T
+cells, which makes them a good test.</p>
+<p>For each set of clusters, find the cluster with the highest
+percentage of cells that have CD8B but not NKG7, and count how many of
+its cells have CD8B. Many CD8+ T cells will have no CD8B count because
+the data are sparse, but a cluster of naive CD8+ T cells should still
+have a much higher percentage than a mixed cluster. Repeat this for a
+range of resolutions, because a population that is hidden at one
+resolution might appear at another.</p>
+<pre class="r"><code>counts &lt;- pbmc3k@assays$RNA$counts
+has_cd8b &lt;- counts[&quot;CD8B&quot;, ] &gt; 0
+naive_like &lt;- has_cd8b &amp; counts[&quot;NKG7&quot;, ] == 0
+
+in_best_cluster &lt;- function(x){
+  best &lt;- names(which.max(tapply(naive_like, Idents(x), mean)))
+  Idents(x) == best
+}
+
+best_cluster &lt;- function(x){
+  in_best &lt;- in_best_cluster(x)
+  tibble(
+    clusters = nlevels(Idents(x)),
+    cells = sum(in_best),
+    percent_cd8b = round(100 * mean(has_cd8b[in_best]), 1)
+  )
+}
+
+resolutions &lt;- c(0.3, 0.5, 0.8, 1, 1.2, 1.5, 2)
+
+sweep_res &lt;- expand_grid(run = names(runs), resolution = resolutions) |&gt;
+  mutate(result = map2(run, resolution, \(r, res){
+    best_cluster(FindClusters(runs[[r]], resolution = res, verbose = FALSE))
+  })) |&gt;
+  unnest(result)</code></pre>
+<pre class="r"><code>sweep_res |&gt;
+  separate_wider_delim(run, &quot;_&quot;, names = c(&quot;method&quot;, &quot;features&quot;)) |&gt;
+  mutate(
+    method = recode_values(method, &quot;log&quot; ~ &quot;Log-normalisation&quot;, &quot;sct&quot; ~ &quot;SCTransform&quot;),
+    features = paste(features, &quot;features&quot;)
+  ) |&gt;
+  ggplot(aes(resolution, percent_cd8b, colour = method)) +
+  geom_line() +
+  geom_point(size = 2) +
+  facet_wrap(~features) +
+  scale_colour_manual(values = c(&quot;Log-normalisation&quot; = &quot;#257de0&quot;, &quot;SCTransform&quot; = &quot;#ec4647&quot;)) +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(x = &quot;Clustering resolution&quot;, y = &quot;Cells with CD8B (%)&quot;, colour = NULL,
+       title = &quot;The cluster most like naive CD8+ T cells&quot;) +
+  theme(legend.position = &quot;top&quot;)</code></pre>
+<p><img src="figure/lognormalize_vs_sctransform.Rmd/plot_naive_cd8-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>sweep_res |&gt;
+  filter(resolution %in% c(0.5, 0.8, 2)) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>        run resolution clusters cells percent_cd8b
+1  log_2000        0.5        8  1174         17.7
+2  log_2000        0.8        9   579         24.9
+3  log_2000        2.0       13   458         25.8
+4  log_3000        0.5        9   552         27.5
+5  log_3000        0.8        9   541         27.5
+6  log_3000        2.0       13   436         28.7
+7  sct_2000        0.5       10    92         97.8
+8  sct_2000        0.8       13    91         97.8
+9  sct_2000        2.0       16    92         97.8
+10 sct_3000        0.5        9   570         23.2
+11 sct_3000        0.8       13    98         96.9
+12 sct_3000        2.0       16   105         96.2</code></pre>
+<p>In this dataset, log-normalisation never finds the naive CD8+ T
+cells. Asking for more clusters divides other cells instead.
+<code>SCTransform()</code> finds them at every resolution when using
+2,000 features. With 3,000 features, which is the default, it only finds
+them from a resolution of 0.8.</p>
+<p>Check the cluster using known markers.</p>
+<pre class="r"><code>pbmc3k_log$sct_2000 &lt;- Idents(runs$sct_2000)
+Idents(pbmc3k_log) &lt;- &quot;sct_2000&quot;
+
+DotPlot(
+  pbmc3k_log,
+  features = c(&quot;CD3D&quot;, &quot;IL7R&quot;, &quot;CCR7&quot;, &quot;S100A4&quot;, &quot;CD8A&quot;, &quot;CD8B&quot;, &quot;GZMK&quot;, &quot;NKG7&quot;,
+               &quot;GNLY&quot;, &quot;MS4A1&quot;, &quot;LYZ&quot;, &quot;FCGR3A&quot;, &quot;FCER1A&quot;, &quot;PPBP&quot;)
+) +
+  RotatedAxis()</code></pre>
+<p><img src="figure/lognormalize_vs_sctransform.Rmd/dot_plot-1.png" alt="" width="864" style="display: block; margin: auto;" /></p>
+<p>One cluster has CD3D, CCR7, CD8A, and CD8B but very little NKG7 or
+GNLY, as expected for naive CD8+ T cells.</p>
+</div>
+<div id="is-the-cluster-real" class="section level2">
+<h2>Is the cluster real?</h2>
+<p>There is a problem with the test above: I used CD8B to find the
+cluster and then used CD8B to score it. Nearly every cell in the cluster
+has a CD8B count, which is suspicious in data this sparse, where a gene
+is often missed in cells that express it. Has <code>SCTransform()</code>
+found a cell type, or just the cells where CD8B happened to be
+detected?</p>
+<p>First, look at other genes. RP11-291B21.2, now called LINC02446, is
+another marker of naive CD8+ T cells. Compare the cluster with the
+largest cluster, which is the CD4+ T cells (cluster 0 in the plot
+above), and with the CD8B+ NKG7- cells that ended up in other
+clusters.</p>
+<pre class="r"><code>sct_clusters &lt;- Idents(runs$sct_2000)
+in_cd8 &lt;- in_best_cluster(runs$sct_2000)
+cd4_cluster &lt;- names(which.max(table(sct_clusters)))
+
+cell_groups &lt;- list(
+  cd8_cluster = in_cd8,
+  cd4_cluster = sct_clusters == cd4_cluster &amp; !naive_like,
+  missed_cd8b = naive_like &amp; !in_cd8
+)
+marker_genes &lt;- c(&quot;CD8B&quot;, &quot;CD8A&quot;, &quot;RP11-291B21.2&quot;, &quot;CCR7&quot;, &quot;CD4&quot;, &quot;NKG7&quot;)
+
+sapply(cell_groups, sum)</code></pre>
+<pre><code>cd8_cluster cd4_cluster missed_cd8b 
+         92         931          87 </code></pre>
+<pre class="r"><code>round(100 * sapply(cell_groups, \(i) Matrix::rowMeans(counts[marker_genes, i] &gt; 0)), 1)</code></pre>
+<pre><code>              cd8_cluster cd4_cluster missed_cd8b
+CD8B                 97.8         1.5       100.0
+CD8A                 65.2         3.1        20.7
+RP11-291B21.2        51.1         1.5        10.3
+CCR7                 58.7        35.8        32.2
+CD4                   0.0        12.4         3.4
+NKG7                 10.9        13.0         0.0</code></pre>
+<p>The cells are real naive CD8+ T cells. More than half of them have
+CD8A and RP11-291B21.2, which are rare in the CD4+ T cells, and none of
+them have CD4. CCR7, a marker of naive and central memory T cells, is
+also more common in them. The missed cells are more mixed, but CD8A and
+RP11-291B21.2 are about seven times as common in them as in the CD4+ T
+cells, so some of them are CD8+ T cells too.</p>
+<p>Next, remove CD8B from the variable features so that the PCA can’t
+use it.</p>
+<pre class="r"><code>sct_without_cd8b &lt;- runs$sct_2000
+VariableFeatures(sct_without_cd8b) &lt;- setdiff(VariableFeatures(sct_without_cd8b), &quot;CD8B&quot;)
+sct_without_cd8b &lt;- RunPCA(sct_without_cd8b, verbose = FALSE)
+
+tibble(resolution = c(0.5, 0.8, 2)) |&gt;
+  mutate(result = map(resolution, \(res) best_cluster(cluster_cells(sct_without_cd8b, cluster_res = res)))) |&gt;
+  unnest(result) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>  resolution clusters cells percent_cd8b
+1        0.5        9   638         20.7
+2        0.8       12   565         22.5
+3        2.0       16    69         65.2</code></pre>
+<p>Without this one gene, the cluster is gone at resolutions of 0.5 and
+0.8, and only part of it comes back at 2. The other CD8+ T cell genes
+aren’t enough to separate the cells from naive CD4+ T cells.</p>
+<p>So <code>SCTransform()</code> did find a real cell type, but the
+cluster is mostly the naive CD8+ T cells where CD8B was detected. Others
+are sitting in the CD4+ T cell cluster. Use the cluster to describe the
+cell type, but don’t use its size to estimate how common these cells
+are.</p>
+</div>
+<div id="why-does-log-normalisation-miss-them" class="section level2">
+<h2>Why does log-normalisation miss them?</h2>
+<p>Is it because CD8B isn’t one of the variable features? Look up its
+rank.</p>
+<pre class="r"><code>map_int(runs, \(x) match(&quot;CD8B&quot;, VariableFeatures(x)))</code></pre>
+<pre><code>log_2000 log_3000 sct_2000 sct_3000 
+      NA     2153      219      219 </code></pre>
+<p>CD8B isn’t in the top 2,000 for log-normalisation, so the PCA never
+sees it. <code>SCTransform()</code> ranks it much higher. But CD8B does
+make it into the top 3,000 for log-normalisation, and that wasn’t
+enough. To check, swap the genes: give log-normalisation the variable
+features from <code>SCTransform()</code>, and the other way round. Also
+scale the <code>SCTransform()</code> residuals so that every gene has
+the same variance, as log-normalisation does.</p>
+<pre class="r"><code>log_genes &lt;- VariableFeatures(runs$log_2000)
+sct_genes &lt;- VariableFeatures(runs$sct_2000)
+
+log_with_sct_genes &lt;- runs$log_2000
+VariableFeatures(log_with_sct_genes) &lt;- sct_genes
+log_with_sct_genes &lt;- ScaleData(log_with_sct_genes, verbose = FALSE) |&gt;
+  RunPCA(verbose = FALSE)
+
+# some genes are not in the SCT model because too few cells express them
+sct_with_log_genes &lt;- runs$sct_2000
+log_genes_in_sct &lt;- intersect(log_genes, rownames(sct_with_log_genes))
+sct_with_log_genes &lt;- GetResidual(sct_with_log_genes, features = log_genes_in_sct, verbose = FALSE)
+VariableFeatures(sct_with_log_genes) &lt;- log_genes_in_sct
+sct_with_log_genes &lt;- RunPCA(sct_with_log_genes, verbose = FALSE)
+
+# same genes and residuals, but every gene now has a variance of 1
+sct_scaled &lt;- runs$sct_2000
+residuals &lt;- GetAssayData(sct_scaled, assay = &quot;SCT&quot;, layer = &quot;scale.data&quot;)[sct_genes, ]
+sct_scaled &lt;- SetAssayData(sct_scaled, assay = &quot;SCT&quot;, layer = &quot;scale.data&quot;, new.data = t(scale(t(residuals))))
+sct_scaled &lt;- RunPCA(sct_scaled, features = sct_genes, verbose = FALSE)
+
+list(
+  log = runs$log_2000,
+  log_with_sct_genes = log_with_sct_genes,
+  sct_with_log_genes = sct_with_log_genes,
+  sct_scaled = sct_scaled,
+  sct = runs$sct_2000
+) |&gt;
+  map(\(x) best_cluster(cluster_cells(x, cluster_res = 0.8))) |&gt;
+  list_rbind(names_to = &quot;run&quot;) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>                 run clusters cells percent_cd8b
+1                log        9   579         24.9
+2 log_with_sct_genes        9   592         25.8
+3 sct_with_log_genes       11   515         24.7
+4         sct_scaled        9   611         23.9
+5                sct       13    91         97.8</code></pre>
+<p>Neither swap works, and neither does scaling the residuals. The naive
+CD8+ T cells are only found when using the genes selected by
+<code>SCTransform()</code> <strong>and</strong> its residuals
+<strong>without</strong> scaling them. CD8B has a high residual
+variance, so it gets more weight in the PCA than most genes do. Give
+every gene the same weight and the cluster disappears.</p>
+<p>The number of PCs matters too.</p>
+<pre class="r"><code>expand_grid(run = c(&quot;log_2000&quot;, &quot;sct_2000&quot;), num_pcs = c(10, 20, 30, 50)) |&gt;
+  mutate(result = map2(run, num_pcs, \(r, n){
+    best_cluster(cluster_cells(runs[[r]], num_pcs = n, cluster_res = 0.8))
+  })) |&gt;
+  unnest(result) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>       run num_pcs clusters cells percent_cd8b
+1 log_2000      10       11   542         20.8
+2 log_2000      20        9   523         25.8
+3 log_2000      30        9   579         24.9
+4 log_2000      50        9   600         24.5
+5 sct_2000      10       12   347         33.4
+6 sct_2000      20       13    90         96.7
+7 sct_2000      30       13    91         97.8
+8 sct_2000      50       12    94         98.9</code></pre>
+<p>With only 10 PCs, <code>SCTransform()</code> misses the naive CD8+ T
+cells as well. The <a
+href="https://satijalab.org/seurat/articles/sctransform_vignette">Seurat
+vignette</a> suggests using more PCs with <code>SCTransform()</code>
+than with log-normalisation, and this is an example of why.</p>
+</div>
+<div id="check-against-protein-measurements" class="section level2">
+<h2>Check against protein measurements</h2>
+<p>pbmc3k has no true labels, so I had to use RNA to judge clusters that
+were made from RNA. A CITE-seq dataset measures proteins on the surface
+of the same cells, which gives an independent answer. Use the 5k PBMC
+dataset with cell surface proteins from 10x Genomics (<a
+href="https://cf.10xgenomics.com/samples/cell-exp/3.0.2/5k_pbmc_protein_v3/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5">data
+file, 16 MB</a>).</p>
+<pre class="r"><code>cite_file &lt;- &quot;data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5&quot;
+if (!file.exists(cite_file)) {
+  download.file(
+    paste0(&quot;https://cf.10xgenomics.com/samples/cell-exp/3.0.2/5k_pbmc_protein_v3/&quot;, basename(cite_file)),
+    cite_file, mode = &quot;wb&quot;
+  )
+}
+cite &lt;- Read10X_h5(cite_file)
+
+pbmc5k &lt;- CreateSeuratObject(cite[[&quot;Gene Expression&quot;]], min.cells = 3)
+pbmc5k[[&quot;percent.mt&quot;]] &lt;- PercentageFeatureSet(pbmc5k, pattern = &quot;^MT-&quot;)
+pbmc5k &lt;- subset(pbmc5k, subset = nFeature_RNA &gt;= 500 &amp; nFeature_RNA &lt; 5000 &amp; percent.mt &lt; 20)
+
+c(cells = ncol(pbmc5k), median_umis = median(pbmc5k$nCount_RNA))</code></pre>
+<pre><code>      cells median_umis 
+     4156.0      6168.5 </code></pre>
+<p>These cells have more than twice as many UMIs as the pbmc3k cells,
+which have a median of 2,213.</p>
+<p>Naive CD8+ T cells have the proteins CD3, CD8, CD45RA, and CD27, but
+not CD4 or CD45RO. CD45RA isn’t enough by itself, because some effector
+CD8+ T cells have it too; most of those have lost CD27. I chose the
+cutoffs by eye, from the gaps between the groups of cells.</p>
+<pre class="r"><code>protein &lt;- cite[[&quot;Antibody Capture&quot;]][, colnames(pbmc5k)] |&gt;
+  as.matrix() |&gt;
+  t() |&gt;
+  as.data.frame() |&gt;
+  rename_with(\(x) str_remove(x, &quot;_TotalSeqB&quot;)) |&gt;
+  mutate(across(everything(), \(x) log10(x + 1))) |&gt;
+  mutate(
+    cd8_t = CD3 &gt; 2 &amp; CD19 &lt; 1.75 &amp; CD4 &lt; 2 &amp; CD8a &gt; 2,
+    naive_cd8 = cd8_t &amp; CD45RA &gt; 2.3 &amp; CD45RO &lt; 1.3 &amp; CD27 &gt; 2
+  )
+truth &lt;- protein$naive_cd8
+
+protein |&gt;
+  filter(cd8_t) |&gt;
+  pivot_longer(c(CD45RO, CD27), names_to = &quot;protein&quot;, values_to = &quot;level&quot;) |&gt;
+  ggplot(aes(CD45RA, level, colour = naive_cd8)) +
+  geom_point(size = 1, alpha = 0.7) +
+  facet_wrap(~protein) +
+  scale_colour_manual(values = c(&quot;FALSE&quot; = &quot;grey60&quot;, &quot;TRUE&quot; = &quot;#ec4647&quot;),
+                      labels = c(&quot;Other CD8+ T cells&quot;, &quot;Naive CD8+ T cells&quot;)) +
+  labs(x = &quot;CD45RA (log10 counts + 1)&quot;, y = &quot;log10 counts + 1&quot;, colour = NULL,
+       title = &quot;Protein levels in CD8+ T cells&quot;) +
+  theme(legend.position = &quot;top&quot;)</code></pre>
+<p><img src="figure/lognormalize_vs_sctransform.Rmd/protein_labels-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>There are 86 naive CD8+ T cells. Run the same four workflows, with
+and without CD8B, and find the cluster that matches them best (the
+highest F1 score, which balances the two percentages below).</p>
+<ul>
+<li><strong>found</strong>: the percentage of the naive CD8+ T cells
+that are in the cluster.</li>
+<li><strong>pure</strong>: the percentage of the cluster that is naive
+CD8+ T cells.</li>
+</ul>
+<pre class="r"><code>cite_runs &lt;- list(
+  log_2000 = run_log(pbmc5k, 2000),
+  log_3000 = run_log(pbmc5k, 3000),
+  sct_2000 = run_sct(pbmc5k, 2000),
+  sct_3000 = run_sct(pbmc5k, 3000)
+)
+
+without_cd8b &lt;- function(x){
+  VariableFeatures(x) &lt;- setdiff(VariableFeatures(x), &quot;CD8B&quot;)
+  RunPCA(x, verbose = FALSE)
+}
+
+in_matching_cluster &lt;- function(x){
+  clusters &lt;- Idents(x)
+  f1 &lt;- sapply(levels(clusters), \(cl) 2 * sum(clusters == cl &amp; truth) / (sum(clusters == cl) + sum(truth)))
+  clusters == names(which.max(f1))
+}
+
+score_runs &lt;- function(x){
+  imap(x, function(run, name){
+    run &lt;- FindNeighbors(run, dims = 1:30, verbose = FALSE)
+    map(c(0.5, 0.8, 1.2, 2), function(res){
+      in_cluster &lt;- in_matching_cluster(FindClusters(run, resolution = res, verbose = FALSE))
+      tibble(run = name, resolution = res, cells = sum(in_cluster),
+             found = round(100 * mean(in_cluster[truth])),
+             pure = round(100 * mean(truth[in_cluster])))
+    }) |&gt; list_rbind()
+  }) |&gt; list_rbind()
+}
+
+cite_scores &lt;- score_runs(cite_runs)
+as.data.frame(cite_scores)</code></pre>
+<pre><code>        run resolution cells found pure
+1  log_2000        0.5    67    69   88
+2  log_2000        0.8    67    69   88
+3  log_2000        1.2    67    69   88
+4  log_2000        2.0    68    69   87
+5  log_3000        0.5   972    86    8
+6  log_3000        0.8   955    86    8
+7  log_3000        1.2    74    71   82
+8  log_3000        2.0    75    71   81
+9  sct_2000        0.5   967    86    8
+10 sct_2000        0.8   950    86    8
+11 sct_2000        1.2    60    62   88
+12 sct_2000        2.0    59    60   88
+13 sct_3000        0.5   970    86    8
+14 sct_3000        0.8   969    86    8
+15 sct_3000        1.2    49    53   94
+16 sct_3000        2.0    51    56   94</code></pre>
+<p>A purity of 8% means that the cells are still mixed in with the CD4+
+T cells. This time it is log-normalisation with 2,000 features, the
+default, that finds the naive CD8+ T cells at every resolution.
+<code>SCTransform()</code> doesn’t separate them until a resolution of
+1.2. This is the opposite of what happened with pbmc3k.</p>
+<p>Does the cluster still depend on CD8B?</p>
+<pre class="r"><code>score_runs(map(cite_runs, without_cd8b)) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>        run resolution cells found pure
+1  log_2000        0.5   980    86    8
+2  log_2000        0.8   979    86    8
+3  log_2000        1.2   959    86    8
+4  log_2000        2.0   511    62   10
+5  log_3000        0.5   971    86    8
+6  log_3000        0.8   951    86    8
+7  log_3000        1.2   947    86    8
+8  log_3000        2.0   375    40    9
+9  sct_2000        0.5   965    86    8
+10 sct_2000        0.8   948    86    8
+11 sct_2000        1.2   649    58    8
+12 sct_2000        2.0   243    29   10
+13 sct_3000        0.5   969    86    8
+14 sct_3000        0.8   963    86    8
+15 sct_3000        1.2   678    58    7
+16 sct_3000        2.0   287    37   11</code></pre>
+<p>Yes, for both methods. Without CD8B there is no usable cluster in any
+of these runs. Even with it, the clean clusters miss 30 to 50% of the
+naive CD8+ T cells. Are they the cells without CD8B counts?</p>
+<pre class="r"><code>log_run &lt;- cluster_cells(cite_runs$log_2000)
+found_cells &lt;- in_matching_cluster(log_run)
+missed_cells &lt;- truth &amp; !found_cells
+cite_counts &lt;- LayerData(pbmc5k, assay = &quot;RNA&quot;, layer = &quot;counts&quot;)
+
+sapply(
+  list(found = truth &amp; found_cells, missed = missed_cells),
+  \(i) c(cells = sum(i), round(100 * Matrix::rowMeans(
+    cite_counts[c(&quot;CD8B&quot;, &quot;CD8A&quot;, &quot;LINC02446&quot;, &quot;CCR7&quot;, &quot;NKG7&quot;, &quot;GZMA&quot;), i] &gt; 0
+  )))
+)</code></pre>
+<pre><code>          found missed
+cells        59     27
+CD8B         95     85
+CD8A         88     70
+LINC02446    66     15
+CCR7         80     52
+NKG7          5     41
+GZMA          2     37</code></pre>
+<pre class="r"><code># which clusters are the missed cells in?
+tibble(cluster = Idents(log_run), missed_cells, cd4_protein = protein$CD4 &gt; 2,
+       cd8_protein = protein$CD8a &gt; 2, nkg7 = cite_counts[&quot;NKG7&quot;, ] &gt; 0) |&gt;
+  group_by(cluster) |&gt;
+  summarise(missed = sum(missed_cells), cells = n(), across(cd4_protein:nkg7, \(x) round(100 * mean(x)))) |&gt;
+  filter(missed &gt; 0) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>  cluster missed cells cd4_protein cd8_protein nkg7
+1       1     15   912          97           3    3
+2       3     11   383          20          60   97
+3      12      1    30          70           3   27</code></pre>
+<p>Not this time. Most of the missed cells do have CD8B. But many of
+them also have NKG7 and GZMA, which naive cells shouldn’t have, so their
+proteins look naive while their RNA looks more like that of memory
+cells. The proteins aren’t a perfect answer either, and some of these
+cells may have been left out of the cluster for a good reason. The
+others are in a cluster of CD4+ T cells, where they don’t belong.</p>
+<p>I also randomly removed counts from this dataset until it was as
+shallow as pbmc3k, three times. Neither method found the cells reliably:
+log-normalisation gave a clean cluster in two of the three, only at high
+resolutions, and <code>SCTransform()</code> in none. So the good result
+for <code>SCTransform()</code> in pbmc3k is not simply because pbmc3k is
+shallow.</p>
+</div>
+<div id="does-it-hold-in-more-people" class="section level2">
+<h2>Does it hold in more people?</h2>
+<p>The two datasets disagree about which method is better, and each is
+from one person. <a
+href="https://doi.org/10.1016/j.cell.2021.04.048">Hao et al. (2021)</a>
+measured RNA and proteins in PBMCs from eight people, so the same test
+can be repeated eight times. I used the cells collected before the
+participants were vaccinated.</p>
+<p>Naive CD8+ T cells are 2 to 12% of the cells in these people. To see
+what happens when they are rare, I also randomly removed them until they
+were about 2% of the cells in each person.</p>
+<p>The data are a 1.2 GB download and the analysis takes over half an
+hour, so I ran it with <a
+href="https://github.com/davetang/muse/blob/main/code/hao2021_naive_cd8.R">a
+separate script</a> and load the results here. As before, the naive CD8+
+T cells are defined using proteins. I count a run as a success if at
+least half of the best matching cluster is naive CD8+ T cells.</p>
+<pre class="r"><code>hao &lt;- read_csv(&quot;data/hao2021_naive_cd8.csv&quot;, show_col_types = FALSE) |&gt;
+  mutate(success = protein_pure &gt;= 0.5)
+
+hao |&gt;
+  summarise(people = sum(success), .by = c(abundance, cd8b, run, resolution)) |&gt;
+  pivot_wider(names_from = resolution, values_from = people, names_prefix = &quot;res_&quot;) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>   abundance  cd8b      run res_0.5 res_0.8 res_1.2 res_2
+1        all  TRUE log_2000       8       8       8     8
+2        all FALSE log_2000       6       7       8     8
+3        all  TRUE log_3000       8       8       8     8
+4        all FALSE log_3000       7       7       8     8
+5        all  TRUE sct_2000       8       8       8     8
+6        all FALSE sct_2000       2       4       7     8
+7        all  TRUE sct_3000       8       8       8     8
+8        all FALSE sct_3000       2       4       6     8
+9         2%  TRUE log_2000       4       6       8     8
+10        2% FALSE log_2000       1       4       4     4
+11        2%  TRUE log_3000       4       4       6     8
+12        2% FALSE log_3000       1       3       4     4
+13        2%  TRUE sct_2000       3       5       7     7
+14        2% FALSE sct_2000       0       0       1     1
+15        2%  TRUE sct_3000       3       5       7     7
+16        2% FALSE sct_3000       0       0       1     1</code></pre>
+<p>Plot the default settings of each method.</p>
+<pre class="r"><code>hao |&gt;
+  filter(run %in% c(&quot;log_2000&quot;, &quot;sct_3000&quot;)) |&gt;
+  summarise(people = sum(success), .by = c(abundance, cd8b, run, resolution)) |&gt;
+  mutate(
+    method = if_else(run == &quot;log_2000&quot;, &quot;Log-normalisation&quot;, &quot;SCTransform&quot;),
+    abundance = if_else(abundance == &quot;all&quot;, &quot;All naive CD8+ T cells&quot;, &quot;Reduced to about 2% of cells&quot;),
+    genes = if_else(cd8b, &quot;With CD8B&quot;, &quot;Without CD8B&quot;)
+  ) |&gt;
+  ggplot(aes(factor(resolution), people, fill = method)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_text(aes(label = people), position = position_dodge(width = 0.8), vjust = -0.4, size = 3.2) +
+  facet_grid(genes ~ abundance) +
+  scale_fill_manual(values = c(&quot;Log-normalisation&quot; = &quot;#257de0&quot;, &quot;SCTransform&quot; = &quot;#ec4647&quot;)) +
+  scale_y_continuous(limits = c(0, 9), breaks = c(0, 2, 4, 6, 8)) +
+  labs(x = &quot;Clustering resolution&quot;, y = &quot;People (out of 8)&quot;, fill = NULL,
+       title = &quot;Were the naive CD8+ T cells separated?&quot;) +
+  theme(legend.position = &quot;top&quot;, panel.grid.major.x = element_blank())</code></pre>
+<p><img src="figure/lognormalize_vs_sctransform.Rmd/plot_hao-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<ul>
+<li><strong>With all the cells, the method didn’t matter.</strong> Both
+methods separated the naive CD8+ T cells in all eight people at every
+resolution.</li>
+<li><strong>When the cells were rare, resolution mattered most.</strong>
+Both methods failed in about half of the people at a resolution of 0.5,
+and worked in seven or eight of them from 1.2.</li>
+<li><strong>CD8B matters most when the cells are rare.</strong> With all
+the cells, both methods could manage without it at a high enough
+resolution, but <code>SCTransform()</code> needed a higher one. With
+rare cells, log-normalisation found them in at most four people without
+CD8B, and <code>SCTransform()</code> in at most one.</li>
+<li><strong>The number of variable features made little
+difference</strong>, as the table shows.</li>
+</ul>
+<p>The results are the same if I use the cell labels published by the
+authors instead of my protein cutoffs, apart from one run in one person.
+The people are all from one study, and removing cells at random is only
+a rough imitation of a population that is naturally rare.</p>
+</div>
+<div id="which-one-should-i-use" class="section level2">
+<h2>Which one should I use?</h2>
+<ul>
+<li><strong>For the main cell types</strong>, either is fine.</li>
+<li><strong>For small or similar populations</strong>, neither is
+reliably better. Increase the resolution before you change the method,
+and use 30 or more PCs. If a population that you expect still isn’t
+there, try the other method.</li>
+<li><strong>If a population matters to you, don’t rely on clusters to
+count it.</strong> Use protein measurements if you have them, or label
+cells by comparing them with an annotated reference.</li>
+<li><strong>Check any extra cluster using marker genes.</strong> More
+clusters is not the same as better clusters. Include genes that you
+didn’t use to find the cluster, and see if it survives without its best
+marker. When I ran the same comparison <a
+href="seurat_v4_vs_v5.html">without filtering on the mitochondrial
+percentage</a>, one of the additional <code>SCTransform()</code>
+clusters was partly made up of low quality cells.</li>
+<li><strong>Don’t compare the <code>data</code> layers of the two
+assays.</strong> <code>NormalizeData()</code> scales each cell to 10,000
+counts and <code>SCTransform()</code> corrects each cell to the median
+depth, so the values are on different scales.</li>
+</ul>
+<p>This is ten people, one tissue, and one cell type, so other
+populations may behave differently. If I had stopped after the first
+dataset, I would have recommended <code>SCTransform()</code>, and after
+the second, log-normalisation. With only one sample, a difference
+between methods can easily be a difference between samples.</p>
+</div>
+<div id="further-reading" class="section level2">
+<h2>Further reading</h2>
+<ul>
+<li><a href="https://doi.org/10.1016/j.cell.2021.04.048">Integrated
+analysis of multimodal single-cell data</a>, the source of the data from
+eight people</li>
+<li><a href="https://doi.org/10.1186/s13059-021-02584-9">Comparison and
+evaluation of statistical error models for scRNA-seq</a>, the paper
+describing sctransform v2</li>
+<li><a
+href="https://satijalab.org/seurat/articles/sctransform_vignette">Seurat’s
+<code>SCTransform()</code> vignette</a></li>
+<li><a href="seurat_v4_vs_v5.html">My longer comparison</a>, with notes
+on the statistical model</li>
+<li><a href="seurat_rerun.html">Re-running Seurat</a>, on whether you
+get the same clusters twice</li>
+</ul>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+ [1] future_1.83.0      Seurat_6.0.1       SeuratObject_5.4.0 sp_2.2-4          
+ [5] lubridate_1.9.5    forcats_1.0.1      stringr_1.6.0      dplyr_1.2.1       
+ [9] purrr_1.3.0        readr_2.2.0        tidyr_1.3.2        tibble_3.3.1      
+[13] ggplot2_4.0.5      tidyverse_2.0.0    workflowr_1.7.2   
+
+loaded via a namespace (and not attached):
+  [1] RColorBrewer_1.1-3          rstudioapi_0.19.0          
+  [3] jsonlite_2.1.0              magrittr_2.0.5             
+  [5] farver_2.1.2                rmarkdown_2.33             
+  [7] fs_2.1.0                    vctrs_0.7.4                
+  [9] DelayedMatrixStats_1.36.0   htmltools_0.5.9            
+ [11] S4Arrays_1.14.3             SparseArray_1.14.0         
+ [13] sass_0.5.0                  sctransform_0.4.3          
+ [15] parallelly_1.50.0           KernSmooth_2.23-27         
+ [17] bslib_0.12.0                ica_1.0-3                  
+ [19] plyr_1.8.9                  cachem_1.1.0               
+ [21] whisker_0.4.1               igraph_2.3.4               
+ [23] lifecycle_1.0.5             pkgconfig_2.0.3            
+ [25] Matrix_1.7-6                R6_2.6.1                   
+ [27] fastmap_1.2.0               MatrixGenerics_1.26.0      
+ [29] digest_0.6.39               patchwork_1.3.2            
+ [31] S4Vectors_0.52.1            ps_1.9.3                   
+ [33] rprojroot_2.1.2             RSpectra_0.16-2            
+ [35] irlba_2.4.1                 GenomicRanges_1.66.0       
+ [37] beachmat_2.30.0             labeling_0.4.3             
+ [39] progressr_1.2.0             timechange_0.4.0           
+ [41] httr_1.4.9                  abind_1.4-8                
+ [43] compiler_4.6.2              bit64_4.8.6                
+ [45] withr_3.0.3                 S7_1.0.1                   
+ [47] fastDummies_1.7.6           MASS_7.3-66                
+ [49] DelayedArray_0.40.0         tools_4.6.2                
+ [51] otel_0.3.0                  httpuv_1.6.17              
+ [53] future.apply_1.21.0         glmGamPoi_1.26.0           
+ [55] glue_1.8.1                  callr_3.8.0                
+ [57] promises_1.5.0              grid_4.6.2                 
+ [59] Rtsne_0.17                  getPass_0.2-4              
+ [61] cluster_2.1.8.3             reshape2_1.4.5             
+ [63] generics_0.1.4              hdf5r_1.3.16               
+ [65] gtable_0.3.6                tzdb_0.5.0                 
+ [67] data.table_1.18.6.1         hms_1.1.4                  
+ [69] XVector_0.54.0              BiocGenerics_0.60.1        
+ [71] RcppAnnoy_0.0.23            ggrepel_0.9.8              
+ [73] RANN_2.6.3                  pillar_1.11.1              
+ [75] vroom_1.7.1                 spam_2.11-4                
+ [77] RcppHNSW_0.7.0              limma_4.0.0                
+ [79] later_1.4.8                 splines_4.6.2              
+ [81] lattice_0.23-1              bit_4.6.0                  
+ [83] tidyselect_1.2.1            pbapply_1.7-5              
+ [85] knitr_1.52                  git2r_0.36.2               
+ [87] gridExtra_2.3.1             IRanges_2.48.0             
+ [89] Seqinfo_1.4.0               SummarizedExperiment_1.44.0
+ [91] scattermore_1.2             stats4_4.6.2               
+ [93] xfun_0.64                   pls_2.9-0                  
+ [95] Biobase_2.74.1              statmod_1.5.2              
+ [97] matrixStats_1.6.0           stringi_1.8.9              
+ [99] yaml_2.3.12                 evaluate_1.0.5             
+[101] codetools_0.2-20            BiocManager_1.30.28        
+[103] cli_3.6.6                   uwot_0.2.5                 
+[105] processx_3.10.0             jquerylib_0.1.4            
+[107] Rcpp_1.1.2                  globals_0.21.0             
+[109] png_0.1-9                   parallel_4.6.2             
+[111] presto_1.1.0                dotCall64_1.2              
+[113] mclust_6.1.4                sparseMatrixStats_1.26.0   
+[115] listenv_1.2.0               scales_1.4.0               
+[117] ggridges_0.5.7              crayon_1.5.3               
+[119] rlang_1.3.0                 cowplot_1.2.0              </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

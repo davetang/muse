@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-23" />
+
+<title>How one barcode can flip a fold change</title>
+
+<script src="site_libs/header-attrs-2.33/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<link href="site_libs/jqueryui-1.13.2/jquery-ui.min.css" rel="stylesheet" />
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse"
+              data-target="#navbar" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false"
+              aria-label="Toggle navigation">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">How one barcode can flip a fold change</h1>
+<h4 class="date">2026-12-23</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-23
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree5f297ea756c3e8660123985437978e3fc2c47d66targetblank5f297eaa">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/5f297ea756c3e8660123985437978e3fc2c47d66" target="_blank">5f297ea</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree5f297ea756c3e8660123985437978e3fc2c47d66targetblank5f297eaa"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/5f297ea756c3e8660123985437978e3fc2c47d66" target="_blank">5f297ea</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/aucc.Rmd
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/bioc_scrnaseq.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/likelihood.Rmd
+    Untracked:  analysis/modelling.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  code/hao2021_naive_cd8.R
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/hao2021_naive_cd8.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/download_atera.sh
+    Untracked:  women.json
+
+Unstaged changes:
+    Modified:   .gitignore
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown
+(<code>analysis/one_barcode_fold_change.Rmd</code>) and HTML
+(<code>docs/one_barcode_fold_change.html</code>) files. If you’ve
+configured a remote Git repository (see <code>?wflow_git_remote</code>),
+click on the hyperlinks in the table below to view the files as they
+were in that past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/5f297ea756c3e8660123985437978e3fc2c47d66/analysis/one_barcode_fold_change.Rmd" target="_blank">5f297ea</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-23
+</td>
+<td>
+New posts
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p>In a comparison of monocytes from two brothers, the haemoglobin gene
+HBB was over ten times higher in one brother than in the other.
+<code>FindMarkers()</code> gave it an adjusted p-value of around
+10<sup>-12</sup>. Then I removed one barcode, out of about 2,500, and
+HBB was four times <strong>lower</strong> in the same brother, with a
+p-value that was just as small.</p>
+<p>This post shows how to find a barcode like that, how to work out what
+it is, and a quick check that you can add to your own analysis.</p>
+<div id="packages" class="section level2">
+<h2>Packages</h2>
+<p>Install any packages that are missing; packages that are already
+installed are left as they are.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;tidyverse&quot;, &quot;Seurat&quot;, &quot;edgeR&quot;, &quot;Matrix&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+  
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}</code></pre>
+<p>Load packages.</p>
+<pre class="r"><code>library(tidyverse)
+library(Seurat)
+theme_set(theme_minimal())</code></pre>
+</div>
+<div id="data" class="section level2">
+<h2>Data</h2>
+<p><a
+href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE250411">GSE250411</a>
+contains peripheral blood mononuclear cells (PBMCs) from fraternal twin
+brothers. One brother has a rare disorder caused by variants in IARS1
+and the other is healthy. I will call them <code>disease</code> and
+<code>control</code>.</p>
+<p>With one person in each group, we can’t tell an effect of the
+disorder from any other difference between two people. That doesn’t
+matter here because this post is about how the fold change is
+calculated, not about the disorder. I wrote about what you can and can’t
+learn from these samples in <a href="gse250411.html">a longer
+notebook</a>.</p>
+<p>Download the data by running the <a
+href="https://github.com/davetang/muse/blob/main/script/download_gse250411.sh">download
+script</a> from the project root.</p>
+<pre class="bash"><code>./script/download_gse250411.sh</code></pre>
+<pre class="r"><code>groups &lt;- c(&quot;control&quot;, &quot;disease&quot;)
+counts &lt;- Read10X(setNames(file.path(&quot;data/GSE250411&quot;, groups), groups))
+
+pbmc &lt;- CreateSeuratObject(counts)
+pbmc$condition &lt;- factor(str_remove(colnames(pbmc), &quot;_.*&quot;), levels = groups)
+pbmc[[&quot;percent.mt&quot;]] &lt;- PercentageFeatureSet(pbmc, pattern = &quot;^MT-&quot;)
+table(pbmc$condition)</code></pre>
+<pre><code>
+control disease 
+  11468   13400 </code></pre>
+<p>Remove low quality barcodes and likely doublets, which are droplets
+that contain two cells. A barcode is treated as a doublet if it has an
+unusually high number of genes, or markers of more than one of three
+lineages: T cells, B cells, and myeloid cells.</p>
+<pre class="r"><code>lineages &lt;- list(
+  t_cell = c(&quot;CD3D&quot;, &quot;CD3E&quot;, &quot;TRAC&quot;),
+  b_cell = c(&quot;CD79A&quot;, &quot;MS4A1&quot;, &quot;CD79B&quot;),
+  myeloid = c(&quot;CD14&quot;, &quot;LST1&quot;, &quot;LYZ&quot;)
+)
+has_lineage &lt;- sapply(lineages, \(g) Matrix::colSums(counts[g, ] &gt; 0) &gt;= 2)
+
+to_keep &lt;- pbmc[[]] |&gt;
+  mutate(
+    mixed = rowSums(has_lineage) &gt;= 2,
+    log_genes = log(nFeature_RNA)
+  ) |&gt;
+  group_by(condition) |&gt;
+  mutate(too_many = log_genes &gt; median(log_genes) + 3 * mad(log_genes)) |&gt;
+  ungroup() |&gt;
+  mutate(keep = nFeature_RNA &gt;= 300 &amp; percent.mt &lt; 15 &amp; !mixed &amp; !too_many) |&gt;
+  pull(keep)
+
+pbmc &lt;- pbmc[, to_keep]
+table(pbmc$condition)</code></pre>
+<pre><code>
+control disease 
+  10656   12217 </code></pre>
+<p>Cluster the cells and find the CD14+ monocytes, which are the cluster
+with the highest expression of four monocyte markers.</p>
+<pre class="r"><code>my_seed &lt;- 20200712
+pbmc &lt;- NormalizeData(pbmc, verbose = FALSE) |&gt;
+  FindVariableFeatures(verbose = FALSE) |&gt;
+  ScaleData(verbose = FALSE) |&gt;
+  RunPCA(npcs = 30, seed.use = my_seed, verbose = FALSE) |&gt;
+  FindNeighbors(dims = 1:20, verbose = FALSE) |&gt;
+  FindClusters(resolution = 0.5, random.seed = my_seed, verbose = FALSE)
+
+monocyte_markers &lt;- c(&quot;CD14&quot;, &quot;VCAN&quot;, &quot;S100A8&quot;, &quot;S100A9&quot;)
+marker_mean &lt;- Matrix::colMeans(LayerData(pbmc, layer = &quot;data&quot;)[monocyte_markers, ])
+monocyte_cluster &lt;- names(which.max(tapply(marker_mean, Idents(pbmc), mean)))
+
+monocytes &lt;- subset(pbmc, idents = monocyte_cluster)
+Idents(monocytes) &lt;- &quot;condition&quot;
+table(monocytes$condition)</code></pre>
+<pre><code>
+control disease 
+    958    1510 </code></pre>
+</div>
+<div id="the-puzzle" class="section level2">
+<h2>The puzzle</h2>
+<p>Add up the counts of all the monocytes from each brother, which is
+called a <strong>pseudobulk</strong> profile, and calculate the fold
+change with {edgeR}. RETN and LYZ are there for comparison. RETN encodes
+a protein made by monocytes, and LYZ is highly expressed in
+monocytes.</p>
+<pre class="r"><code>mono_counts &lt;- LayerData(monocytes, layer = &quot;counts&quot;)
+condition &lt;- monocytes$condition
+
+pseudobulk_log2fc &lt;- function(mat, condition){
+  totals &lt;- sapply(split(seq_len(ncol(mat)), condition), \(i) Matrix::rowSums(mat[, i]))
+  y &lt;- edgeR::normLibSizes(edgeR::DGEList(totals))
+  log_cpm &lt;- edgeR::cpm(y, log = TRUE, prior.count = 2)
+  log_cpm[, &quot;disease&quot;] - log_cpm[, &quot;control&quot;]
+}
+
+percent_detected &lt;- sapply(
+  split(seq_along(condition), condition),
+  \(i) 100 * Matrix::rowMeans(mono_counts[, i] &gt; 0)
+)
+
+log2fc &lt;- pseudobulk_log2fc(mono_counts, condition)
+
+my_genes &lt;- c(&quot;HBB&quot;, &quot;RETN&quot;, &quot;LYZ&quot;)
+data.frame(
+  log2FC = round(log2fc[my_genes], 2),
+  round(percent_detected[my_genes, ], 1)
+)</code></pre>
+<pre><code>     log2FC control disease
+HBB    3.67     8.9     1.7
+RETN   2.55    31.7    77.4
+LYZ   -0.69    99.2    98.7</code></pre>
+<p>HBB is higher in the affected brother but it is detected in
+<strong>fewer</strong> of his monocytes: 1.7% compared with 8.9%. How
+can both be true? Look at the individual barcodes.</p>
+<pre class="r"><code>tibble(condition, hbb = mono_counts[&quot;HBB&quot;, ]) |&gt;
+  filter(hbb &gt; 0) |&gt;
+  ggplot(aes(condition, hbb, colour = condition)) +
+  geom_jitter(width = 0.2, height = 0, size = 2, alpha = 0.7) +
+  scale_y_log10() +
+  scale_colour_manual(values = c(control = &quot;#257de0&quot;, disease = &quot;#ec4647&quot;), guide = &quot;none&quot;) +
+  labs(x = NULL, y = &quot;HBB counts (log scale)&quot;, title = &quot;Monocytes with at least one HBB count&quot;)</code></pre>
+<p><img src="figure/one_barcode_fold_change.Rmd/plot_hbb-1.png" alt="" width="672" style="display: block; margin: auto;" /></p>
+<pre class="r"><code>top_barcode &lt;- names(which.max(mono_counts[&quot;HBB&quot;, ]))
+hbb_disease &lt;- mono_counts[&quot;HBB&quot;, condition == &quot;disease&quot;]
+
+c(top_barcode = max(hbb_disease), all_disease_monocytes = sum(hbb_disease))</code></pre>
+<pre><code>          top_barcode all_disease_monocytes 
+                 1349                  1374 </code></pre>
+<p>One barcode has 98.2% of the HBB counts from all 1,510 of the
+affected brother’s monocytes. No other monocyte has more than 3.</p>
+</div>
+<div id="leave-it-out" class="section level2">
+<h2>Leave it out</h2>
+<p>For each gene, remove the barcode with the most counts in the
+affected brother and calculate the fold change again.</p>
+<pre class="r"><code>map(my_genes, function(g){
+  gene_top &lt;- names(which.max(mono_counts[g, condition == &quot;disease&quot;]))
+  keep &lt;- colnames(mono_counts) != gene_top
+  tibble(
+    gene = g,
+    all_barcodes = log2fc[[g]],
+    without_top_barcode = pseudobulk_log2fc(mono_counts[, keep], condition[keep])[[g]]
+  )
+}) |&gt;
+  list_rbind() |&gt;
+  mutate(across(where(is.numeric), \(x) round(x, 2))) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>  gene all_barcodes without_top_barcode
+1  HBB         3.67               -2.00
+2 RETN         2.55                2.54
+3  LYZ        -0.69               -0.70</code></pre>
+<p>RETN and LYZ hardly change. HBB goes from strongly up to strongly
+down.</p>
+<div id="a-p-value-doesnt-help" class="section level3">
+<h3>A p-value doesn’t help</h3>
+<p>Many people would use <code>FindMarkers()</code> for this comparison.
+Run it with and without the barcode.</p>
+<pre class="r"><code>run_markers &lt;- function(x){
+  FindMarkers(x, ident.1 = &quot;disease&quot;, ident.2 = &quot;control&quot;, features = &quot;HBB&quot;,
+              logfc.threshold = 0, min.pct = 0, verbose = FALSE)
+}
+
+rbind(
+  all_barcodes = run_markers(monocytes),
+  without_top_barcode = run_markers(monocytes[, colnames(monocytes) != top_barcode])
+) |&gt;
+  select(avg_log2FC, pct.1, pct.2, p_val_adj)</code></pre>
+<pre><code>                    avg_log2FC pct.1 pct.2    p_val_adj
+all_barcodes          2.914350 0.017 0.089 3.059494e-12
+without_top_barcode  -2.465006 0.017 0.089 1.135854e-12</code></pre>
+<p>Both p-values are tiny but the fold changes point in opposite
+directions. The p-value comes from a Wilcoxon test, which uses ranks.
+One extreme value is just one rank, so the barcode hardly affects the
+test. The fold change comes from the means, and one extreme value has a
+big effect on a mean. <strong>The p-value and the fold change are
+answering different questions</strong>, and with all the barcodes they
+disagree: the test is picking up that fewer of the affected brother’s
+monocytes have HBB.</p>
+<p>These p-values also treat every cell as an independent sample, when
+there are only two people. Don’t read them as evidence about the
+disorder.</p>
+</div>
+</div>
+<div id="what-is-this-barcode" class="section level2">
+<h2>What is this barcode?</h2>
+<p>HBB is made by developing red blood cells, not by monocytes. What
+else is in the barcode?</p>
+<pre class="r"><code>sort(mono_counts[, top_barcode], decreasing = TRUE) |&gt; head(8)</code></pre>
+<pre><code>   HBB S100A8 S100A9    FTL  RPLP1 S100A6  RPL41  RPL28 
+  1349     88     61     46     34     27     24     23 </code></pre>
+<pre class="r"><code>c(
+  without_hbb = sum(mono_counts[, top_barcode]) - max(hbb_disease),
+  median_monocyte = median(monocytes$nCount_RNA[condition == &quot;disease&quot;])
+)</code></pre>
+<pre><code>    without_hbb median_monocyte 
+           2383            2832 </code></pre>
+<p>The next genes, S100A8 and S100A9, are monocyte genes. Without HBB,
+the barcode has about as many counts as a typical monocyte. So it has
+the RNA of a monocyte plus a lot of HBB.</p>
+<p>If the HBB came from a red blood cell, there should also be some RNA
+from the alpha globin genes, HBA1 and HBA2. Compare the barcode with
+every other barcode in the whole dataset that has more than 1,000 HBB
+counts.</p>
+<pre class="r"><code>all_counts &lt;- LayerData(pbmc, layer = &quot;counts&quot;)
+high_hbb &lt;- names(which(all_counts[&quot;HBB&quot;, ] &gt; 1000))
+
+all_counts[c(&quot;HBB&quot;, &quot;HBA1&quot;, &quot;HBA2&quot;, &quot;S100A8&quot;, &quot;S100A9&quot;, &quot;CD3D&quot;), high_hbb] |&gt;
+  as.matrix() |&gt;
+  t() |&gt;
+  as.data.frame() |&gt;
+  mutate(hba_percent_of_hbb = round(100 * (HBA1 + HBA2) / HBB, 1), total = pbmc$nCount_RNA[high_hbb]) |&gt;
+  arrange(desc(HBB)) |&gt;
+  rownames_to_column(&quot;barcode&quot;)</code></pre>
+<pre><code>                     barcode  HBB HBA1 HBA2 S100A8 S100A9 CD3D
+1 disease_CTAGTGAAGACTAAGT-1 2887   18   20      0      0    0
+2 disease_AACTCAGAGGGTTTCT-1 2494    6   26      1      0    4
+3 control_GTTCATTCACGGCTAC-1 1814   27   39      0      0    0
+4 control_TGAGCATGTCCAACTA-1 1628   15   18      0      0    0
+5 disease_CACAGTAGTTTGGGCC-1 1349    9   14     88     61    0
+  hba_percent_of_hbb total
+1                1.3  3830
+2                1.3  7134
+3                3.6  3000
+4                2.0  2876
+5                1.7  3732</code></pre>
+<p>Only five barcodes have this much HBB, and their ratios of alpha to
+beta globin are similar (1 to 4%). Three have none of the monocyte or T
+cell genes, so they look like red blood cells on their own. One has CD3D
+and about twice as many counts as the others, which looks like a T cell
+and a red blood cell. Our barcode has the same globin ratio and is the
+only one with a lot of S100A8 and S100A9.</p>
+<p>The most likely explanation is a droplet that captured a monocyte and
+a young red blood cell together. The doublet filter missed it because
+none of its three lineages was red blood cells. I can’t prove this from
+the counts alone.</p>
+<div id="screen-every-barcode-not-just-this-one" class="section level3">
+<h3>Screen every barcode, not just this one</h3>
+<p>Removing one barcode by hand because it changes a result isn’t a good
+habit. Add red blood cells as a fourth lineage instead, and apply the
+same rule to every barcode from both brothers: at least two of the three
+genes detected.</p>
+<pre class="r"><code>red_cell_genes &lt;- c(&quot;HBB&quot;, &quot;HBA1&quot;, &quot;HBA2&quot;)
+has_red_cell &lt;- Matrix::colSums(all_counts[red_cell_genes, ] &gt; 0) &gt;= 2
+
+# all cells, then only the monocytes
+table(red_cell = has_red_cell, pbmc$condition)</code></pre>
+<pre><code>        
+red_cell control disease
+   FALSE   10645   12212
+   TRUE       11       5</code></pre>
+<pre class="r"><code>table(red_cell = has_red_cell[colnames(monocytes)], condition)</code></pre>
+<pre><code>        condition
+red_cell control disease
+   FALSE     956    1509
+   TRUE        2       1</code></pre>
+<pre class="r"><code>keep &lt;- !has_red_cell[colnames(monocytes)]
+round(pseudobulk_log2fc(mono_counts[, keep], condition[keep])[my_genes], 2)</code></pre>
+<pre><code>  HBB  RETN   LYZ 
+-1.97  2.55 -0.69 </code></pre>
+<p>The rule flags only a few barcodes, including this one, and gives
+nearly the same fold changes as removing it by hand. It isn’t perfect: a
+cell with one stray count from each of two genes is flagged too.</p>
+</div>
+</div>
+<div id="is-hbb-really-lower-then" class="section level2">
+<h2>Is HBB really lower, then?</h2>
+<p>Without the barcode, HBB is four times lower in the affected
+brother’s monocytes. Before believing that, check the other clusters. If
+this were about monocytes, the other cell types shouldn’t show it.</p>
+<pre class="r"><code>hbb_by_cluster &lt;- pbmc[[]] |&gt;
+  mutate(hbb = all_counts[&quot;HBB&quot;, ] &gt; 0, cluster = Idents(pbmc)) |&gt;
+  group_by(cluster, condition) |&gt;
+  summarise(cells = n(), percent = 100 * mean(hbb), .groups = &quot;drop&quot;) |&gt;
+  group_by(cluster) |&gt;
+  filter(min(cells) &gt;= 100) |&gt;
+  ungroup()
+
+ggplot(hbb_by_cluster, aes(cluster, percent, fill = condition)) +
+  geom_col(position = &quot;dodge&quot;) +
+  scale_fill_manual(values = c(control = &quot;#257de0&quot;, disease = &quot;#ec4647&quot;)) +
+  labs(x = &quot;Cluster&quot;, y = &quot;Cells with HBB (%)&quot;, fill = NULL,
+       title = &quot;HBB in clusters with at least 100 cells from each brother&quot;,
+       subtitle = paste(&quot;The CD14+ monocytes are cluster&quot;, monocyte_cluster))</code></pre>
+<p><img src="figure/one_barcode_fold_change.Rmd/hbb_by_cluster-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>HBB is detected in more of the healthy brother’s cells in every one
+of these clusters, including T cells and B cells, and nearly always with
+only one or a few counts. Those cells don’t make haemoglobin.</p>
+<p>Could his cells simply have been sequenced more deeply? Divide the
+HBB counts by the total counts to check. Leave out the barcodes with 20
+or more HBB counts so that they don’t dominate.</p>
+<pre class="r"><code>pbmc[[]] |&gt;
+  mutate(hbb = all_counts[&quot;HBB&quot;, ], cluster = Idents(pbmc)) |&gt;
+  filter(hbb &lt; 20, cluster %in% hbb_by_cluster$cluster) |&gt;
+  group_by(cluster, condition) |&gt;
+  summarise(per_million = round(1e6 * sum(hbb) / sum(nCount_RNA), 1), .groups = &quot;drop&quot;) |&gt;
+  pivot_wider(names_from = condition, values_from = per_million) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>   cluster control disease
+1        0    14.3     3.9
+2        1    21.5     4.7
+3        2    22.9     5.3
+4        3    14.2     3.2
+5        4    18.5     4.6
+6        5    10.9     3.6
+7        6    13.5     3.3
+8        7     9.5     2.7
+9        8    13.3     3.7
+10       9     9.6     1.7
+11      10   111.3     4.1
+12      11    14.0     6.3</code></pre>
+<pre class="r"><code># barcodes with 20 or more HBB counts before any filtering
+table(high_hbb = counts[&quot;HBB&quot;, ] &gt;= 20, str_remove(colnames(counts), &quot;_.*&quot;))</code></pre>
+<pre><code>        
+high_hbb control disease
+   FALSE   11426   13381
+   TRUE       42      19</code></pre>
+<p>Sequencing depth doesn’t explain it: HBB is also a larger share of
+his counts in every cluster. Before filtering, his sample also had about
+twice as many barcodes with a lot of HBB, although it had fewer barcodes
+in total.</p>
+<p>This looks like <strong>ambient RNA</strong>: RNA released by broken
+cells, in this case red blood cells, that can end up in any droplet.
+There was probably more of it in the healthy brother’s sample. The empty
+droplets would be the best place to check, but only the filtered counts
+were deposited. Cluster 10 stands out in his sample. These are
+platelets, and I don’t know why they have more HBB, but it doesn’t
+change the pattern in the other clusters.</p>
+<p>So neither fold change tells us about monocytes. The first was one
+droplet and the second was background.</p>
+</div>
+<div id="a-quick-check-for-your-own-data" class="section level2">
+<h2>A quick check for your own data</h2>
+<p>For each gene, work out the largest percentage of its counts that
+comes from a single barcode in either group. Use genes that are detected
+in at least 5% of the cells in one of the groups.</p>
+<pre class="r"><code>top_share &lt;- function(mat){
+  # one gene at a time, so that the whole matrix isn&#39;t converted
+  apply(mat, 1, \(x) 100 * max(x) / max(1, sum(x)))
+}
+
+tested &lt;- names(which(apply(percent_detected, 1, max) &gt;= 5))
+
+shares &lt;- tibble(
+  gene = tested,
+  log2FC = log2fc[tested],
+  control = top_share(mono_counts[tested, condition == &quot;control&quot;]),
+  disease = top_share(mono_counts[tested, condition == &quot;disease&quot;])
+) |&gt;
+  mutate(highest = pmax(control, disease)) |&gt;
+  arrange(desc(highest))
+
+shares |&gt;
+  head(5) |&gt;
+  mutate(across(where(is.numeric), \(x) round(x, 1))) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>    gene log2FC control disease highest
+1    HBB    3.7     3.3    98.2    98.2
+2  GNG11    0.7    15.5     4.6    15.5
+3   PPBP    0.4    15.2     4.9    15.2
+4 CAVIN2    0.5    13.5     6.2    13.5
+5   NKG7    0.0    13.1     3.9    13.1</code></pre>
+<p>Out of 7,009 genes, HBB is the only one where a single barcode has
+more than 20% of the counts. The next highest is GNG11 at 15.5%. The
+check found the problem without knowing which gene to look for.</p>
+<p>Does a high percentage matter for the fold change? Remove the top
+barcode for every gene, in each group in turn, and see how far the fold
+change moves. This uses simple counts per million so that it is quick to
+run for every gene.</p>
+<pre class="r"><code>group_total &lt;- tapply(monocytes$nCount_RNA, condition, sum)
+gene_sum &lt;- sapply(groups, \(g) Matrix::rowSums(mono_counts[tested, condition == g]))
+gene_max &lt;- sapply(groups, \(g) apply(mono_counts[tested, condition == g], 1, max))
+
+simple_log2fc &lt;- function(control, disease){
+  log2((disease + 0.5) / group_total[[&quot;disease&quot;]]) - log2((control + 0.5) / group_total[[&quot;control&quot;]])
+}
+
+original &lt;- simple_log2fc(gene_sum[, &quot;control&quot;], gene_sum[, &quot;disease&quot;])
+change &lt;- pmax(
+  abs(simple_log2fc(gene_sum[, &quot;control&quot;] - gene_max[, &quot;control&quot;], gene_sum[, &quot;disease&quot;]) - original),
+  abs(simple_log2fc(gene_sum[, &quot;control&quot;], gene_sum[, &quot;disease&quot;] - gene_max[, &quot;disease&quot;]) - original)
+)
+
+round(head(sort(change, decreasing = TRUE), 5), 2)</code></pre>
+<pre><code>   HBB  GNG11   PPBP CAVIN2   NKG7 
+  5.75   0.24   0.24   0.21   0.20 </code></pre>
+<p>The log2 fold change of HBB moves by 5.8. No other gene moves by more
+than 0.24, so in this comparison HBB is the only fold change that
+depends on a single barcode.</p>
+<p>For genes that are detected in very few cells, a high percentage is
+expected: if a gene has two counts, one barcode has at least half of
+them. That is why the 5% filter is applied first.</p>
+</div>
+<div id="what-to-do-about-it" class="section level2">
+<h2>What to do about it</h2>
+<ul>
+<li><strong>Compare the fold change with the detection
+percentages.</strong> If they point in opposite directions, plot the
+individual cells. <code>FindMarkers()</code> already gives you both:
+check <code>avg_log2FC</code> against <code>pct.1</code> and
+<code>pct.2</code>.</li>
+<li><strong>Find out what the barcode is before removing it.</strong>
+Removing cells because they change a result lets you choose the answer.
+A doublet is a good reason to remove a barcode, but apply the same rule
+to every barcode in every sample.</li>
+<li><strong>Include red blood cells when looking for doublets in
+blood</strong>, as above. It is easy to only think about the cell types
+that you expect to find.</li>
+<li><strong>Be suspicious of haemoglobin genes in cells that don’t make
+haemoglobin.</strong> Tools such as <a href="soupx.html">SoupX</a> and
+<a href="decontx.html">DecontX</a> estimate and remove ambient RNA.</li>
+<li><strong>Report both numbers</strong> if you can’t explain the
+barcode.</li>
+</ul>
+<p>Having more people in each group helps too. A single barcode can
+still distort one person’s pseudobulk profile, but it is then one sample
+out of many, and a gene that is high in only one person stands out.</p>
+</div>
+<div id="further-reading" class="section level2">
+<h2>Further reading</h2>
+<ul>
+<li><a href="gse250411.html">Single-cell differential expression without
+biological replicates</a>, my longer notebook on this dataset</li>
+<li><a
+href="https://www.nature.com/articles/s41467-021-25960-2">Confronting
+false discoveries in single-cell differential expression</a>, on why
+cells are not replicates</li>
+<li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7763177/">SoupX
+paper</a>, on haemoglobin and other ambient RNA</li>
+</ul>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+ [1] Seurat_6.0.1       SeuratObject_5.4.0 sp_2.2-4           lubridate_1.9.5   
+ [5] forcats_1.0.1      stringr_1.6.0      dplyr_1.2.1        purrr_1.3.0       
+ [9] readr_2.2.0        tidyr_1.3.2        tibble_3.3.1       ggplot2_4.0.5     
+[13] tidyverse_2.0.0    workflowr_1.7.2   
+
+loaded via a namespace (and not attached):
+ [1] pbapply_1.7-5       gridExtra_2.3.1     rlang_1.3.0        
+ [4] magrittr_2.0.5      git2r_0.36.2        RcppAnnoy_0.0.23   
+ [7] otel_0.3.0          matrixStats_1.6.0   ggridges_0.5.7     
+[10] compiler_4.6.2      getPass_0.2-4       png_0.1-9          
+[13] callr_3.8.0         vctrs_0.7.4         reshape2_1.4.5     
+[16] pkgconfig_2.0.3     fastmap_1.2.0       labeling_0.4.3     
+[19] promises_1.5.0      rmarkdown_2.33      tzdb_0.5.0         
+[22] ps_1.9.3            xfun_0.64           cachem_1.1.0       
+[25] jsonlite_2.1.0      later_1.4.8         irlba_2.4.1        
+[28] parallel_4.6.2      cluster_2.1.8.3     R6_2.6.1           
+[31] ica_1.0-3           bslib_0.12.0        stringi_1.8.9      
+[34] RColorBrewer_1.1-3  limma_4.0.0         parallelly_1.50.0  
+[37] jquerylib_0.1.4     scattermore_1.2     Rcpp_1.1.2         
+[40] knitr_1.52          future.apply_1.21.0 sctransform_0.4.3  
+[43] httpuv_1.6.17       Matrix_1.7-6        igraph_2.3.4       
+[46] timechange_0.4.0    tidyselect_1.2.1    rstudioapi_0.19.0  
+[49] yaml_2.3.12         codetools_0.2-20    processx_3.10.0    
+[52] listenv_1.2.0       lattice_0.23-1      plyr_1.8.9         
+[55] withr_3.0.3         S7_1.0.1            evaluate_1.0.5     
+[58] Rtsne_0.17          future_1.83.0       fastDummies_1.7.6  
+[61] pillar_1.11.1       whisker_0.4.1       KernSmooth_2.23-27 
+[64] generics_0.1.4      rprojroot_2.1.2     RcppHNSW_0.7.0     
+[67] hms_1.1.4           scales_1.4.0        globals_0.21.0     
+[70] glue_1.8.1          tools_4.6.2         data.table_1.18.6.1
+[73] RSpectra_0.16-2     RANN_2.6.3          fs_2.1.0           
+[76] dotCall64_1.2       cowplot_1.2.0       grid_4.6.2         
+[79] edgeR_5.0.0         patchwork_1.3.2     presto_1.1.0       
+[82] cli_3.6.6           spam_2.11-4         uwot_0.2.5         
+[85] gtable_0.3.6        pls_2.9-0           sass_0.5.0         
+[88] digest_0.6.39       progressr_1.2.0     ggrepel_0.9.8      
+[91] farver_2.1.2        htmltools_0.5.9     lifecycle_1.0.5    
+[94] httr_1.4.9          statmod_1.5.2       MASS_7.3-66        </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

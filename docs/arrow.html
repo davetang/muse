@@ -10,11 +10,11 @@
 
 
 
-<meta name="date" content="2026-12-18" />
+<meta name="date" content="2026-12-23" />
 
-<title>Getting started with the R arrow package</title>
+<title>Querying large genomics tables with arrow and Parquet</title>
 
-<script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
+<script src="site_libs/header-attrs-2.33/header-attrs.js"></script>
 <script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
@@ -30,6 +30,10 @@
        h6 {font-size: 12px;}
        code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
        pre:not([class]) { background-color: white }</style>
+<link href="site_libs/jqueryui-1.13.2/jquery-ui.min.css" rel="stylesheet" />
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
 <script src="site_libs/navigation-1.1/tabsets.js"></script>
 <link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
 <script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
@@ -232,6 +236,69 @@ $(document).ready(function () {
 
 
 
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
 
 </head>
 
@@ -241,12 +308,24 @@ $(document).ready(function () {
 <div class="container-fluid main-container">
 
 
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
 
 
 <div class="navbar navbar-default  navbar-fixed-top" role="navigation">
   <div class="container">
     <div class="navbar-header">
-      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse"
+              data-target="#navbar" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false"
+              aria-label="Toggle navigation">
         <span class="icon-bar"></span>
         <span class="icon-bar"></span>
         <span class="icon-bar"></span>
@@ -282,9 +361,9 @@ $(document).ready(function () {
 
 
 
-<h1 class="title toc-ignore">Getting started with the R arrow
-package</h1>
-<h4 class="date">2026-12-18</h4>
+<h1 class="title toc-ignore">Querying large genomics tables with arrow
+and Parquet</h1>
+<h4 class="date">2026-12-23</h4>
 
 </div>
 
@@ -313,7 +392,7 @@ class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
 <div class="tab-content">
 <div id="summary" class="tab-pane fade in active">
 <p>
-<strong>Last updated:</strong> 2026-12-18
+<strong>Last updated:</strong> 2026-12-23
 </p>
 <p>
 <strong>Checks:</strong> <span
@@ -444,15 +523,15 @@ project makes it easier to run your code on other machines.</p>
 <div class="panel panel-default">
 <div class="panel-heading">
 <p class="panel-title">
-<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree57a63f65ced22d93f26e6c2674af8cfcb09944e2targetblank57a63f6a">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree5f297ea756c3e8660123985437978e3fc2c47d66targetblank5f297eaa">
 <span class="glyphicon glyphicon-ok text-success"
 aria-hidden="true"></span> <strong>Repository version:</strong>
-<a href="https://github.com/davetang/muse/tree/57a63f65ced22d93f26e6c2674af8cfcb09944e2" target="_blank">57a63f6</a>
+<a href="https://github.com/davetang/muse/tree/5f297ea756c3e8660123985437978e3fc2c47d66" target="_blank">5f297ea</a>
 </a>
 </p>
 </div>
 <div
-id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree57a63f65ced22d93f26e6c2674af8cfcb09944e2targetblank57a63f6a"
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetree5f297ea756c3e8660123985437978e3fc2c47d66targetblank5f297eaa"
 class="panel-collapse collapse">
 <div class="panel-body">
 <p>
@@ -462,7 +541,7 @@ reproducibility.
 </p>
 <p>
 The results in this page were generated with repository version
-<a href="https://github.com/davetang/muse/tree/57a63f65ced22d93f26e6c2674af8cfcb09944e2" target="_blank">57a63f6</a>.
+<a href="https://github.com/davetang/muse/tree/5f297ea756c3e8660123985437978e3fc2c47d66" target="_blank">5f297ea</a>.
 See the <em>Past versions</em> tab to see a history of the changes made
 to the R Markdown and HTML files.
 </p>
@@ -480,15 +559,22 @@ Ignored files:
     Ignored:    .Rproj.user/
     Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
     Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
     Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
     Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
     Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
     Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5
     Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
     Ignored:    data/brain_counts/
     Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
     Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
     Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
     Ignored:    data/pbmc20k/
     Ignored:    data/pbmc20k_seurat/
     Ignored:    data/pbmc3k.csv
@@ -496,47 +582,65 @@ Ignored files:
     Ignored:    data/pbmc3k.h5ad
     Ignored:    data/pbmc3k/
     Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
     Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
     Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
     Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
     Ignored:    r_packages_4.6.2/
 
 Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/aucc.Rmd
+    Untracked:  analysis/bimodal.Rmd
+    Untracked:  analysis/bioc.Rmd
+    Untracked:  analysis/bioc_scrnaseq.Rmd
+    Untracked:  analysis/chick_weight.Rmd
+    Untracked:  analysis/likelihood.Rmd
+    Untracked:  analysis/modelling.Rmd
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  analysis/sampleqc.Rmd
+    Untracked:  analysis/wordpress_readability.Rmd
     Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  code/hao2021_naive_cd8.R
     Untracked:  data/24731121_edger_paired_res.csv
     Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
     Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
     Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
     Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
     Untracked:  data/SeuratObj.rds
     Untracked:  data/arab.rds
     Untracked:  data/astronomicalunit.csv
     Untracked:  data/azimuth_pbmc/
-    Untracked:  data/gencode.v36.annotation.gtf.gz
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/hao2021_naive_cd8.csv
     Untracked:  data/lung_bcell.rds
-    Untracked:  data/msigdb.v7.5.1.hs.EZID.rds
-    Untracked:  data/msigdb.v7.5.1.hs.SYM.rds
-    Untracked:  data/seattle-library-checkouts.csv
+    Untracked:  data/tmp/
     Untracked:  m3/
+    Untracked:  output/GSE250411/
     Untracked:  output/decontx_corrected.rds
     Untracked:  output/dropletutils_cells.rds
     Untracked:  output/soupx_corrected.rds
-    Untracked:  pbmc3k_before_filtering.rds
-    Untracked:  pbmc3k_save_rds.rds
+    Untracked:  posts/
+    Untracked:  script/download_atera.sh
     Untracked:  women.json
 
 Unstaged changes:
-    Modified:   analysis/biomart.Rmd
-    Modified:   analysis/biomart_homologues.Rmd
-    Modified:   analysis/biomart_rattus_norvegicus.Rmd
-    Modified:   analysis/celegans.Rmd
-    Modified:   analysis/cross_species.Rmd
-    Modified:   analysis/dbi.Rmd
-    Modified:   analysis/hdf5.Rmd
-    Modified:   analysis/sradb.Rmd
-    Modified:   analysis/tss_predict.Rmd
-    Modified:   analysis/turquoise_killifish.Rmd
-    Modified:   analysis/zellkonverter.Rmd
+    Modified:   .gitignore
 
 </code></pre>
 <p>
@@ -580,6 +684,40 @@ Message
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/5f297ea756c3e8660123985437978e3fc2c47d66/analysis/arrow.Rmd" target="_blank">5f297ea</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-23
+</td>
+<td>
+New posts
+</td>
+</tr>
+<tr>
+<td>
+html
+</td>
+<td>
+<a href="https://rawcdn.githack.com/davetang/muse/77ffa47307b5d7d794b6f71ab729c502a8c2c71b/docs/arrow.html" target="_blank">77ffa47</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-18
+</td>
+<td>
+Build site.
+</td>
+</tr>
 <tr>
 <td>
 Rmd
@@ -672,11 +810,32 @@ Getting started with the R arrow package
 </div>
 </div>
 </div>
+<p>Genomics is full of tab-delimited files that are too big to open
+comfortably. The ClinVar variant summary is one of them: it has over 9
+million rows and 43 columns, and takes up 4.1 GB. I usually want a small
+piece of it, such as the variants in one gene.</p>
+<p>The <a href="https://arrow.apache.org/docs/r/">{arrow} package</a>
+can query a file like this without loading it into R, and can convert it
+to Parquet, a compressed format that stores each column separately. Is
+it worth converting?</p>
+<ul>
+<li>Yes, if you will query the table many times. The BRCA1 query below
+went from several seconds to a fraction of a second, and the time spent
+converting was recovered after a handful of queries.</li>
+<li><strong>Set <code>min_rows_per_group</code> when you write the
+file.</strong> With the default settings, my queries on the Parquet file
+took about three times as long.</li>
+<li><strong>Set <code>compression = "zstd"</code> too.</strong> The file
+was almost 30% smaller and just as fast to query.</li>
+<li>For a single query, stay with the text file.
+<code>data.table::fread()</code> with <code>select</code> was the
+fastest way to read it.</li>
+</ul>
 <div id="packages" class="section level2">
 <h2>Packages</h2>
 <p>Install any packages that are missing; packages that are already
 installed are left as they are.</p>
-<pre class="r"><code>my_packages &lt;- c(&quot;arrow&quot;)
+<pre class="r"><code>my_packages &lt;- c(&quot;arrow&quot;, &quot;dplyr&quot;, &quot;data.table&quot;, &quot;callr&quot;, &quot;curl&quot;)
 
 # check without loading the packages
 is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
@@ -696,166 +855,406 @@ if (length(missing_packages) &gt; 0) {
   }
 }</code></pre>
 <p>Load packages.</p>
-<pre class="r"><code>library(arrow)</code></pre>
+<pre class="r"><code>library(arrow)
+library(dplyr)</code></pre>
 </div>
-<div id="introduction" class="section level2">
-<h2>Introduction</h2>
-<p>The <a
-href="https://cran.r-project.org/web/packages/arrow/index.html">{arrow}
-package</a> provides an interface to the Arrow C++ library.</p>
-<blockquote>
-<p><a href="https://arrow.apache.org/">Apache Arrow</a> is a
-cross-language development platform for in-memory data. It specifies a
-standardized language-independent columnar memory format for flat and
-hierarchical data, organized for efficient analytic operations on modern
-hardware.</p>
-</blockquote>
-<p>An example file was downloaded using <a
-href="curl.html">curl</a>.</p>
-<pre class="r"><code>outdir &lt;- &#39;data&#39;
-library_file &lt;- &quot;seattle-library-checkouts.csv&quot;
-outfile &lt;- paste0(outdir, &#39;/&#39;, library_file)
-stopifnot(file.exists(outfile))</code></pre>
-<p>File size.</p>
-<pre class="r"><code>file.size(outfile) |&gt; utils:::format.object_size(units = &#39;Gb&#39;)</code></pre>
-<pre><code>[1] &quot;8.6 Gb&quot;</code></pre>
-<p><code>arrow::open_dataset()</code> will scan a the input file and
-figure out the structure of the dataset; it will only read further rows
-if specified. Code below from a <a
-href="https://github.com/hadley/r4ds/issues/1374#issuecomment-1479893607">GitHub
-issue</a>.</p>
-<pre class="r"><code>opts &lt;- CsvConvertOptions$create(col_types = schema(ISBN = string())) 
+<div id="download-clinvar" class="section level2">
+<h2>Download ClinVar</h2>
+<p>ClinVar updates <code>variant_summary.txt.gz</code> every week and <a
+href="https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/">archives
+a copy every month</a>. Use an archived copy so that the results can be
+reproduced. The download is 459 MB, and you need about 7 GB of free disk
+space for everything in this post.</p>
+<pre class="r"><code>gz_file &lt;- &quot;data/variant_summary_2026-12.txt.gz&quot;
+tsv_file &lt;- &quot;data/variant_summary_2026-12.txt&quot;
 
-seattle_csv &lt;- open_dataset( 
-  sources = &quot;data/seattle-library-checkouts.csv&quot;,  
-  format = &quot;csv&quot;, 
-  convert_options = opts 
-) 
-seattle_csv</code></pre>
-<pre><code>FileSystemDataset with 1 csv file
-12 columns
-UsageClass: string
-CheckoutType: string
-MaterialType: string
-CheckoutYear: int64
-CheckoutMonth: int64
-Checkouts: int64
-Title: string
-ISBN: string
-Creator: string
-Subjects: string
-Publisher: string
-PublicationYear: string</code></pre>
-<p>Get a glimpse of the data.</p>
-<pre class="r"><code>seattle_csv |&gt; dplyr::glimpse()</code></pre>
-<pre><code>FileSystemDataset with 1 csv file
-41,389,465 rows x 12 columns
-$ UsageClass      &lt;string&gt; &quot;Physical&quot;, &quot;Physical&quot;, &quot;Digital&quot;, &quot;Physical&quot;, &quot;Physi…
-$ CheckoutType    &lt;string&gt; &quot;Horizon&quot;, &quot;Horizon&quot;, &quot;OverDrive&quot;, &quot;Horizon&quot;, &quot;Horizo…
-$ MaterialType    &lt;string&gt; &quot;BOOK&quot;, &quot;BOOK&quot;, &quot;EBOOK&quot;, &quot;BOOK&quot;, &quot;SOUNDDISC&quot;, &quot;BOOK&quot;,…
-$ CheckoutYear     &lt;int64&gt; 2016, 2016, 2016, 2016, 2016, 2016, 2016, 2016, 2016,…
-$ CheckoutMonth    &lt;int64&gt; 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,…
-$ Checkouts        &lt;int64&gt; 1, 1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 2, 3, 2, 1, 3, 2, 3,…
-$ Title           &lt;string&gt; &quot;Super rich : a guide to having it all / Russell Simm…
-$ ISBN            &lt;string&gt; &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;&quot;, &quot;…
-$ Creator         &lt;string&gt; &quot;Simmons, Russell&quot;, &quot;Barclay, James, 1965-&quot;, &quot;Tim Par…
-$ Subjects        &lt;string&gt; &quot;Self realization, Conduct of life, Attitude Psycholo…
-$ Publisher       &lt;string&gt; &quot;Gotham Books,&quot;, &quot;Pyr,&quot;, &quot;Random House, Inc.&quot;, &quot;Dial …
-$ PublicationYear &lt;string&gt; &quot;c2011.&quot;, &quot;2010.&quot;, &quot;2015&quot;, &quot;2005.&quot;, &quot;c2004.&quot;, &quot;c2005.…</code></pre>
-<p>Use <code>collect()</code> to force arrow to perform a computation to
-return some data.</p>
-<pre class="r"><code>seattle_csv |&gt;
-  dplyr::count(CheckoutYear, wt = Checkouts) |&gt;
-  dplyr::arrange(CheckoutYear) |&gt;
-  dplyr::collect()</code></pre>
-<pre><code># A tibble: 18 × 2
-   CheckoutYear       n
-          &lt;int&gt;   &lt;int&gt;
- 1         2005 3798685
- 2         2006 6599318
- 3         2007 7126627
- 4         2008 8438486
- 5         2009 9135167
- 6         2010 8608966
- 7         2011 8321732
- 8         2012 8163046
- 9         2013 9057096
-10         2014 9136081
-11         2015 9084179
-12         2016 9021051
-13         2017 9231648
-14         2018 9149176
-15         2019 9199083
-16         2020 6053717
-17         2021 7361031
-18         2022 7001989</code></pre>
+if (!file.exists(gz_file)) {
+  curl::curl_download(
+    paste0(&quot;https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/&quot;, basename(gz_file)),
+    gz_file
+  )
+}
+
+# decompress and keep the original
+if (!file.exists(tsv_file)) {
+  system2(&quot;gunzip&quot;, c(&quot;-k&quot;, gz_file))
+}</code></pre>
 </div>
-<div id="the-parquet-format" class="section level2">
-<h2>The Parquet Format</h2>
-<p>The parquet format is used for rectangular data and is a custom
-binary format designed specifically for large datasets.</p>
+<div id="query-a-text-file-without-loading-it" class="section level2">
+<h2>Query a text file without loading it</h2>
+<p><code>open_tsv_dataset()</code> looks at the start of the file to
+work out the columns. It doesn’t read the rest.</p>
+<pre class="r"><code>clinvar_tsv &lt;- open_tsv_dataset(tsv_file)
+dim(clinvar_tsv)</code></pre>
+<pre><code>[1] 9356507      43</code></pre>
+<p>Write the query using {dplyr}. Nothing is read until you call
+<code>collect()</code>. How have the BRCA1 variants been classified?</p>
+<pre class="r"><code>clinvar_tsv |&gt;
+  filter(Assembly == &quot;GRCh38&quot;, GeneSymbol == &quot;BRCA1&quot;) |&gt;
+  count(ClinicalSignificance, sort = TRUE) |&gt;
+  head(8) |&gt;
+  collect()</code></pre>
+<pre><code># A tibble: 8 × 2
+  ClinicalSignificance                             n
+  &lt;chr&gt;                                        &lt;int&gt;
+1 Pathogenic                                    3800
+2 Conflicting classifications of pathogenicity  2930
+3 Likely benign                                 2930
+4 Uncertain significance                        2558
+5 -                                             2007
+6 Benign                                         734
+7 Likely pathogenic                              299
+8 Pathogenic/Likely pathogenic                   228</code></pre>
+<p>A <code>-</code> means that ClinVar has no germline classification
+for that variant. Three more things to know about this table:</p>
 <ul>
-<li>Parquet files are usually smaller than the equivalent CSV file
-because of efficient encodings and file compression.</li>
-<li>Parquet files have a rich type system.</li>
-<li>Parquet files are “column-oriented”, like R’s data frame.</li>
-<li>Parquet files are chunked making it possible to work on different
-parts of the file at the same time.</li>
+<li><strong>Most variants are listed twice</strong>, once for GRCh37 and
+once for GRCh38. If you don’t filter on <code>Assembly</code>, your
+counts will be about double what they should be.</li>
+<li><strong>Some variants overlap more than one gene</strong>, and
+<code>GeneSymbol</code> then lists several genes or describes them as a
+subset. An exact match on <code>BRCA1</code> leaves these out. There are
+only a few for BRCA1, including large deletions and duplications.</li>
+<li><strong>A few variants are listed twice even within GRCh38.</strong>
+Nearly all of them are in the pseudoautosomal regions, which are on both
+X and Y, so they have one row for each chromosome. Count distinct values
+of <code>#AlleleID</code> if you need the number of variants.</li>
 </ul>
-<p>Partition the Seattle library data by <code>CheckoutYear</code>,
-since it is likely some analyses will want to only look at recent data
-and partitioning by year yields 18 chunks of reasonable size.</p>
-<pre class="r"><code>pq_path &lt;- &#39;data/seattle-library-checkouts&#39;
+<pre class="r"><code>clinvar_tsv |&gt;
+  count(Assembly, sort = TRUE) |&gt;
+  collect()</code></pre>
+<pre><code># A tibble: 4 × 2
+  Assembly       n
+  &lt;chr&gt;      &lt;int&gt;
+1 GRCh37   4697582
+2 GRCh38   4644575
+3 na          9579
+4 NCBI36      4771</code></pre>
+<pre class="r"><code>clinvar_tsv |&gt;
+  filter(Assembly == &quot;GRCh38&quot;, grepl(&quot;BRCA1&quot;, GeneSymbol), GeneSymbol != &quot;BRCA1&quot;) |&gt;
+  count(GeneSymbol, sort = TRUE) |&gt;
+  head(5) |&gt;
+  collect()</code></pre>
+<pre><code># A tibble: 5 × 2
+  GeneSymbol                                                                   n
+  &lt;chr&gt;                                                                    &lt;int&gt;
+1 BRCA1;LOC126862571                                                           6
+2 subset of 54 genes: BRCA1                                                    2
+3 subset of 1759 genes: AXIN2:BPTF:BRCA1:BRIP1:CLTC:COL1A1:EFTUD2:HNF1B:K…     1
+4 subset of 636 genes: BRCA1:EFTUD2:SMARCE1                                    1
+5 subset of 52 genes: BRCA1                                                    1</code></pre>
+<pre class="r"><code># variants with more than one row in GRCh38
+clinvar_tsv |&gt;
+  filter(Assembly == &quot;GRCh38&quot;) |&gt;
+  group_by(`#AlleleID`) |&gt;
+  summarise(rows = n(), on_x = any(Chromosome == &quot;X&quot;), on_y = any(Chromosome == &quot;Y&quot;)) |&gt;
+  filter(rows &gt; 1) |&gt;
+  count(on_x_and_y = on_x &amp; on_y) |&gt;
+  collect()</code></pre>
+<pre><code># A tibble: 2 × 2
+  on_x_and_y     n
+  &lt;lgl&gt;      &lt;int&gt;
+1 TRUE        2406
+2 FALSE         17</code></pre>
+</div>
+<div id="convert-to-parquet" class="section level2">
+<h2>Convert to Parquet</h2>
+<p><code>write_dataset()</code> reads and writes the data in pieces, so
+the whole table never has to fit in memory. The first column is called
+<code>#AlleleID</code>, which is awkward to use in R, so rename it.</p>
+<pre class="r"><code>default_dir &lt;- &quot;data/clinvar_parquet_default&quot;
 
-seattle_csv |&gt;
-  dplyr::group_by(CheckoutYear) |&gt;
-  arrow::write_dataset(path = pq_path, format = &quot;parquet&quot;)</code></pre>
-<p>Examine files.</p>
-<pre class="r"><code>tibble::tibble(
-  files = list.files(pq_path, recursive = TRUE),
-  size_MB = file.size(file.path(pq_path, files)) / 1024^2
+if (!dir.exists(default_dir)) {
+  clinvar_tsv |&gt;
+    rename(AlleleID = `#AlleleID`) |&gt;
+    write_dataset(default_dir, format = &quot;parquet&quot;)
+}</code></pre>
+<div id="check-the-row-groups" class="section level3">
+<h3>Check the row groups</h3>
+<p>A Parquet file is divided into blocks of rows called row groups.
+Within a row group, each column is compressed separately and stored with
+its smallest and largest value. Lots of small row groups means a lot of
+extra information to read, and the data may not compress as well. How
+many are there?</p>
+<pre class="r"><code>row_groups &lt;- function(x){
+  files &lt;- list.files(x, recursive = TRUE, full.names = TRUE)
+  readers &lt;- lapply(files, \(f) ParquetFileReader$create(f))
+  rows &lt;- sum(sapply(readers, \(r) r$num_rows))
+  groups &lt;- sum(sapply(readers, \(r) r$num_row_groups))
+  c(rows = rows, row_groups = groups, rows_per_group = round(rows / groups))
+}
+
+row_groups(default_dir)</code></pre>
+<pre><code>          rows     row_groups rows_per_group 
+       9356507           3917           2389 </code></pre>
+<p>That is only a few thousand rows in each group. arrow writes the data
+in whatever sized pieces it receives them, and the pieces from this text
+file are small. Ask for at least 100,000 rows in each group instead.</p>
+<pre class="r"><code>pq_dir &lt;- &quot;data/clinvar_parquet&quot;
+
+if (!dir.exists(pq_dir)) {
+  clinvar_tsv |&gt;
+    rename(AlleleID = `#AlleleID`) |&gt;
+    write_dataset(pq_dir, format = &quot;parquet&quot;, min_rows_per_group = 100000)
+}
+
+row_groups(pq_dir)</code></pre>
+<pre><code>          rows     row_groups rows_per_group 
+       9356507             93         100608 </code></pre>
+</div>
+<div id="change-the-compression" class="section level3">
+<h3>Change the compression</h3>
+<p>arrow compresses Parquet files with snappy by default, which is fast
+but doesn’t make the smallest files. Try zstd, and time it to see what
+the conversion costs.</p>
+<pre class="r"><code>zstd_dir &lt;- &quot;data/clinvar_parquet_zstd&quot;
+
+# always write this one so that it can be timed
+conversion_seconds &lt;- system.time(
+  clinvar_tsv |&gt;
+    rename(AlleleID = `#AlleleID`) |&gt;
+    write_dataset(zstd_dir, format = &quot;parquet&quot;, min_rows_per_group = 100000, compression = &quot;zstd&quot;)
+)[[&quot;elapsed&quot;]]
+
+conversion_seconds</code></pre>
+<pre><code>[1] 18.282</code></pre>
+</div>
+<div id="compare-the-sizes" class="section level3">
+<h3>Compare the sizes</h3>
+<p>How much space do they take up?</p>
+<pre class="r"><code>size_mb &lt;- function(x){
+  files &lt;- if (dir.exists(x)) list.files(x, recursive = TRUE, full.names = TRUE) else x
+  round(sum(file.size(files)) / 1e6)
+}
+
+data.frame(
+  format = c(&quot;TSV&quot;, &quot;TSV, gzipped&quot;, &quot;Parquet, default&quot;, &quot;Parquet, larger row groups&quot;,
+             &quot;Parquet, larger row groups, zstd&quot;),
+  MB = sapply(c(tsv_file, gz_file, default_dir, pq_dir, zstd_dir), size_mb),
+  row.names = NULL
 )</code></pre>
-<pre><code># A tibble: 18 × 2
-   files                            size_MB
-   &lt;chr&gt;                              &lt;dbl&gt;
- 1 CheckoutYear=2005/part-0.parquet    108.
- 2 CheckoutYear=2006/part-0.parquet    161.
- 3 CheckoutYear=2007/part-0.parquet    175.
- 4 CheckoutYear=2008/part-0.parquet    192.
- 5 CheckoutYear=2009/part-0.parquet    211.
- 6 CheckoutYear=2010/part-0.parquet    219.
- 7 CheckoutYear=2011/part-0.parquet    235.
- 8 CheckoutYear=2012/part-0.parquet    245.
- 9 CheckoutYear=2013/part-0.parquet    265.
-10 CheckoutYear=2014/part-0.parquet    278.
-11 CheckoutYear=2015/part-0.parquet    289.
-12 CheckoutYear=2016/part-0.parquet    296.
-13 CheckoutYear=2017/part-0.parquet    300.
-14 CheckoutYear=2018/part-0.parquet    288.
-15 CheckoutYear=2019/part-0.parquet    284.
-16 CheckoutYear=2020/part-0.parquet    149.
-17 CheckoutYear=2021/part-0.parquet    225.
-18 CheckoutYear=2022/part-0.parquet    237.</code></pre>
-<div id="using-dplyr-with-arrow" class="section level3">
-<h3>Using dplyr with Arrow</h3>
-<p>Open parquet files.</p>
-<pre class="r"><code>seattle_pq &lt;- open_dataset(pq_path)</code></pre>
-<p>Write a dplyr query.</p>
-<pre class="r"><code>seattle_pq |&gt;
-  dplyr::count(CheckoutYear, wt = Checkouts) |&gt;
-  dplyr::arrange(CheckoutYear) -&gt; query</code></pre>
-<p>Collect.</p>
-<pre class="r"><code>query |&gt; dplyr::collect() |&gt; system.time()</code></pre>
+<pre><code>                            format   MB
+1                              TSV 4106
+2                     TSV, gzipped  459
+3                 Parquet, default  749
+4       Parquet, larger row groups  708
+5 Parquet, larger row groups, zstd  504</code></pre>
+<p>The Parquet file with zstd is close to the gzipped TSV file, which is
+still the smallest. If you only want to archive a file, keep it
+gzipped.</p>
+</div>
+</div>
+<div id="is-it-faster" class="section level2">
+<h2>Is it faster?</h2>
+<p>Run three queries on each file:</p>
+<ul>
+<li><strong>gene</strong>: classify the BRCA1 variants.</li>
+<li><strong>region</strong>: count the types of variants in a region of
+chromosome 17.</li>
+<li><strong>types</strong>: count the types of variants in the whole
+genome.</li>
+</ul>
+<p>Each query runs in a new R session, and the memory it uses is checked
+every 20 milliseconds.</p>
+<pre class="r"><code>queries &lt;- list(
+  gene = function(x) x |&gt;
+    filter(Assembly == &quot;GRCh38&quot;, GeneSymbol == &quot;BRCA1&quot;) |&gt;
+    count(ClinicalSignificance),
+  region = function(x) x |&gt;
+    filter(Assembly == &quot;GRCh38&quot;, Chromosome == &quot;17&quot;,
+           PositionVCF &gt;= 43044295, PositionVCF &lt;= 43125364) |&gt;
+    count(Type),
+  types = function(x) x |&gt;
+    filter(Assembly == &quot;GRCh38&quot;) |&gt;
+    count(Type)
+)
+
+query_columns &lt;- list(
+  gene = c(&quot;Assembly&quot;, &quot;GeneSymbol&quot;, &quot;ClinicalSignificance&quot;),
+  region = c(&quot;Assembly&quot;, &quot;Chromosome&quot;, &quot;PositionVCF&quot;, &quot;Type&quot;),
+  types = c(&quot;Assembly&quot;, &quot;Type&quot;)
+)
+
+files &lt;- c(
+  fread = tsv_file, arrow_gz = gz_file, arrow_tsv = tsv_file,
+  parquet_default = default_dir, parquet = pq_dir, parquet_zstd = zstd_dir
+)
+
+# memory allocated by a process in MB; Linux only
+memory_mb &lt;- function(pid){
+  status &lt;- tryCatch(
+    suppressWarnings(readLines(sprintf(&quot;/proc/%d/status&quot;, pid))),
+    error = function(e) character()
+  )
+  max(0, as.numeric(gsub(&quot;[^0-9]&quot;, &quot;&quot;, grep(&quot;^RssAnon&quot;, status, value = TRUE))) / 1024)
+}
+
+run_query &lt;- function(method, query){
+  process &lt;- callr::r_bg(
+    function(method, query, columns, file){
+      suppressPackageStartupMessages({
+        library(arrow)
+        library(dplyr)
+      })
+      seconds &lt;- system.time({
+        x &lt;- if (method == &quot;fread&quot;) {
+          data.table::fread(file, select = columns, data.table = FALSE)
+        } else if (startsWith(method, &quot;parquet&quot;)) {
+          open_dataset(file)
+        } else {
+          open_tsv_dataset(file)
+        }
+        result &lt;- collect(query(x))
+      })[[&quot;elapsed&quot;]]
+      list(seconds = seconds, variants = sum(result$n))
+    },
+    args = list(method, queries[[query]], query_columns[[query]], files[[method]])
+  )
+  
+  peak &lt;- 0
+  while (process$is_alive()) {
+    peak &lt;- max(peak, memory_mb(process$get_pid()))
+    Sys.sleep(0.02)
+  }
+  res &lt;- process$get_result()
+  data.frame(query = query, method = method, seconds = round(res$seconds, 2),
+             peak_mb = round(peak), variants = res$variants)
+}</code></pre>
+<p><code>data.table::fread()</code> is a fair competitor because
+<code>select</code> tells it to only keep the columns that are
+needed.</p>
+<pre class="r"><code>to_run &lt;- expand.grid(method = names(files), query = names(queries), stringsAsFactors = FALSE)
+
+benchmark &lt;- do.call(rbind, Map(run_query, to_run$method, to_run$query))
+rownames(benchmark) &lt;- NULL
+
+# every method should find the same number of variants
+stopifnot(all(tapply(benchmark$variants, benchmark$query, \(x) length(unique(x))) == 1))
+
+benchmark</code></pre>
+<pre><code>    query          method seconds peak_mb variants
+1    gene           fread    3.39     652    15635
+2    gene        arrow_gz    7.39     256    15635
+3    gene       arrow_tsv    6.68     264    15635
+4    gene parquet_default    1.03     662    15635
+5    gene         parquet    0.34     573    15635
+6    gene    parquet_zstd    0.33     523    15635
+7  region           fread    3.47     653    15375
+8  region        arrow_gz    7.48     252    15375
+9  region       arrow_tsv    6.90     263    15375
+10 region parquet_default    1.27     693    15375
+11 region         parquet    0.38     562    15375
+12 region    parquet_zstd    0.38     539    15375
+13  types           fread    3.23     572  4644575
+14  types        arrow_gz    7.28     252  4644575
+15  types       arrow_tsv    6.53     258  4644575
+16  types parquet_default    0.87     609  4644575
+17  types         parquet    0.32     451  4644575
+18  types    parquet_zstd    0.31     433  4644575</code></pre>
+<p>These are single runs on one machine, with the files already cached
+in memory by the operating system, so only pay attention to the big
+differences. Reading 4.1 GB of text from a slow disk will take
+longer.</p>
+<p>For the gene query, Parquet with larger row groups took 0.34 seconds
+(0.33 with zstd). The default Parquet file took 1.03 seconds,
+<code>fread()</code> took 3.4 seconds, and arrow took 6.7 seconds on the
+TSV file.</p>
+<p>A query that uses three columns only has to read those three columns
+from a Parquet file, whereas a text file has to be read from start to
+finish to find them.</p>
+<p>None of the methods came close to using 4.1 GB of memory. arrow used
+the least on the text files because it reads them in small pieces and
+discards what it doesn’t need. If memory is the problem rather than
+time, you can query the text file and skip the conversion.</p>
+<div id="how-many-queries-before-it-pays-off" class="section level3">
+<h3>How many queries before it pays off?</h3>
+<p>Divide the time taken to convert the file by the time saved on each
+query, compared with <code>fread()</code>.</p>
+<pre class="r"><code>ceiling(conversion_seconds / (get_seconds(&quot;fread&quot;) - get_seconds(&quot;parquet_zstd&quot;)))</code></pre>
+<pre><code>[1] 6</code></pre>
+</div>
+</div>
+<div id="when-is-it-not-worth-it" class="section level2">
+<h2>When is it not worth it?</h2>
+<p>Small files. This is a differential expression results table with one
+row per gene.</p>
+<pre class="r"><code>csv_file &lt;- &quot;data/13970886_edger_res.csv&quot;
+small &lt;- data.table::fread(csv_file, data.table = FALSE)
+small_pq &lt;- tempfile(fileext = &quot;.parquet&quot;)
+write_parquet(small, small_pq)
+
+dim(small)</code></pre>
+<pre><code>[1] 37424     6</code></pre>
+<pre class="r"><code>c(csv_mb = file.size(csv_file), parquet_mb = file.size(small_pq)) / 1e6</code></pre>
+<pre><code>    csv_mb parquet_mb 
+  4.238447   1.932045 </code></pre>
+<pre class="r"><code>system.time(data.table::fread(csv_file))</code></pre>
 <pre><code>   user  system elapsed 
-  1.253   0.125   0.428 </code></pre>
-<p>Compare runtime.</p>
-<pre class="r"><code>seattle_csv |&gt;
-  dplyr::count(CheckoutYear, wt = Checkouts) |&gt;
-  dplyr::arrange(CheckoutYear) |&gt;
-  dplyr::collect() |&gt;
-  system.time()</code></pre>
+  0.012   0.000   0.008 </code></pre>
+<pre class="r"><code>system.time(read_parquet(small_pq))</code></pre>
 <pre><code>   user  system elapsed 
- 15.714   1.440  15.139 </code></pre>
+  0.006   0.004   0.007 </code></pre>
+<p>Both take a fraction of a second, and you can open the CSV file in
+anything.</p>
+<p>Also keep the text file if:</p>
+<ul>
+<li><strong>You will only read it once.</strong> Converting means
+reading the whole file, so it only pays off after several queries. For a
+single query, use <code>fread()</code> with <code>select</code>.</li>
+<li><strong>Other tools need it.</strong> Command line tools such as
+<code>grep</code>, <code>awk</code>, and <code>bedtools</code> don’t
+read Parquet.</li>
+<li><strong>You only look up regions.</strong> A file that is sorted by
+position, compressed with <code>bgzip</code>, and indexed with
+<code>tabix</code> already does this well.</li>
+</ul>
+<p>Convert it if you will query a large table many times, usually need a
+few of its columns, or want to share it between R and Python.</p>
+</div>
+<div id="things-to-watch-out-for" class="section level2">
+<h2>Things to watch out for</h2>
+<ul>
+<li><strong>Column types are guessed from the start of the
+file.</strong> A column that looks like numbers at first but has text
+further down will cause an error like
+<code>CSV conversion error to int64: invalid value 'X'</code>.
+Chromosomes are a typical example, since <code>X</code> and
+<code>Y</code> may come much later. ClinVar only avoids this because it
+has an <code>na</code> in the first few hundred rows. If this happens,
+set the type yourself with
+<code>col_types = schema(Chromosome = string())</code>.</li>
+<li><strong>Missing values are written in different ways.</strong>
+ClinVar uses <code>-</code>, <code>na</code>, and <code>-1</code>. arrow
+only treats empty fields and <code>NA</code> as missing and reads these
+as ordinary values, so filter them out where it matters.</li>
+<li><strong>Splitting the data into files can backfire.</strong>
+<code>group_by(Chromosome)</code> before <code>write_dataset()</code>
+creates one directory per chromosome. When I tried this on the GRCh38
+rows with the default settings, there were only 66 rows in each row
+group, and the files took up 1.3 GB for half of the data. Setting
+<code>min_rows_per_group = 50000</code> reduced this to 0.45 GB. Writing
+the files also took several GB of memory.</li>
+<li><strong>Sorting needs the whole table in memory.</strong>
+<code>arrange()</code> before <code>write_dataset()</code> ran out of
+memory with a limit of 16 GB. Sorting lets arrow use the smallest and
+largest values to skip row groups, but it only helps queries on the
+sorted columns. I sorted the GRCh38 rows by position, one chromosome at
+a time, and the region query took about half as long as on an unsorted
+file with the same rows. The other two queries did not get faster. It is
+only worth doing if you look up a lot of regions.</li>
+</ul>
+</div>
+<div id="further-reading" class="section level2">
+<h2>Further reading</h2>
+<ul>
+<li><a href="https://r4ds.hadley.nz/arrow">Arrow chapter in R for Data
+Science</a>, where I first learned about using {arrow} with {dplyr}</li>
+<li><a href="https://arrow.apache.org/docs/r/">{arrow}
+documentation</a></li>
+<li><a
+href="https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/README">ClinVar
+README</a>, which describes every column in the table</li>
+</ul>
 <br>
 <p>
 <button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
@@ -888,23 +1287,27 @@ attached base packages:
 [1] stats     graphics  grDevices utils     datasets  methods   base     
 
 other attached packages:
-[1] arrow_26.0.1.1  workflowr_1.7.2
+[1] dplyr_1.2.1     arrow_26.0.1.1  workflowr_1.7.2
 
 loaded via a namespace (and not attached):
- [1] bit_4.6.0         jsonlite_2.0.0    dplyr_1.2.1       compiler_4.6.2   
- [5] promises_1.5.0    tidyselect_1.2.1  Rcpp_1.1.2        stringr_1.6.0    
- [9] git2r_0.36.2      assertthat_0.2.1  callr_3.8.0       later_1.4.8      
-[13] jquerylib_0.1.4   yaml_2.3.12       fastmap_1.2.0     R6_2.6.1         
-[17] generics_0.1.4    knitr_1.52        tibble_3.3.1      rprojroot_2.1.1  
-[21] bslib_0.12.0      pillar_1.11.1     rlang_1.3.0       utf8_1.2.6       
-[25] cachem_1.1.0      stringi_1.8.9     httpuv_1.6.17     xfun_0.63        
-[29] getPass_0.2-4     fs_2.1.0          sass_0.5.0        bit64_4.8.6      
-[33] otel_0.3.0        cli_3.6.6         withr_3.0.3       magrittr_2.0.5   
-[37] ps_1.9.3          digest_0.6.39     processx_3.10.0   rstudioapi_0.19.0
-[41] lifecycle_1.0.5   vctrs_0.7.4       evaluate_1.0.5    glue_1.8.1       
-[45] whisker_0.4.1     purrr_1.2.2       rmarkdown_2.32    httr_1.4.9       
-[49] tools_4.6.2       pkgconfig_2.0.3   htmltools_0.5.9  </code></pre>
-</div>
+ [1] bit_4.6.0           jsonlite_2.1.0      compiler_4.6.2     
+ [4] BiocManager_1.30.28 promises_1.5.0      tidyselect_1.2.1   
+ [7] Rcpp_1.1.2          stringr_1.6.0       git2r_0.36.2       
+[10] assertthat_0.2.1    callr_3.8.0         later_1.4.8        
+[13] jquerylib_0.1.4     yaml_2.3.12         fastmap_1.2.0      
+[16] R6_2.6.1            generics_0.1.4      curl_8.3.0         
+[19] knitr_1.52          tibble_3.3.1        rprojroot_2.1.2    
+[22] bslib_0.12.0        pillar_1.11.1       rlang_1.3.0        
+[25] utf8_1.2.6          cachem_1.1.0        stringi_1.8.9      
+[28] httpuv_1.6.17       xfun_0.64           getPass_0.2-4      
+[31] fs_2.1.0            sass_0.5.0          bit64_4.8.6        
+[34] otel_0.3.0          cli_3.6.6           withr_3.0.3        
+[37] magrittr_2.0.5      ps_1.9.3            digest_0.6.39      
+[40] processx_3.10.0     rstudioapi_0.19.0   lifecycle_1.0.5    
+[43] vctrs_0.7.4         data.table_1.18.6.1 evaluate_1.0.5     
+[46] glue_1.8.1          whisker_0.4.1       purrr_1.3.0        
+[49] rmarkdown_2.33      httr_1.4.9          tools_4.6.2        
+[52] pkgconfig_2.0.3     htmltools_0.5.9    </code></pre>
 </div>
 </div>
 
@@ -924,6 +1327,8 @@ footer is added to webpages before the MathJax javascript. -->
 
 
 
+</div>
+</div>
 
 </div>
 
@@ -956,6 +1361,35 @@ $(document).ready(function () {
 
 <!-- code folding -->
 
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
 
 <!-- dynamically load mathjax for compatibility with self-contained -->
 <script>
