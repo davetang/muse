@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+<meta name="date" content="2026-12-24" />
+
+<title>Multi-sample QC for scRNA-seq using {SampleQC}</title>
+
+<script src="site_libs/header-attrs-2.33/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<link href="site_libs/jqueryui-1.13.2/jquery-ui.min.css" rel="stylesheet" />
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/textmate.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<link rel="icon" href="https://github.com/workflowr/workflowr-assets/raw/main/img/reproducible.png">
+<!-- Add a small amount of space between sections. -->
+<style type="text/css">
+div.section {
+  padding-top: 12px;
+}
+</style>
+
+
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse"
+              data-target="#navbar" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false"
+              aria-label="Toggle navigation">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">My blog</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Home</a>
+</li>
+<li>
+  <a href="about.html">About</a>
+</li>
+<li>
+  <a href="license.html">License</a>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="https://github.com/davetang/muse">
+    <span class="fa fa-github"></span>
+     
+    Source code
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Multi-sample QC for scRNA-seq using
+{SampleQC}</h1>
+<h4 class="date">2026-12-24</h4>
+
+</div>
+
+
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-report" data-toggle="collapse" data-target="#workflowr-report">
+<span class="glyphicon glyphicon-list" aria-hidden="true"></span>
+workflowr <span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span>
+</button>
+</p>
+<div id="workflowr-report" class="collapse">
+<ul class="nav nav-tabs">
+<li class="active">
+<a data-toggle="tab" href="#summary">Summary</a>
+</li>
+<li>
+<a data-toggle="tab" href="#checks"> Checks <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span>
+</a>
+</li>
+<li>
+<a data-toggle="tab" href="#versions">Past versions</a>
+</li>
+</ul>
+<div class="tab-content">
+<div id="summary" class="tab-pane fade in active">
+<p>
+<strong>Last updated:</strong> 2026-12-24
+</p>
+<p>
+<strong>Checks:</strong> <span
+class="glyphicon glyphicon-ok text-success" aria-hidden="true"></span> 7
+<span class="glyphicon glyphicon-exclamation-sign text-danger"
+aria-hidden="true"></span> 0
+</p>
+<p>
+<strong>Knit directory:</strong> <code>muse/</code> <span
+class="glyphicon glyphicon-question-sign" aria-hidden="true"
+title="This is the local directory in which the code in this file was executed.">
+</span>
+</p>
+<p>
+This reproducible <a href="https://rmarkdown.rstudio.com">R Markdown</a>
+analysis was created with <a
+  href="https://github.com/workflowr/workflowr">workflowr</a> (version
+1.7.2). The <em>Checks</em> tab describes the reproducibility checks
+that were applied when the results were created. The <em>Past
+versions</em> tab lists the development history.
+</p>
+<hr>
+</div>
+<div id="checks" class="tab-pane fade">
+<div id="workflowr-checks" class="panel-group">
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRMarkdownfilestronguptodate">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>R Markdown file:</strong> up-to-date
+</a>
+</p>
+</div>
+<div id="strongRMarkdownfilestronguptodate"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great! Since the R Markdown file has been committed to the Git
+repository, you know the exact version of the code that produced these
+results.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongEnvironmentstrongempty">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Environment:</strong> empty </a>
+</p>
+</div>
+<div id="strongEnvironmentstrongempty" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! The global environment was empty. Objects defined in the
+global environment can affect the analysis in your R Markdown file in
+unknown ways. For reproduciblity it’s best to always run the code in an
+empty environment.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSeedstrongcodesetseed20200712code">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Seed:</strong>
+<code>set.seed(20200712)</code> </a>
+</p>
+</div>
+<div id="strongSeedstrongcodesetseed20200712code"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>The command <code>set.seed(20200712)</code> was run prior to running
+the code in the R Markdown file. Setting a seed ensures that any results
+that rely on randomness, e.g. subsampling or permutations, are
+reproducible.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongSessioninformationstrongrecorded">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Session information:</strong>
+recorded </a>
+</p>
+</div>
+<div id="strongSessioninformationstrongrecorded"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Recording the operating system, R version, and package
+versions is critical for reproducibility.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongCachestrongnone">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Cache:</strong> none </a>
+</p>
+</div>
+<div id="strongCachestrongnone" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Nice! There were no cached chunks for this analysis, so you can be
+confident that you successfully produced the results during this
+run.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongFilepathsstrongrelative">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>File paths:</strong> relative </a>
+</p>
+</div>
+<div id="strongFilepathsstrongrelative" class="panel-collapse collapse">
+<div class="panel-body">
+<p>Great job! Using relative paths to the files within your workflowr
+project makes it easier to run your code on other machines.</p>
+</div>
+</div>
+</div>
+<div class="panel panel-default">
+<div class="panel-heading">
+<p class="panel-title">
+<a data-toggle="collapse" data-parent="#workflowr-checks" href="#strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreec016d54646bd7e21eaffa8e47aa03dfd757bd8abtargetblankc016d54a">
+<span class="glyphicon glyphicon-ok text-success"
+aria-hidden="true"></span> <strong>Repository version:</strong>
+<a href="https://github.com/davetang/muse/tree/c016d54646bd7e21eaffa8e47aa03dfd757bd8ab" target="_blank">c016d54</a>
+</a>
+</p>
+</div>
+<div
+id="strongRepositoryversionstrongahrefhttpsgithubcomdavetangmusetreec016d54646bd7e21eaffa8e47aa03dfd757bd8abtargetblankc016d54a"
+class="panel-collapse collapse">
+<div class="panel-body">
+<p>
+Great! You are using Git for version control. Tracking code development
+and connecting the code version to the results is critical for
+reproducibility.
+</p>
+<p>
+The results in this page were generated with repository version
+<a href="https://github.com/davetang/muse/tree/c016d54646bd7e21eaffa8e47aa03dfd757bd8ab" target="_blank">c016d54</a>.
+See the <em>Past versions</em> tab to see a history of the changes made
+to the R Markdown and HTML files.
+</p>
+<p>
+Note that you need to be careful to ensure that all relevant files for
+the analysis have been committed to Git prior to generating the results
+(you can use <code>wflow_publish</code> or
+<code>wflow_git_commit</code>). workflowr only checks the R Markdown
+file, but you know if there are other scripts or data files that it
+depends on. Below is the status of the Git repository when the results
+were generated:
+</p>
+<pre><code>
+Ignored files:
+    Ignored:    .Rproj.user/
+    Ignored:    data/1M_neurons_filtered_gene_bc_matrices_h5.h5
+    Ignored:    data/293t/
+    Ignored:    data/293t_3t3_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/293t_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/5k_Human_Donor1_PBMC_3p_gem-x_5k_Human_Donor1_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor2_PBMC_3p_gem-x_5k_Human_Donor2_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor3_PBMC_3p_gem-x_5k_Human_Donor3_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/5k_Human_Donor4_PBMC_3p_gem-x_5k_Human_Donor4_PBMC_3p_gem-x_count_sample_filtered_feature_bc_matrix.h5
+    Ignored:    data/97516b79-8d08-46a6-b329-5d0a25b0be98.h5ad
+    Ignored:    data/Parent_SC3v3_Human_Glioblastoma_filtered_feature_bc_matrix.tar.gz
+    Ignored:    data/brain_counts/
+    Ignored:    data/cl.obo
+    Ignored:    data/cl.owl
+    Ignored:    data/jurkat/
+    Ignored:    data/jurkat:293t_50:50_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/jurkat_293t/
+    Ignored:    data/jurkat_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc20k/
+    Ignored:    data/pbmc20k_seurat/
+    Ignored:    data/pbmc3k.csv
+    Ignored:    data/pbmc3k.csv.gz
+    Ignored:    data/pbmc3k.h5ad
+    Ignored:    data/pbmc3k/
+    Ignored:    data/pbmc3k_bpcells_mat/
+    Ignored:    data/pbmc3k_export.mtx
+    Ignored:    data/pbmc3k_matrix.mtx
+    Ignored:    data/pbmc3k_seurat.rds
+    Ignored:    data/pbmc4k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    data/pbmc_1k_v3_filtered_feature_bc_matrix.h5
+    Ignored:    data/pbmc_1k_v3_raw_feature_bc_matrix.h5
+    Ignored:    data/seurat_1m_neuron.rds
+    Ignored:    data/t_3k_filtered_gene_bc_matrices.tar.gz
+    Ignored:    r_packages_4.6.2/
+
+Untracked files:
+    Untracked:  .claude/
+    Untracked:  CLAUDE.md
+    Untracked:  analysis/.claude/
+    Untracked:  analysis/rsem.merged.gene_counts.tsv
+    Untracked:  bpcells_matrix/
+    Untracked:  code/count_junction_tags.py
+    Untracked:  code/hao2021_naive_cd8.R
+    Untracked:  data/24731121_edger_paired_res.csv
+    Untracked:  data/24731121_edger_res.csv
+    Untracked:  data/24731121_junction_counts.tsv
+    Untracked:  data/24731121_pfam_results.txt
+    Untracked:  data/24731121_rsem.merged.gene_counts.tsv
+    Untracked:  data/5k_pbmc_protein_v3_filtered_feature_bc_matrix.h5
+    Untracked:  data/Caenorhabditis_elegans.WBcel235.113.gtf.gz
+    Untracked:  data/GCF_043380555.1-RS_2024_12_gene_ontology.gaf.gz
+    Untracked:  data/GSE250411/
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_filtered_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_metrics_summary.csv
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_raw_feature_bc_matrix.h5
+    Untracked:  data/SC3pv3_GEX_Human_PBMC_web_summary.html
+    Untracked:  data/SeuratObj.rds
+    Untracked:  data/arab.rds
+    Untracked:  data/astronomicalunit.csv
+    Untracked:  data/azimuth_pbmc/
+    Untracked:  data/clinvar_parquet/
+    Untracked:  data/clinvar_parquet_default/
+    Untracked:  data/clinvar_parquet_zstd/
+    Untracked:  data/davetang039sblog.WordPress.2026-02-12.xml
+    Untracked:  data/femaleMiceWeights.csv
+    Untracked:  data/hao2021_naive_cd8.csv
+    Untracked:  data/lung_bcell.rds
+    Untracked:  data/tmp/
+    Untracked:  data/variant_summary_2026-12.txt
+    Untracked:  data/variant_summary_2026-12.txt.gz
+    Untracked:  m3/
+    Untracked:  output/GSE250411/
+    Untracked:  output/decontx_corrected.rds
+    Untracked:  output/dropletutils_cells.rds
+    Untracked:  output/soupx_corrected.rds
+    Untracked:  posts/
+    Untracked:  script/download_atera.sh
+    Untracked:  women.json
+
+</code></pre>
+<p>
+Note that any generated files, e.g. HTML, png, CSS, etc., are not
+included in this status report because it is ok for generated content to
+have uncommitted changes.
+</p>
+</div>
+</div>
+</div>
+</div>
+<hr>
+</div>
+<div id="versions" class="tab-pane fade">
+<p>
+These are the previous versions of the repository in which changes were
+made to the R Markdown (<code>analysis/sampleqc.Rmd</code>) and HTML
+(<code>docs/sampleqc.html</code>) files. If you’ve configured a remote
+Git repository (see <code>?wflow_git_remote</code>), click on the
+hyperlinks in the table below to view the files as they were in that
+past version.
+</p>
+<div class="table-responsive">
+<table class="table table-condensed table-hover">
+<thead>
+<tr>
+<th>
+File
+</th>
+<th>
+Version
+</th>
+<th>
+Author
+</th>
+<th>
+Date
+</th>
+<th>
+Message
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+Rmd
+</td>
+<td>
+<a href="https://github.com/davetang/muse/blob/c016d54646bd7e21eaffa8e47aa03dfd757bd8ab/analysis/sampleqc.Rmd" target="_blank">c016d54</a>
+</td>
+<td>
+Dave Tang
+</td>
+<td>
+2026-12-24
+</td>
+<td>
+Add bimodal, Bioconductor, ChickWeight and SampleQC posts
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<hr>
+</div>
+</div>
+</div>
+<p><a href="https://github.com/wmacnair/SampleQC">{SampleQC}</a> (<a
+href="https://doi.org/10.1186/s13059-023-02859-3">Macnair and Robinson,
+2023</a>) finds low-quality cells in single-cell RNA-seq data with many
+samples and several types of cell. The usual approach is to use a
+separate cut-off for each metric, such as the library size or the
+mitochondrial proportion. This treats each sample as if it had a single
+type of cell, which can cause problems:</p>
+<ul>
+<li><strong>Cell types with naturally extreme metrics are
+removed.</strong> Small cells such as platelets have few counts, and
+metabolically active cells such as neurons can have a high mitochondrial
+proportion.</li>
+<li><strong>Rare cell types are penalised.</strong> If a cell type is
+only a small part of a sample, the cut-offs depend on the other
+cells.</li>
+</ul>
+<p>{SampleQC} fits a <strong>mixture model</strong> to all of the
+metrics at once. Each component is roughly one type of cell, and cells
+that are far from every component are outliers. This post tries it on
+simulated data, where we know which cells are the outliers.</p>
+<ul>
+<li>Cut-offs found about half of the outliers and removed over a fifth
+of the good cells of one cell type. {SampleQC} found 93% of the outliers
+and removed 1% of the good cells.</li>
+<li><strong>You have to choose the number of components (K) for each
+group of samples, and the result depends on it.</strong> The true number
+of cell types wasn’t the best choice, because one of the components
+settled on the outliers. Check the plots.</li>
+</ul>
+<div id="packages" class="section level2">
+<h2>Packages</h2>
+<p>Install any packages that are missing; packages that are already
+installed are left as they are.</p>
+<pre class="r"><code>my_packages &lt;- c(&quot;tidyverse&quot;, &quot;data.table&quot;, &quot;patchwork&quot;, &quot;remotes&quot;, &quot;SingleCellExperiment&quot;, &quot;BiocParallel&quot;, &quot;BiocStyle&quot;)
+
+# check without loading the packages
+is_installed &lt;- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages &lt;- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) &gt; 0) {
+  if (!nzchar(system.file(package = &quot;BiocManager&quot;))) {
+    install.packages(&quot;BiocManager&quot;, repos = &quot;https://cloud.r-project.org&quot;)
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages &lt;- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) &gt; 0) {
+    stop(&quot;Failed to install: &quot;, paste(failed_packages, collapse = &quot;, &quot;))
+  }
+}
+
+# install {SampleQC} from GitHub, if it is missing
+if (!is_installed(&quot;SampleQC&quot;)) {
+  remotes::install_github(&quot;wmacnair/SampleQC&quot;, upgrade = &quot;never&quot;)
+}</code></pre>
+<pre><code>* checking for file ‘/tmp/RtmpreSFiQ/remotesee2b659b6291/wmacnair-SampleQC-adf0d97/DESCRIPTION’ ... OK
+* preparing ‘SampleQC’:
+* checking DESCRIPTION meta-information ... OK
+* cleaning src
+* checking for LF line-endings in source and make files and shell scripts
+* checking for empty or unneeded directories
+Omitted ‘LazyData’ from DESCRIPTION
+* building ‘SampleQC_0.6.6.tar.gz’</code></pre>
+<p>Load packages. {data.table} has to be loaded because
+<code>plot_beta_ks()</code> uses one of its functions without importing
+it.</p>
+<pre class="r"><code>library(SampleQC)
+library(data.table)
+library(patchwork)
+library(tidyverse)
+theme_set(theme_minimal())</code></pre>
+</div>
+<div id="simulated-data" class="section level2">
+<h2>Simulated data</h2>
+<p><code>simulate_qcs()</code> simulates the metrics of cells from
+several groups of samples. There are four types of cell
+(<code>K = 4</code>), and each group of samples has a different
+combination of them. There are three metrics (<code>D = 3</code>): the
+log of the library size, the log of the number of genes detected, and
+the logit of the mitochondrial proportion.</p>
+<pre class="r"><code>qc_names &lt;- c(&quot;log_counts&quot;, &quot;log_feats&quot;, &quot;logit_mito&quot;)
+
+set.seed(1984)
+sim &lt;- simulate_qcs(n_groups = 4, n_cells = 1e5, cells_p_s = 2000, D = 3, K = 4, qc_names = qc_names)</code></pre>
+<p>The result has the metrics before (<code>qc_ok</code>) and after
+(<code>qc_out</code>) some of the cells were turned into outliers. Use
+<code>qc_out</code>, because real data have outliers, and keep the truth
+to check the results.</p>
+<pre class="r"><code>truth &lt;- tibble(
+  cell_id = sim$qc_out$cell_id,
+  sample_id = sim$samples,
+  true_group = sim$groups,
+  cell_type = sim$z,
+  is_outlier = sim$outliers == 1
+)
+
+truth |&gt;
+  summarise(
+    samples = n_distinct(sample_id),
+    cells = n(),
+    cell_types = paste(sort(unique(cell_type)), collapse = &quot;, &quot;),
+    percent_outliers = round(100 * mean(is_outlier), 1),
+    .by = true_group
+  ) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>  true_group samples cells cell_types percent_outliers
+1        QC1      12 26051       3, 4             10.5
+2        QC2      15 20542       1, 3             10.2
+3        QC3      17 31518          4              5.7
+4        QC4      12 21889    1, 2, 3              4.4</code></pre>
+</div>
+<div id="the-usual-approach" class="section level2">
+<h2>The usual approach</h2>
+<p>A common rule is to remove cells that are more than three median
+absolute deviations (MADs) from the median of their sample. Remove cells
+with a low library size, few genes, or a high mitochondrial
+proportion.</p>
+<pre class="r"><code>too_low &lt;- function(x) x &lt; median(x) - 3 * mad(x)
+too_high &lt;- function(x) x &gt; median(x) + 3 * mad(x)
+
+cut_offs &lt;- as_tibble(sim$qc_out) |&gt;
+  mutate(
+    # plogis() turns the logit back into a proportion
+    outlier = too_low(log_counts) | too_low(log_feats) | too_high(plogis(logit_mito)),
+    .by = sample_id
+  )
+
+# compare the calls with the truth
+evaluate &lt;- function(calls) {
+  as_tibble(calls) |&gt;
+    select(cell_id, outlier) |&gt;
+    inner_join(truth, by = &quot;cell_id&quot;) |&gt;
+    summarise(
+      outliers_found = 100 * mean(outlier[is_outlier]),
+      good_removed = 100 * mean(outlier[!is_outlier]),
+      type_1_removed = 100 * mean(outlier[!is_outlier &amp; cell_type == 1])
+    )
+}
+
+cut_offs_result &lt;- evaluate(cut_offs)
+cut_offs_result |&gt;
+  round(1) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>  outliers_found good_removed type_1_removed
+1           48.2          5.1           22.1</code></pre>
+<p>These are the percentages of the outliers that were found, of the
+good cells that were removed, and of the good cells of type 1 that were
+removed. The cut-offs miss about half of the outliers. They also remove
+22% of the good cells of type 1, which has the lowest counts.</p>
+</div>
+<div id="using-sampleqc" class="section level2">
+<h2>Using {SampleQC}</h2>
+<div id="group-the-samples" class="section level3">
+<h3>Group the samples</h3>
+<p><code>make_qc_dt()</code> checks the metrics and puts them in the
+right format. <code>calc_pairwise_mmds()</code> then calculates how
+different each pair of samples is, using the maximum mean discrepancy
+(MMD), and puts similar samples in the same group. It centres each
+sample first, so it compares the shapes of the distributions and not
+their averages.</p>
+<pre class="r"><code>qc_dt &lt;- make_qc_dt(sim$qc_out, sample_var = &quot;sample_id&quot;, qc_names = qc_names)
+qc_obj &lt;- calc_pairwise_mmds(qc_dt, qc_names = qc_names, n_cores = 1, seed = 1984)</code></pre>
+<pre class="r"><code>plot_mmd_heatmap(qc_obj)</code></pre>
+<p><img src="figure/sampleqc.Rmd/plot_mmd-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>Similar samples are green. The groups are the same as the true ones,
+although the names are different:</p>
+<pre class="r"><code>tibble(sample_id = qc_obj$sample_id, sample_group = as.character(qc_obj$group_id)) |&gt;
+  inner_join(distinct(truth, sample_id, true_group), by = &quot;sample_id&quot;) |&gt;
+  count(sample_group, true_group) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>  sample_group true_group  n
+1          SG1        QC3 17
+2          SG2        QC2 15
+3          SG3        QC1 12
+4          SG4        QC4 12</code></pre>
+</div>
+<div id="choose-the-number-of-components" class="section level3">
+<h3>Choose the number of components</h3>
+<p>{SampleQC} doesn’t choose K for you. Start with one component for
+each group, and plot one sample from each.</p>
+<pre class="r"><code>plot_sample &lt;- function(qc_obj, group) {
+  first_sample &lt;- qc_obj$sample_id[qc_obj$group_id == group][1]
+  plot_fit_over_biaxials(qc_obj, sel_sample = first_sample, qc_names = qc_names) +
+    ggtitle(paste0(group, &quot;, &quot;, first_sample))
+}
+
+fit_k1 &lt;- fit_sampleqc(qc_obj, K_list = c(1, 1, 1, 1), n_cores = 1)
+
+sample_groups &lt;- paste0(&quot;SG&quot;, 1:4)
+map(sample_groups, \(g) plot_sample(fit_k1, g)) |&gt;
+  wrap_plots(ncol = 2)</code></pre>
+<p><img src="figure/sampleqc.Rmd/plot_k1-1.png" alt="" width="864" style="display: block; margin: auto;" /></p>
+<p>The colours show the number of cells, and each ellipse is a
+component. The number of clouds is easiest to see in the
+<code>logit_mito</code> panels. SG1 has one cloud, SG2 and SG3 have two,
+and SG4 has three, so try K = 1, 2, 2, and 3. This is also the true
+number of cell types in each group.</p>
+<pre class="r"><code>set.seed(1984)
+fit_true_k &lt;- fit_sampleqc(qc_obj, K_list = c(1, 2, 2, 3), n_cores = 1)
+plot_sample(fit_true_k, &quot;SG3&quot;)</code></pre>
+<p><img src="figure/sampleqc.Rmd/fit_true_k-1.png" alt="" width="768" style="display: block; margin: auto;" /></p>
+<p>This didn’t work for SG3. One ellipse covers both clouds, and the
+centre of the other one is on the cells to the left of the main line in
+the <code>log_feats</code> panel, which have fewer genes than other
+cells with the same number of counts. These are the outliers, and a
+component of their own hides them. So go back to K = 1 for this
+group.</p>
+<pre class="r"><code>set.seed(1984)
+fit_final &lt;- fit_sampleqc(qc_obj, K_list = c(1, 2, 1, 3), n_cores = 1)</code></pre>
+<p>If K is too high, the fit can also stop with an error such as
+<code>inv(): matrix is singular</code>.</p>
+</div>
+<div id="get-the-outliers" class="section level3">
+<h3>Get the outliers</h3>
+<p><code>get_outliers()</code> calls a cell an outlier if it is too far
+from all of the components of its group. The distance is the Mahalanobis
+distance, which allows for the shape of each component.</p>
+<pre class="r"><code>results &lt;- list(
+  &quot;cut-offs&quot; = cut_offs,
+  &quot;SampleQC, K = 1, 1, 1, 1&quot; = get_outliers(fit_k1),
+  &quot;SampleQC, K = 1, 2, 2, 3&quot; = get_outliers(fit_true_k),
+  &quot;SampleQC, K = 1, 2, 1, 3&quot; = get_outliers(fit_final)
+) |&gt;
+  map(evaluate) |&gt;
+  list_rbind(names_to = &quot;method&quot;)
+
+results |&gt;
+  mutate(across(where(is.numeric), \(x) round(x, 1))) |&gt;
+  as.data.frame()</code></pre>
+<pre><code>                    method outliers_found good_removed type_1_removed
+1                 cut-offs           48.2          5.1           22.1
+2 SampleQC, K = 1, 1, 1, 1           88.7          7.0           38.1
+3 SampleQC, K = 1, 2, 2, 3           93.9          0.7            0.6
+4 SampleQC, K = 1, 2, 1, 3           93.2          0.9            0.6</code></pre>
+<p>With a suitable K, {SampleQC} is much better than the cut-offs. With
+one component for every group, it removes 38% of the good cells of type
+1. With the true number of cell types, it finds only 94% of the
+outliers. With real data you can’t make this table, so look at the plots
+after every fit, and ask if each ellipse is on a cloud of good
+cells.</p>
+</div>
+<div id="check-the-samples" class="section level3">
+<h3>Check the samples</h3>
+<p><code>plot_beta_ks()</code> shows the proportion of cells in each
+component and, in the purple column, the proportion of cells that were
+called outliers.</p>
+<pre class="r"><code>plot_beta_ks(fit_final, sel_group = &quot;SG4&quot;)</code></pre>
+<p><img src="figure/sampleqc.Rmd/plot_proportions-1.png" alt="" width="864" style="display: block; margin: auto;" /></p>
+<p>Look for samples that lose many more cells than the others, or that
+have an unusual mixture of components.
+<code>make_sampleqc_report()</code> puts this plot and many others into
+an HTML report, which is an easier way to check a real dataset. It can
+take a minute or more with this many samples.</p>
+<pre class="r"><code>make_sampleqc_report(fit_final, save_dir = &quot;output&quot;, proj_name = &quot;sim_tutorial&quot;)</code></pre>
+<p>You can also exclude a whole group of samples, or a component that
+looks like debris and not like cells:</p>
+<pre class="r"><code># exclude all of SG2 and the second component of SG4
+get_outliers(fit_final, exc_groups = &quot;SG2&quot;, exc_clusters = list(SG4 = 2))</code></pre>
+</div>
+</div>
+<div id="using-your-own-data" class="section level2">
+<h2>Using your own data</h2>
+<p><code>make_qc_dt()</code> needs a data frame with a row for each
+cell, such as the metadata of a Seurat object.</p>
+<pre class="r"><code>seurat_obj[[&quot;percent.mt&quot;]] &lt;- PercentageFeatureSet(seurat_obj, pattern = &quot;^MT-&quot;)
+
+qc_dt &lt;- make_qc_dt(
+  seurat_obj@meta.data, # or colData(sce)
+  sample_var = &quot;sample_id&quot;,
+  qc_names = c(&quot;log_counts&quot;, &quot;log_feats&quot;, &quot;logit_mito&quot;)
+)
+
+# after calc_pairwise_mmds(), fit_sampleqc(), and get_outliers()
+good_cells &lt;- outliers$cell_id[!outliers$outlier]
+seurat_obj &lt;- subset(seurat_obj, cells = good_cells)</code></pre>
+<p>It recognises these columns and transforms them. Other metrics are
+used as they are, so transform them first if they are far from a normal
+distribution.</p>
+<table style="width:99%;">
+<colgroup>
+<col width="28%" />
+<col width="42%" />
+<col width="28%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Metric</th>
+<th>Columns</th>
+<th>Transformation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>log_counts</code></td>
+<td><code>total</code>, <code>sum</code>, or
+<code>nCount_RNA</code></td>
+<td>log10</td>
+</tr>
+<tr class="even">
+<td><code>log_feats</code></td>
+<td><code>detected</code> or <code>nFeature_RNA</code></td>
+<td>log10</td>
+</tr>
+<tr class="odd">
+<td><code>logit_mito</code></td>
+<td><code>subsets_mito_sum</code> and <code>total</code>, or
+<code>percent.mt</code> and <code>nCount_RNA</code></td>
+<td>logit</td>
+</tr>
+</tbody>
+</table>
+<p>These settings are the most likely to need changing:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="16%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>K_list</code> or <code>K_all</code> in
+<code>fit_sampleqc()</code></td>
+<td>none</td>
+<td>A K for each group of samples, or one model with the same K for all
+of the samples</td>
+</tr>
+<tr class="even">
+<td><code>alpha</code> in <code>fit_sampleqc()</code></td>
+<td>0.01</td>
+<td>Lower it to <strong>keep</strong> more cells. About this proportion
+of the good cells is removed even if there are no outliers</td>
+</tr>
+<tr class="odd">
+<td><code>mcd_alpha</code> in <code>fit_sampleqc()</code></td>
+<td>0.5</td>
+<td>The proportion of cells used to estimate each component. Lower it if
+there are many outliers</td>
+</tr>
+<tr class="even">
+<td><code>one_group_only</code> in
+<code>calc_pairwise_mmds()</code></td>
+<td><code>TRUE</code> if there are 10 samples or fewer</td>
+<td>Puts all of the samples in one group</td>
+</tr>
+</tbody>
+</table>
+<p>{SampleQC} is made for datasets with many samples. It isn’t on
+Bioconductor or CRAN and was last updated in 2022, but it still works
+with R 4.6.</p>
+<br>
+<p>
+<button type="button" class="btn btn-default btn-workflowr btn-workflowr-sessioninfo" data-toggle="collapse" data-target="#workflowr-sessioninfo" style="display: block;">
+<span class="glyphicon glyphicon-wrench" aria-hidden="true"></span>
+Session information
+</button>
+</p>
+<div id="workflowr-sessioninfo" class="collapse">
+<pre class="r"><code>sessionInfo()</code></pre>
+<pre><code>R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 26.04.1 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
+LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C              
+ [3] LC_TIME=en_US.UTF-8        LC_COLLATE=en_US.UTF-8    
+ [5] LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                 
+ [9] LC_ADDRESS=C               LC_TELEPHONE=C            
+[11] LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Etc/UTC
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+ [1] lubridate_1.9.5     forcats_1.0.1       stringr_1.6.0      
+ [4] dplyr_1.2.1         purrr_1.3.0         readr_2.2.0        
+ [7] tidyr_1.3.2         tibble_3.3.1        ggplot2_4.0.5      
+[10] tidyverse_2.0.0     patchwork_1.3.2     data.table_1.18.6.1
+[13] SampleQC_0.6.6      workflowr_1.7.2    
+
+loaded via a namespace (and not attached):
+ [1] remotes_2.5.0               rlang_1.3.0                
+ [3] magrittr_2.0.5              git2r_0.36.2               
+ [5] otel_0.3.0                  matrixStats_1.6.0          
+ [7] compiler_4.6.2              getPass_0.2-4              
+ [9] callr_3.8.0                 vctrs_0.7.4                
+[11] pkgconfig_2.0.3             fastmap_1.2.0              
+[13] XVector_0.54.0              promises_1.5.0             
+[15] rmarkdown_2.33              tzdb_0.5.0                 
+[17] ps_1.9.3                    xfun_0.64                  
+[19] cachem_1.1.0                jsonlite_2.1.0             
+[21] later_1.4.8                 DelayedArray_0.40.0        
+[23] BiocParallel_1.48.0         parallel_4.6.2             
+[25] R6_2.6.1                    bslib_0.12.0               
+[27] stringi_1.8.9               RColorBrewer_1.1-3         
+[29] GenomicRanges_1.66.0        jquerylib_0.1.4            
+[31] Rcpp_1.1.2                  Seqinfo_1.4.0              
+[33] assertthat_0.2.1            SummarizedExperiment_1.44.0
+[35] knitr_1.52                  mixtools_2.0.0.1           
+[37] mvnfast_0.2.8               IRanges_2.48.0             
+[39] timechange_0.4.0            httpuv_1.6.17              
+[41] Matrix_1.7-6                splines_4.6.2              
+[43] igraph_2.3.4                tidyselect_1.2.1           
+[45] rstudioapi_0.19.0           abind_1.4-8                
+[47] yaml_2.3.12                 codetools_0.2-20           
+[49] curl_8.3.0                  processx_3.10.0            
+[51] lattice_0.23-1              Biobase_2.74.1             
+[53] withr_3.0.3                 S7_1.0.1                   
+[55] evaluate_1.0.5              survival_3.8-12            
+[57] mclust_6.1.4                kernlab_0.9-33             
+[59] pillar_1.11.1               BiocManager_1.30.28        
+[61] MatrixGenerics_1.26.0       whisker_0.4.1              
+[63] stats4_4.6.2                plotly_4.12.1              
+[65] generics_0.1.4              rprojroot_2.1.2            
+[67] S4Vectors_0.52.1            hms_1.1.4                  
+[69] scales_1.4.0                BiocStyle_2.42.0           
+[71] gtools_3.9.5                glue_1.8.1                 
+[73] tools_4.6.2                 fs_2.1.0                   
+[75] mvtnorm_1.5-0               grid_4.6.2                 
+[77] SingleCellExperiment_1.36.0 nlme_3.1-171               
+[79] cli_3.6.6                   segmented_2.3-0            
+[81] S4Arrays_1.14.3             viridisLite_0.4.3          
+[83] uwot_0.2.5                  gtable_0.3.6               
+[85] sass_0.5.0                  digest_0.6.39              
+[87] BiocGenerics_0.60.1         SparseArray_1.14.0         
+[89] htmlwidgets_1.6.4           farver_2.1.2               
+[91] htmltools_0.5.9             lifecycle_1.0.5            
+[93] httr_1.4.9                  MASS_7.3-66                </code></pre>
+</div>
+</div>
+
+
+<!-- Adjust MathJax settings so that all math formulae are shown using
+TeX fonts only; see
+https://docs.mathjax.org/en/latest/web/configuration.html. This will make
+the presentation more consistent at the cost of the webpage sometimes
+taking slightly longer to load. Note that this only works because the
+footer is added to webpages before the MathJax javascript. -->
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": { availableFonts: ["TeX"] }
+  });
+</script>
+
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
