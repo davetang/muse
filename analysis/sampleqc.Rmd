@@ -1,0 +1,270 @@
+---
+title: "Multi-sample QC for scRNA-seq using {SampleQC}"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+[{SampleQC}](https://github.com/wmacnair/SampleQC) ([Macnair and Robinson, 2023](https://doi.org/10.1186/s13059-023-02859-3)) finds low-quality cells in single-cell RNA-seq data with many samples and several types of cell. The usual approach is to use a separate cut-off for each metric, such as the library size or the mitochondrial proportion. This treats each sample as if it had a single type of cell, which can cause problems:
+
+* **Cell types with naturally extreme metrics are removed.** Small cells such as platelets have few counts, and metabolically active cells such as neurons can have a high mitochondrial proportion.
+* **Rare cell types are penalised.** If a cell type is only a small part of a sample, the cut-offs depend on the other cells.
+
+{SampleQC} fits a **mixture model** to all of the metrics at once. Each component is roughly one type of cell, and cells that are far from every component are outliers. This post tries it on simulated data, where we know which cells are the outliers.
+
+* Cut-offs found about half of the outliers and removed over a fifth of the good cells of one cell type. {SampleQC} found 93% of the outliers and removed 1% of the good cells.
+* **You have to choose the number of components (K) for each group of samples, and the result depends on it.** The true number of cell types wasn't the best choice, because one of the components settled on the outliers. Check the plots.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "data.table", "patchwork", "remotes", "SingleCellExperiment", "BiocParallel", "BiocStyle")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+
+# install {SampleQC} from GitHub, if it is missing
+if (!is_installed("SampleQC")) {
+  remotes::install_github("wmacnair/SampleQC", upgrade = "never")
+}
+```
+
+Load packages. {data.table} has to be loaded because `plot_beta_ks()` uses one of its functions without importing it.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(SampleQC)
+library(data.table)
+library(patchwork)
+library(tidyverse)
+theme_set(theme_minimal())
+```
+
+## Simulated data
+
+`simulate_qcs()` simulates the metrics of cells from several groups of samples. There are four types of cell (`K = 4`), and each group of samples has a different combination of them. There are three metrics (`D = 3`): the log of the library size, the log of the number of genes detected, and the logit of the mitochondrial proportion.
+
+```{r simulate}
+qc_names <- c("log_counts", "log_feats", "logit_mito")
+
+set.seed(1984)
+sim <- simulate_qcs(n_groups = 4, n_cells = 1e5, cells_p_s = 2000, D = 3, K = 4, qc_names = qc_names)
+```
+
+The result has the metrics before (`qc_ok`) and after (`qc_out`) some of the cells were turned into outliers. Use `qc_out`, because real data have outliers, and keep the truth to check the results.
+
+```{r truth}
+truth <- tibble(
+  cell_id = sim$qc_out$cell_id,
+  sample_id = sim$samples,
+  true_group = sim$groups,
+  cell_type = sim$z,
+  is_outlier = sim$outliers == 1
+)
+
+truth |>
+  summarise(
+    samples = n_distinct(sample_id),
+    cells = n(),
+    cell_types = paste(sort(unique(cell_type)), collapse = ", "),
+    percent_outliers = round(100 * mean(is_outlier), 1),
+    .by = true_group
+  ) |>
+  as.data.frame()
+```
+
+## The usual approach
+
+A common rule is to remove cells that are more than three median absolute deviations (MADs) from the median of their sample. Remove cells with a low library size, few genes, or a high mitochondrial proportion.
+
+```{r cut_offs}
+too_low <- function(x) x < median(x) - 3 * mad(x)
+too_high <- function(x) x > median(x) + 3 * mad(x)
+
+cut_offs <- as_tibble(sim$qc_out) |>
+  mutate(
+    # plogis() turns the logit back into a proportion
+    outlier = too_low(log_counts) | too_low(log_feats) | too_high(plogis(logit_mito)),
+    .by = sample_id
+  )
+
+# compare the calls with the truth
+evaluate <- function(calls) {
+  as_tibble(calls) |>
+    select(cell_id, outlier) |>
+    inner_join(truth, by = "cell_id") |>
+    summarise(
+      outliers_found = 100 * mean(outlier[is_outlier]),
+      good_removed = 100 * mean(outlier[!is_outlier]),
+      type_1_removed = 100 * mean(outlier[!is_outlier & cell_type == 1])
+    )
+}
+
+cut_offs_result <- evaluate(cut_offs)
+cut_offs_result |>
+  round(1) |>
+  as.data.frame()
+```
+
+These are the percentages of the outliers that were found, of the good cells that were removed, and of the good cells of type 1 that were removed. The cut-offs miss about half of the outliers. They also remove `r round(cut_offs_result$type_1_removed)`% of the good cells of type 1, which has the lowest counts.
+
+## Using {SampleQC}
+
+### Group the samples
+
+`make_qc_dt()` checks the metrics and puts them in the right format. `calc_pairwise_mmds()` then calculates how different each pair of samples is, using the maximum mean discrepancy (MMD), and puts similar samples in the same group. It centres each sample first, so it compares the shapes of the distributions and not their averages.
+
+```{r group_samples, message=FALSE}
+qc_dt <- make_qc_dt(sim$qc_out, sample_var = "sample_id", qc_names = qc_names)
+qc_obj <- calc_pairwise_mmds(qc_dt, qc_names = qc_names, n_cores = 1, seed = 1984)
+```
+
+```{r plot_mmd, fig.width=8, fig.height=6.5, message=FALSE, warning=FALSE}
+plot_mmd_heatmap(qc_obj)
+```
+
+Similar samples are green. The groups are the same as the true ones, although the names are different:
+
+```{r check_groups}
+tibble(sample_id = qc_obj$sample_id, sample_group = as.character(qc_obj$group_id)) |>
+  inner_join(distinct(truth, sample_id, true_group), by = "sample_id") |>
+  count(sample_group, true_group) |>
+  as.data.frame()
+```
+
+### Choose the number of components
+
+{SampleQC} doesn't choose K for you. Start with one component for each group, and plot one sample from each.
+
+```{r plot_k1, fig.width=9, fig.height=8, message=FALSE, warning=FALSE, results="hide"}
+plot_sample <- function(qc_obj, group) {
+  first_sample <- qc_obj$sample_id[qc_obj$group_id == group][1]
+  plot_fit_over_biaxials(qc_obj, sel_sample = first_sample, qc_names = qc_names) +
+    ggtitle(paste0(group, ", ", first_sample))
+}
+
+fit_k1 <- fit_sampleqc(qc_obj, K_list = c(1, 1, 1, 1), n_cores = 1)
+
+sample_groups <- paste0("SG", 1:4)
+map(sample_groups, \(g) plot_sample(fit_k1, g)) |>
+  wrap_plots(ncol = 2)
+```
+
+The colours show the number of cells, and each ellipse is a component. The number of clouds is easiest to see in the `logit_mito` panels. SG1 has one cloud, SG2 and SG3 have two, and SG4 has three, so try K = 1, 2, 2, and 3. This is also the true number of cell types in each group.
+
+```{r fit_true_k, fig.width=8, fig.height=4.5, message=FALSE, warning=FALSE, results="hide"}
+set.seed(1984)
+fit_true_k <- fit_sampleqc(qc_obj, K_list = c(1, 2, 2, 3), n_cores = 1)
+plot_sample(fit_true_k, "SG3")
+```
+
+This didn't work for SG3. One ellipse covers both clouds, and the centre of the other one is on the cells to the left of the main line in the `log_feats` panel, which have fewer genes than other cells with the same number of counts. These are the outliers, and a component of their own hides them. So go back to K = 1 for this group.
+
+```{r fit_final, message=FALSE, warning=FALSE, results="hide"}
+set.seed(1984)
+fit_final <- fit_sampleqc(qc_obj, K_list = c(1, 2, 1, 3), n_cores = 1)
+```
+
+If K is too high, the fit can also stop with an error such as `inv(): matrix is singular`.
+
+### Get the outliers
+
+`get_outliers()` calls a cell an outlier if it is too far from all of the components of its group. The distance is the Mahalanobis distance, which allows for the shape of each component.
+
+```{r compare_results}
+results <- list(
+  "cut-offs" = cut_offs,
+  "SampleQC, K = 1, 1, 1, 1" = get_outliers(fit_k1),
+  "SampleQC, K = 1, 2, 2, 3" = get_outliers(fit_true_k),
+  "SampleQC, K = 1, 2, 1, 3" = get_outliers(fit_final)
+) |>
+  map(evaluate) |>
+  list_rbind(names_to = "method")
+
+results |>
+  mutate(across(where(is.numeric), \(x) round(x, 1))) |>
+  as.data.frame()
+```
+
+With a suitable K, {SampleQC} is much better than the cut-offs. With one component for every group, it removes `r round(results$type_1_removed[2])`% of the good cells of type 1. With the true number of cell types, it finds only `r round(results$outliers_found[3])`% of the outliers. With real data you can't make this table, so look at the plots after every fit, and ask if each ellipse is on a cloud of good cells.
+
+### Check the samples
+
+`plot_beta_ks()` shows the proportion of cells in each component and, in the purple column, the proportion of cells that were called outliers.
+
+```{r plot_proportions, fig.width=9, fig.height=6, message=FALSE, warning=FALSE}
+plot_beta_ks(fit_final, sel_group = "SG4")
+```
+
+Look for samples that lose many more cells than the others, or that have an unusual mixture of components. `make_sampleqc_report()` puts this plot and many others into an HTML report, which is an easier way to check a real dataset. It can take a minute or more with this many samples.
+
+```{r report, eval=FALSE}
+make_sampleqc_report(fit_final, save_dir = "output", proj_name = "sim_tutorial")
+```
+
+You can also exclude a whole group of samples, or a component that looks like debris and not like cells:
+
+```{r exclude, eval=FALSE}
+# exclude all of SG2 and the second component of SG4
+get_outliers(fit_final, exc_groups = "SG2", exc_clusters = list(SG4 = 2))
+```
+
+## Using your own data
+
+`make_qc_dt()` needs a data frame with a row for each cell, such as the metadata of a Seurat object.
+
+```{r own_data, eval=FALSE}
+seurat_obj[["percent.mt"]] <- PercentageFeatureSet(seurat_obj, pattern = "^MT-")
+
+qc_dt <- make_qc_dt(
+  seurat_obj@meta.data, # or colData(sce)
+  sample_var = "sample_id",
+  qc_names = c("log_counts", "log_feats", "logit_mito")
+)
+
+# after calc_pairwise_mmds(), fit_sampleqc(), and get_outliers()
+good_cells <- outliers$cell_id[!outliers$outlier]
+seurat_obj <- subset(seurat_obj, cells = good_cells)
+```
+
+It recognises these columns and transforms them. Other metrics are used as they are, so transform them first if they are far from a normal distribution.
+
+| Metric | Columns | Transformation |
+|----|------|----|
+| `log_counts` | `total`, `sum`, or `nCount_RNA` | log10 |
+| `log_feats` | `detected` or `nFeature_RNA` | log10 |
+| `logit_mito` | `subsets_mito_sum` and `total`, or `percent.mt` and `nCount_RNA` | logit |
+
+These settings are the most likely to need changing:
+
+| Setting | Default | What it does |
+|----|--|------|
+| `K_list` or `K_all` in `fit_sampleqc()` | none | A K for each group of samples, or one model with the same K for all of the samples |
+| `alpha` in `fit_sampleqc()` | 0.01 | Lower it to **keep** more cells. About this proportion of the good cells is removed even if there are no outliers |
+| `mcd_alpha` in `fit_sampleqc()` | 0.5 | The proportion of cells used to estimate each component. Lower it if there are many outliers |
+| `one_group_only` in `calc_pairwise_mmds()` | `TRUE` if there are 10 samples or fewer | Puts all of the samples in one group |
+
+{SampleQC} is made for datasets with many samples. It isn't on Bioconductor or CRAN and was last updated in 2022, but it still works with R 4.6.

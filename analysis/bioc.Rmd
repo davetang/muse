@@ -1,0 +1,102 @@
+---
+title: "Installing a specific version of a Bioconductor package"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+I asked Claude:
+
+> When installing Bioconductor packages, is there a way to install specific versions of a package?
+
+It said to add the version after an `@`:
+
+    BiocManager::install("SingleCellExperiment@1.8.0")
+
+This doesn't work. **Apart from bug fixes, each release of Bioconductor has one version of each package, so you choose the version by choosing the release.** Each release needs a particular version of R.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("BiocManager", "yaml")
+missing_packages <- my_packages[!sapply(my_packages, \(p) nzchar(system.file(package = p)))]
+
+if (length(missing_packages) > 0) {
+  install.packages(missing_packages, repos = "https://cloud.r-project.org")
+}
+```
+
+## Why `@` doesn't work
+
+```{r at_sign, message=FALSE}
+BiocManager::install("clusterProfiler@4.16.0", update = FALSE, ask = FALSE)
+```
+
+The warning is confusing because there is a [version 4.16.0](https://www.bioconductor.org/packages/3.21/bioc/html/clusterProfiler.html). But `BiocManager::install()` doesn't split the name at the `@`. It looks for a package that is called `clusterProfiler@4.16.0`, and there isn't one.
+
+You can use `@` with packages on GitHub. `BiocManager::install()` passes any name that contains a `/` to `remotes::install_github()`, which uses the part after the `@` to pick a tag, a branch, or a commit, for example `BiocManager::install("user/package@v1.0.0")`.
+
+I then asked how to find the available versions, and the answer was `BiocManager::available()`. This is also wrong, because it only looks up the names of packages.
+
+```{r available, message=FALSE}
+BiocManager::available("SingleCellExperiment")
+```
+
+## Find the release
+
+Look up the version of the package in each release. Bioconductor also has a file that lists the version of R that each release needs.
+
+```{r find_release}
+find_release <- function(package, releases) {
+  r_versions <- yaml::read_yaml("https://bioconductor.org/config.yaml")$r_ver_for_bioc_ver
+
+  package_version <- sapply(releases, function(release) {
+    repo <- paste0("https://bioconductor.org/packages/", release, "/bioc")
+    available.packages(repos = repo, filters = list())[package, "Version"]
+  })
+
+  data.frame(release = releases, R = unlist(r_versions[releases]), version = package_version, row.names = NULL)
+}
+
+find_release("clusterProfiler", c("3.18", "3.19", "3.20", "3.21", "3.22", "3.23", "3.24"))
+```
+
+Version 4.16.0 of {clusterProfiler} is in release 3.21, which needs R 4.5.
+
+## Install it
+
+The safest way is to use the whole release, because its packages were tested together. Start R 4.5 and run:
+
+```{r use_release, eval=FALSE}
+BiocManager::install(version = "3.21")
+BiocManager::install("clusterProfiler")
+```
+
+With another version of R, the first line stops with an error. This is from R 4.6:
+
+```
+Error: Bioconductor version '3.21' requires R version '4.5'; use `version = '3.24'` with R version 4.6; see https://bioconductor.org/install
+```
+
+If you don't want to install another version of R, use the Docker image of the release, `bioconductor/bioconductor_docker:RELEASE_3_21`.
+
+You can also install a single package from an older release using {remotes}:
+
+```{r install_version, eval=FALSE}
+remotes::install_version(
+  "clusterProfiler",
+  version = "4.16.0",
+  repos = c("https://bioconductor.org/packages/3.21/bioc", BiocManager::repositories())
+)
+```
+
+Be careful with this. The other packages that it needs come from the release that you have now, and that combination hasn't been tested. Afterwards, `BiocManager::valid()` will tell you that the package is out of date.

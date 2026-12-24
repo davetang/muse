@@ -1,0 +1,254 @@
+---
+title: "ChickWeight"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+The built-in `ChickWeight` dataset has the weights of 50 chicks that were raised on four diets and weighed regularly until they were 21 days old. My post on [linear models](linear_models.html#chick-weight) uses it to fit straight lines. This post uses it to compare the diets, first on day 21 and then over time, and shows how the same steps are used to analyse gene expression.
+
+* On day 21, chicks on diet 3 were on average 93 g heavier than chicks on diet 1. None of the other five differences between the diets is convincing after adjusting for the number of comparisons.
+* A contrast is a weighted sum of the coefficients of a model. With the same design matrix and the same contrasts, `lm()` and {limma} give the same answer.
+* **Weights of the same chick aren't independent.** If you ignore this, five of the six differences in growth rate look significant. If you allow for it, only one does.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are. {pbkrtest} is needed by {emmeans} to calculate p-values for mixed-effects models.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "emmeans", "limma", "lme4", "pbkrtest")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages. {tidyverse} is last because {lme4} loads a package that masks some of its functions.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(emmeans)
+library(lme4)
+library(tidyverse)
+theme_set(theme_minimal())
+```
+
+## The data
+
+```{r chicks_per_diet}
+chicks <- as_tibble(ChickWeight)
+
+chicks |>
+  summarise(
+    chicks = n_distinct(Chick),
+    weights = n(),
+    weighed_on_day_21 = sum(Time == 21),
+    .by = Diet
+  ) |>
+  as.data.frame()
+```
+
+There are `r nrow(chicks)` weights but only `r n_distinct(chicks$Chick)` chicks. Five of the chicks don't have a weight on day 21, and four of these were on diet 1. The help page (`?ChickWeight`) doesn't say why. It also says that the diets had different protein, but not what the differences were.
+
+```{r plot_weights, fig.width=9, fig.height=3.5}
+ggplot(chicks, aes(Time, weight)) +
+  geom_line(aes(group = Chick), colour = "grey70") +
+  stat_summary(fun = mean, geom = "line", colour = "#257de0", linewidth = 1.2) +
+  facet_wrap(~Diet, nrow = 1, labeller = label_both) +
+  labs(x = "Age (days)", y = "Weight (g)", title = "Each grey line is a chick, and the blue line is the average")
+```
+
+The average goes up fastest on diet 3. But chicks on the same diet can grow at very different rates, and a chick that grows slowly is light every time that it is weighed.
+
+The grey lines that stop early are the chicks without a weight on day 21. The four on diet 1 were all lighter than average when they were last weighed, so leaving them out makes diet 1 look better than it was.
+
+## Weight on day 21
+
+Start with one weight per chick, so that the observations are independent.
+
+```{r day_21}
+day_21 <- filter(chicks, Time == 21)
+fit <- lm(weight ~ Diet, data = day_21)
+round(coef(summary(fit)), 3)
+```
+
+Diet 1 is the reference because it is the first level of the factor. The intercept is the average weight on diet 1, `r round(coef(fit)[[1]], 2)` g, and the other coefficients are differences from diet 1. For example, chicks on diet 3 were `r round(coef(fit)[["Diet3"]], 2)` g heavier.
+
+### The design matrix
+
+`lm()` turns the formula into a **design matrix**, with a row for each chick and a column for each coefficient. Here is one chick from each diet:
+
+```{r design_matrix}
+one_per_diet <- match(1:4, day_21$Diet)
+model.matrix(fit)[one_per_diet, ]
+```
+
+Each row says which coefficients to add up. The chick on diet 3 has a 1 for the intercept and a 1 for `Diet3`, so the model predicts `r round(coef(fit)[[1]], 2)` + `r round(coef(fit)[["Diet3"]], 2)` = `r round(coef(fit)[[1]] + coef(fit)[["Diet3"]], 2)` g, which is the average on diet 3.
+
+If you leave out the intercept, each diet gets a column of its own. The model is the same, but every coefficient is now the average of one diet.
+
+```{r cell_means}
+fit_means <- lm(weight ~ 0 + Diet, data = day_21)
+model.matrix(fit_means)[one_per_diet, ]
+coef(fit_means)
+```
+
+My post on [design matrices](design.html) has more examples.
+
+### Contrasts
+
+The first model compares each diet with diet 1, but it doesn't directly tell us about, for example, diets 2 and 3. A **contrast** answers a question like this using a weighted sum of the coefficients. The weights are easy to write down when each coefficient is an average.
+
+```{r contrasts}
+my_contrasts <- list(
+  "diet 3 v diet 1" = c(-1, 0, 1, 0),
+  "diet 3 v diet 2" = c(0, -1, 1, 0),
+  "diets 3 and 4 v diets 1 and 2" = c(-0.5, -0.5, 0.5, 0.5)
+)
+map_dbl(my_contrasts, \(weights) sum(weights * coef(fit_means)))
+```
+
+The weights of each contrast add up to 0, because it is a difference between averages. This rule depends on the design matrix. In the first model the coefficient for diet 3 is already a difference from diet 1, so there the contrast is `c(0, 0, 1, 0)`.
+
+{emmeans} works out the averages from either model, and calculates standard errors, confidence intervals, and p-values for the contrasts.
+
+```{r test_contrasts}
+diet_means <- emmeans(fit, ~Diet)
+contrast_tests <- summary(contrast(diet_means, my_contrasts), infer = TRUE)
+
+contrast_tests |>
+  as_tibble() |>
+  select(contrast, estimate, SE, lower = lower.CL, upper = upper.CL, p = p.value) |>
+  mutate(across(estimate:upper, \(x) round(x, 1)), p = round(p, 4)) |>
+  as.data.frame()
+```
+
+Diet 3 beat diet 2 by `r round(contrast_tests$estimate[2])` g, but the 95% confidence interval goes from `r round(contrast_tests$lower.CL[2])` to `r round(contrast_tests$upper.CL[2])` g, so this could be due to chance.
+
+These p-values are for questions that were chosen before looking at the data. If you compare every diet with every other diet, allow for the number of comparisons. `pairs()` does this with Tukey's method.
+
+```{r all_pairs}
+pairs(diet_means)
+```
+
+Only diets 1 and 3 have a small p-value. Diets 1 and 4 had a p-value of `r round(coef(summary(fit))["Diet4", 4], 3)` in the first model, which didn't allow for the other comparisons.
+
+## The same analysis in {limma}
+
+In a gene expression experiment, the chicks are the samples and the weight is the expression of one gene. {limma} uses the same design matrix and the same contrasts, so give it a table that has only one gene.
+
+```{r limma}
+expression <- rbind(weight = day_21$weight) # one row per gene and one column per sample
+design <- model.matrix(~ 0 + Diet, data = day_21)
+
+fit_limma <- limma::lmFit(expression, design) |>
+  limma::contrasts.fit(simplify2array(my_contrasts))
+
+data.frame(
+  estimate = fit_limma$coefficients[1, ],
+  SE = fit_limma$stdev.unscaled[1, ] * fit_limma$sigma
+) |>
+  round(1)
+```
+
+The estimates and standard errors are the same as before. Two things are different when there are thousands of genes:
+
+* There are usually only a few samples, so it is hard to estimate how variable each gene is. `limma::eBayes()` makes this better by sharing information between genes.
+* There are thousands of tests. If you test 20,000 genes and none of them is differentially expressed, you still expect 1,000 of them to have a p-value below 0.05, so control the [false discovery rate](bh.html) instead.
+
+My post on [{limma}](limma.html) works through an example.
+
+## Growth over time
+
+Now use all of the weights. `Diet * Time` fits a separate line for each diet, and the slope of the line is the growth rate.
+
+```{r growth_lm}
+fit_lm <- lm(weight ~ Diet * Time, data = chicks)
+growth <- as_tibble(emtrends(fit_lm, ~Diet, var = "Time"))
+
+growth |>
+  select(Diet, grams_per_day = Time.trend, SE) |>
+  mutate(across(where(is.numeric), \(x) round(x, 2))) |>
+  as.data.frame()
+```
+
+The chicks gained between `r round(min(growth$Time.trend), 1)` g (diet 1) and `r round(max(growth$Time.trend), 1)` g (diet 3) a day. The standard errors are small, but they are wrong. `lm()` treats the `r nrow(chicks)` weights as if they came from `r nrow(chicks)` different chicks.
+
+### Adding the chick to the model
+
+If each chick had tried all of the diets, we could add `Chick` to the model, as in a paired test. But each chick only had one diet, so a model with a coefficient for every chick has nothing left to estimate the effect of the diet.
+
+```{r block_on_chick}
+fit_blocked <- lm(weight ~ Diet + Time + factor(Chick, ordered = FALSE), data = chicks)
+sum(is.na(coef(fit_blocked)))
+```
+
+`lm()` had to leave out three coefficients, one for each difference between the diets, and what remains depends on which chicks it left out.
+
+### Mixed-effects models
+
+A [mixed-effects model](mixed_effects_models.html) treats the chicks as a random sample of all possible chicks. It estimates how much chicks vary instead of a coefficient for each one, so the diets can still be compared. Try two versions:
+
+* `(1 | Chick)`: each chick has its own starting weight, but all chicks on the same diet grow at the same rate.
+* `(Time | Chick)`: each chick has its own starting weight and its own growth rate.
+
+Compare the growth rates of the diets using all three models. These p-values are adjusted for the six comparisons.
+
+```{r growth_mixed}
+fits <- list(
+  "lm()" = fit_lm,
+  "(1 | Chick)" = lmer(weight ~ Diet * Time + (1 | Chick), data = chicks),
+  "(Time | Chick)" = lmer(weight ~ Diet * Time + (Time | Chick), data = chicks)
+)
+
+growth_tests <- map(fits, \(f) as_tibble(pairs(emtrends(f, ~Diet, var = "Time")))) |>
+  list_rbind(names_to = "model")
+
+growth_tests |>
+  mutate(p.value = signif(p.value, 2)) |>
+  pivot_wider(id_cols = contrast, names_from = model, values_from = p.value) |>
+  as.data.frame()
+```
+
+```{r growth_summary}
+growth_summary <- growth_tests |>
+  summarise(average_SE = mean(SE), significant = sum(p.value < 0.05), .by = model)
+growth_summary$AIC <- map_dbl(fits, AIC)
+
+growth_summary |>
+  mutate(average_SE = round(average_SE, 2), AIC = round(AIC)) |>
+  as.data.frame()
+```
+
+`(1 | Chick)` isn't enough. It is wrong in the way that matters here, because the chicks on the same diet clearly don't grow at the same rate. `(Time | Chick)` allows for this. Its standard errors are `r round(growth_summary$average_SE[3] / growth_summary$average_SE[1], 1)` times as large as those from `lm()`, its AIC is much lower, and the only convincing difference is between diets 1 and 3.
+
+The same problem comes up in gene expression when there are several samples from the same individual. {limma} has `duplicateCorrelation()` for this. It assumes that all samples from the same individual are equally similar, so it is like `(1 | Chick)`.
+
+### Is a straight line good enough?
+
+```{r day_0, message=FALSE}
+day_0 <- as_tibble(emmeans(fits[["(Time | Chick)"]], ~Diet, at = list(Time = 0)))
+range(day_0$emmean)
+```
+
+Not quite. The model says that the chicks weighed between `r round(min(day_0$emmean))` and `r round(max(day_0$emmean))` g on day 0, but the average was `r round(mean(chicks$weight[chicks$Time == 0]))` g. Chicks grow faster as they get older, so each growth rate here is an average over the 21 days.

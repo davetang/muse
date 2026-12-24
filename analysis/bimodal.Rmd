@@ -1,0 +1,287 @@
+---
+title: "Detecting Bimodal Distributions"
+date: "`r Sys.Date()`"
+output:
+  workflowr::wflow_html:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# https://stackoverflow.com/questions/30237310/setting-work-directory-in-knitr-using-opts-chunksetroot-dir-doesnt-wor
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+If you measure something many times and plot a histogram, you usually see a single hump or peak. The peak is called a **mode**, and the distribution is **unimodal**. A **bimodal** distribution has two peaks, which suggests that there are two groups in the data. This post tries four ways of detecting them, first on simulated data where we know the answer, and then on simulated single-cell RNA-seq (scRNA-seq) data.
+
+* **Two groups don't always give two peaks.** If the groups have the same size and spread, their averages have to be more than two standard deviations (SDs) apart.
+* **The number of components in a mixture model isn't the number of peaks.** A skewed distribution with one peak can need several components.
+* The dip test rarely gives a false positive, but it misses groups that are close together.
+* **In scRNA-seq, two peaks don't mean two types of cell.** When I simulated counts from a single type of cell, the dip test called every gene with an average of 0.1 to 3 counts bimodal, because one of the peaks is at zero.
+
+## Packages
+
+Install any packages that are missing; packages that are already installed are left as they are.
+
+```{r install_packages, message=FALSE}
+my_packages <- c("tidyverse", "diptest", "mclust")
+
+# check without loading the packages
+is_installed <- function(x) sapply(x, function(p) nzchar(system.file(package = p)))
+missing_packages <- my_packages[!is_installed(my_packages)]
+
+if (length(missing_packages) > 0) {
+  if (!nzchar(system.file(package = "BiocManager"))) {
+    install.packages("BiocManager", repos = "https://cloud.r-project.org")
+  }
+  # do not update packages that are already installed
+  BiocManager::install(missing_packages, update = FALSE, ask = FALSE)
+
+  # a failed installation only gives a warning, so check and stop here
+  failed_packages <- missing_packages[!is_installed(missing_packages)]
+  if (length(failed_packages) > 0) {
+    stop("Failed to install: ", paste(failed_packages, collapse = ", "))
+  }
+}
+```
+
+Load packages. {tidyverse} is last because {mclust} also has a function called `map()`.
+
+```{r load_packages, message=FALSE, warning=FALSE}
+library(diptest)
+library(mclust)
+library(tidyverse)
+theme_set(theme_minimal())
+```
+
+## Two groups, one or two peaks?
+
+The heights of adult men and women are often used as an example of a bimodal distribution. There are two groups, but there is only one peak, because the averages of the two groups are only about two SDs apart ([Schilling et al., 2002](https://doi.org/10.1198/00031300265)).
+
+So there are two different questions: does the distribution have two peaks, and do the data come from two groups? The methods below don't all answer the same one.
+
+## Simulated data
+
+Simulate four datasets with 1,000 values each:
+
+1. **Unimodal**: one group. No method should call this bimodal.
+2. **Bimodal (clear)**: two groups that are about six SDs apart. Every method should detect this.
+3. **Bimodal (overlap)**: two groups that are 2.5 SDs apart, which is only just enough for two peaks.
+4. **Skewed**: one group with a long tail to the right, like many biological measurements. It has one peak but isn't symmetric.
+
+```{r simulate}
+simulate_datasets <- function(n = 1000) {
+  list(
+    "Unimodal" = rnorm(n, mean = 5, sd = 1),
+    "Bimodal (clear)" = c(rnorm(n / 2, mean = 2, sd = 0.8), rnorm(n / 2, mean = 7, sd = 0.8)),
+    "Bimodal (overlap)" = c(rnorm(n / 2, mean = 3, sd = 1.2), rnorm(n / 2, mean = 6, sd = 1.2)),
+    "Skewed" = rgamma(n, shape = 2, rate = 1)
+  )
+}
+
+set.seed(42)
+datasets <- simulate_datasets()
+```
+
+```{r plot_datasets, fig.width=8, fig.height=5}
+plot_data <- map(datasets, \(x) tibble(value = x)) |>
+  list_rbind(names_to = "dataset") |>
+  mutate(dataset = fct_inorder(dataset))
+
+ggplot(plot_data, aes(value)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40, fill = "grey80") +
+  geom_density(colour = "#257de0", linewidth = 1) +
+  facet_wrap(~dataset, scales = "free") +
+  labs(x = "Value", y = "Density", title = "Four simulated datasets")
+```
+
+## Method 1: the bimodality coefficient
+
+The bimodality coefficient (BC) turns the shape of a distribution into a single number:
+
+$$BC = \frac{\text{skewness}^2 + 1}{\text{kurtosis}}$$
+
+* **Skewness** measures how lopsided the distribution is. It is 0 for a symmetric distribution.
+* **Kurtosis** measures how heavy the tails are. It is 3 for a normal distribution, and lower when the values are divided between two peaks.
+
+The BC is between 0 and 1. A flat distribution has a BC of 5/9 (0.556), and a higher value is taken as a sign of two peaks ([Pfister et al., 2013](https://doi.org/10.3389/fpsyg.2013.00700)).
+
+```{r bimodality_coefficient}
+bimodality_coefficient <- function(x) {
+  n <- length(x)
+  z <- (x - mean(x)) / sd(x)
+
+  # both have a correction for the sample size
+  skewness <- n / ((n - 1) * (n - 2)) * sum(z^3)
+  kurtosis <- n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * sum(z^4)
+
+  (skewness^2 + 1) / kurtosis
+}
+
+bc <- sapply(datasets, bimodality_coefficient)
+round(bc, 3)
+```
+
+Only the clear case is above 0.556. The BC misses the overlapping groups. The skewed data come close to the threshold, because skewness makes the BC higher even when there is only one peak. An exponential distribution, for example, has a BC of exactly 5/9.
+
+## Method 2: Hartigan's dip test
+
+[Hartigan's dip test](https://doi.org/10.1214/aos/1176346577) measures how far the data are from the closest distribution that has a single peak. This distance is called the dip. A small p-value means that a single peak doesn't fit the data.
+
+```{r dip_test}
+dip_p <- sapply(datasets, \(x) dip.test(x)$p.value)
+signif(dip_p, 2)
+```
+
+The dip test is also only sure about the clear case. The overlapping groups have a p-value of `r round(dip_p[["Bimodal (overlap)"]], 2)`, because the dip between their peaks is too shallow to see with 1,000 values.
+
+The test is cautious by design. Its p-values come from a flat distribution, which is the distribution with one peak that is most easily mistaken for two. This makes false positives rare, but it also makes it harder to find groups that are close together.
+
+## Method 3: Gaussian mixture models
+
+A Gaussian mixture model describes the data as a mixture of normal distributions, which are called components. {mclust} fits models with different numbers of components, and picks one using the Bayesian information criterion (BIC). This rewards a good fit but penalises each additional component. My post on [Gaussian mixture models](gmm.html) explains how this works.
+
+```{r mixture_models}
+mixtures <- map(datasets, \(x) Mclust(x, G = 1:4, verbose = FALSE))
+map_dbl(mixtures, "G")
+```
+
+This time both of the bimodal datasets have two components. But the skewed data have `r mixtures$Skewed$G`, even though they came from one group and have one peak. Plot the components to see why.
+
+```{r plot_components, fig.width=8, fig.height=3.5}
+get_components <- function(model, x) {
+  p <- model$parameters
+  sds <- rep_len(sqrt(p$variance$sigmasq), model$G) # one value if the components have the same variance
+  map(seq_len(model$G), \(i) tibble(value = x, component = i, density = p$pro[i] * dnorm(x, p$mean[i], sds[i]))) |>
+    list_rbind()
+}
+
+wanted <- c("Bimodal (overlap)", "Skewed")
+components <- map(mixtures[wanted], \(m) get_components(m, seq(-2, 11, by = 0.05))) |>
+  list_rbind(names_to = "dataset")
+total <- summarise(components, density = sum(density), .by = c(dataset, value))
+
+ggplot(filter(plot_data, dataset %in% wanted), aes(value)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 40, fill = "grey85") +
+  geom_line(aes(y = density, group = component), data = components, colour = "#ec4647") +
+  geom_line(aes(y = density), data = total, colour = "#257de0", linewidth = 1) +
+  facet_wrap(~dataset, scales = "free_y") +
+  labs(x = "Value", y = "Density", title = "Mixture models", subtitle = "Red: the components. Blue: their total.")
+```
+
+A normal distribution is symmetric, so the model needs several of them to copy the long tail of the skewed data. The components are only pieces of the shape and not groups.
+
+When the groups are real, a mixture model tells you more than the other methods. It estimates the average, SD, and size of each group:
+
+```{r mixture_parameters}
+overlap <- mixtures[["Bimodal (overlap)"]]
+data.frame(
+  mean = overlap$parameters$mean,
+  SD = sqrt(overlap$parameters$variance$sigmasq),
+  proportion = overlap$parameters$pro
+) |>
+  round(2)
+
+# the first 500 values came from the first group
+accuracy <- mean(overlap$classification == rep(1:2, each = 500))
+```
+
+The true averages are 3 and 6, the true SD is 1.2, and the groups are the same size. The model also puts each value into a group, and is right for `r round(100 * accuracy)`% of them. It can't do much better, because the groups overlap.
+
+## Method 4: counting the peaks
+
+Draw a smooth curve through the histogram and count its peaks. `density()` does this by putting a small hump on every value and adding them up. The width of the humps is called the **bandwidth**, and `adjust` makes it wider or narrower.
+
+```{r count_peaks}
+count_peaks <- function(x, adjust = 1) {
+  y <- density(x, adjust = adjust)$y
+  sum(diff(sign(diff(y))) == -2) # going up and then down
+}
+
+sapply(c("adjust = 0.5" = 0.5, "adjust = 1" = 1, "adjust = 2" = 2),
+       \(a) sapply(datasets, count_peaks, adjust = a))
+```
+
+This is the easiest method to understand, but the answer depends on the bandwidth. If it is too narrow, random bumps are counted as peaks, and if it is too wide, two peaks that are close together become one.
+
+## How often is each method right?
+
+One dataset of each kind isn't enough to judge a method, so simulate each of them 100 times.
+
+```{r compare_methods}
+methods <- list(
+  "BC" = \(x) bimodality_coefficient(x) > 5 / 9,
+  "dip test" = \(x) dip.test(x)$p.value < 0.05,
+  "mixture model" = \(x) Mclust(x, G = 1:4, verbose = FALSE)$G > 1,
+  "count peaks" = \(x) count_peaks(x) > 1
+)
+
+set.seed(1984)
+called_bimodal <- replicate(100, sapply(simulate_datasets(), \(x) sapply(methods, \(f) f(x))))
+
+# percentage of datasets that were called bimodal
+percent_bimodal <- 100 * t(apply(called_bimodal, 1:2, mean))
+percent_bimodal
+```
+
+All four methods work when the groups are far apart. None of them is right about everything else:
+
+| Method | What it gives you | Watch out for |
+|----|-----|-----|
+| Bimodality coefficient | One number that is quick to calculate | Misses groups that are close together, and skewed data can score highly |
+| Dip test | A p-value, and very few false positives | Misses groups that are close together |
+| Mixture model | The average, SD, and size of each group | Skewed data need several components |
+| Counting peaks | Something that is easy to plot and explain | The answer depends on the bandwidth |
+
+## Single-cell RNA-seq
+
+A marker gene is expressed in one type of cell but not in another. For example, CD3 is expressed in T cells but not in B cells. So it seems like a good idea to find marker genes by testing every gene for bimodality. The problem is that scRNA-seq data are counts, and most of the counts are small.
+
+Simulate genes in 2,000 cells that are all **the same type**, with different average counts. Normalise each cell by its library size and take the log, as usual.
+
+```{r simulate_counts}
+simulate_gene <- function(average_count, num_cells = 2000) {
+  library_size <- rlnorm(num_cells, meanlog = log(5000), sdlog = 0.4)
+  counts <- rnbinom(num_cells, mu = average_count * library_size / mean(library_size), size = 5)
+  tibble(count = counts, expression = log1p(1e4 * counts / library_size))
+}
+
+average_counts <- c(0.1, 0.3, 1, 3, 10, 30)
+
+set.seed(1984)
+one_cell_type <- map(average_counts, function(m) {
+  genes <- replicate(50, simulate_gene(m), simplify = FALSE)
+  tibble(
+    average_count = m,
+    percent_zeros = 100 * mean(map_dbl(genes, \(g) mean(g$count == 0))),
+    percent_bimodal = 100 * mean(map_dbl(genes, \(g) dip.test(g$expression)$p.value) < 0.05)
+  )
+}) |>
+  list_rbind()
+
+one_cell_type |>
+  mutate(percent_zeros = round(percent_zeros)) |>
+  as.data.frame()
+```
+
+```{r plot_counts, fig.width=9, fig.height=3.5}
+set.seed(1984)
+map(c(0.3, 3, 30), \(m) mutate(simulate_gene(m), gene = paste("Average count:", m))) |>
+  list_rbind() |>
+  mutate(gene = fct_inorder(gene)) |>
+  ggplot(aes(expression)) +
+  geom_histogram(bins = 50, fill = "#257de0") +
+  facet_wrap(~gene, scales = "free") +
+  labs(x = "Log-normalised expression", y = "Cells", title = "Three genes in a single type of cell")
+```
+
+The dip test calls every gene with an average of 0.1 to 3 counts bimodal. It isn't wrong, because there really are two peaks: one at zero, for cells in which the gene wasn't detected, and one for cells with at least one count. But this says nothing about types of cell, because there is only one. Adjusting the p-values for multiple testing doesn't help either, because the second peak isn't due to chance.
+
+In data from droplets, most genes have an average of less than one count per cell, so this affects many of them. My post on [whether single-cell expression is bimodal](scrnaseq_bimodal.html) looks at real data. To find marker genes, cluster the cells first and then compare the clusters, as in [Basics of single-cell analysis with Bioconductor](bioc_scrnaseq.html).
+
+## Which method should I use?
+
+* Plot the data first. If you can't see two peaks, be suspicious of a method that finds them.
+* To test whether there is more than one peak, use the dip test. A large p-value doesn't mean that there is only one group.
+* To describe the groups, or to decide which group each value belongs to, use a mixture model. Check that the components look like groups and not like pieces of a skewed distribution.
+* For counts with many zeros, don't use any of these to look for types of cell.
